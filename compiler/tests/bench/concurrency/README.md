@@ -56,6 +56,25 @@ The resident-memory increase with 50,000 live signal listeners had a median of 2
 Starting and collecting 1,000 tiny jobs was the only native target above the corresponding C#
 median in this run.
 
+### Existing games and generated C++
+
+The original 11 native frame workloads, including the empty frame, produced identical checksums
+in independently built release exports. The comparison exposed extra work releasing the immediate
+values held by AS3 arrays. In six balanced rounds of 3,000 measured frames, `ArrayConversion`
+took 225 µs on the original release, 239 µs on the async branch before the fix and 216.5 µs
+afterwards. The two async hosts loaded the same generated program library.
+
+Repeated paired runs of the node, signal traffic, NBody and Saxpy scenes varied between processes.
+The short signal traffic runs showed a 2.7% median paired increase. A 5,000-frame check measured
+1,756 µs on the original export and 1,685 µs on the patched export. These samples could not
+establish a repeatable regression in those scenes.
+
+The raw source check covers 944 combinations of pre-existing programs and C++ output modes.
+Against release `29820399`, eight comparisons differ in one program fingerprint each. The two
+affected Godot fixtures use constants whose source location now points to the AS3 expression.
+Against the same release with that independent location fix, all 4,688 generated files match.
+The [compiler test guide](../../README.md) includes the offline comparison command.
+
 ## First release measurement
 
 On an Apple M5 Pro with 18 logical CPUs, Godot .NET 4.7.2 and .NET SDK 10.0.107, the initial signal-stream implementation (measured at `c55df545`, integrated in `5210c4b4`) produced the following times. Each cell is the median of three independent process medians, in **microseconds**. Each process ran three warmups and nine measured iterations. All 99 case/mode runs produced their expected checksums. Other activity on the host can change the timings.
