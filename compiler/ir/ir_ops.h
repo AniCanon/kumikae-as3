@@ -212,7 +212,8 @@ inline bool is_held(Kind p_kind) {
 	/* Register a one-shot Godot Signal and attach a frame to its Godot owner. */ \
 	X(TaskSignal, "RR-") X(TaskOwn, "RR-") \
 	/* Join a typed vector of tasks, preserving either input order or first completion. */ \
-	X(TaskAll, "RR-") X(TaskAny, "RR-")
+	X(TaskAll, "RR-") X(TaskAny, "RR-") \
+	X(TaskRun, "RFA")
 
 enum class Op : uint8_t {
 #define X(name, shape) name,
@@ -231,7 +232,7 @@ inline bool first_is_read(Op p_op) {
 	switch (p_op) {
 		case Op::WorkerOpen: case Op::WorkerClose: case Op::WorkerDrain:
 		case Op::TaskComplete: case Op::TaskFail: case Op::TaskDelay: case Op::TaskCancel:
-		case Op::TaskSignal: case Op::TaskOwn: case Op::TaskAll: case Op::TaskAny:
+		case Op::TaskSignal: case Op::TaskOwn: case Op::TaskAll: case Op::TaskAny: case Op::TaskRun:
 		case Op::VecSet:
 		case Op::VecSetLength:
 		case Op::VecSetFixed:
