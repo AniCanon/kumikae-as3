@@ -25,9 +25,13 @@ inline constexpr Keyword KW_IMPORT{ TokenKind::KwImport, "Makes a definition or 
 
 inline constexpr Keyword KW_THIS{ TokenKind::KwThis, "The current instance of the class." };
 
+inline constexpr Keyword KW_ASYNC{ "async", "Declares a function that can await tasks or signals." };
+inline constexpr Keyword KW_AWAIT{ "await", "Gets a task's result or waits for a signal. The function resumes when the value is ready." };
+inline constexpr Keyword KW_FOR_EACH_AWAIT{ "for each await", "Reads values from a stream or signal as they arrive." };
 inline constexpr Keyword KW_YIELD{ "yield", "Produces one value and pauses until the next iteration." };
 
 inline constexpr Keyword IN_FUNCTION[] = {
+	KW_ASYNC,
 	KW_VAR,
 	KW_CONST,
 	{ TokenKind::KwIf, "Runs a statement or block when its condition is true." },
@@ -62,6 +66,7 @@ inline constexpr Keyword IN_FUNCTION[] = {
 };
 
 inline constexpr Keyword IN_CLASS[] = {
+	KW_ASYNC,
 	KW_PUBLIC,
 	{ TokenKind::KwPrivate, "Restricts access to the declaring class." },
 	{ TokenKind::KwProtected, "Allows access from the declaring class and its subclasses." },
@@ -79,6 +84,7 @@ inline constexpr Keyword IN_CLASS[] = {
 };
 
 inline constexpr Keyword IN_FILE[] = {
+	KW_ASYNC,
 	{ TokenKind::KwPackage, "Groups definitions under a shared package name." },
 	KW_IMPORT,
 	KW_PUBLIC,

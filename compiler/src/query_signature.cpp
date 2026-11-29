@@ -9,22 +9,10 @@ namespace kas3 {
 
 namespace {
 
-const Symbol *called_symbol(const Expr *p_callee) {
-	if (!p_callee) {
-		return nullptr;
-	}
-	if (p_callee->kind == NodeKind::Name) {
-		return static_cast<const Name *>(p_callee)->symbol;
-	}
-	if (p_callee->kind == NodeKind::Member) {
-		return static_cast<const Member *>(p_callee)->resolved();
-	}
-	return nullptr;
-}
-
-std::optional<uint32_t> argument_at(const Queries &p_queries, const Unit &p_unit, uint32_t p_open, uint32_t p_caret) {
+std::optional<uint32_t> argument_at(const Queries &p_queries, const Unit &p_unit, const List<Expr *> &p_arguments, uint32_t p_open, uint32_t p_caret) {
 	const std::string &text = p_unit.source.text();
 	uint32_t active = 0;
+	uint32_t argument = 0;
 	std::vector<char> closers;
 	for (uint32_t i = p_open + 1; i < p_caret; ++i) {
 		if (p_queries.text_byte(p_unit, i)) {
@@ -39,7 +27,9 @@ std::optional<uint32_t> argument_at(const Queries &p_queries, const Unit &p_unit
 			}
 			closers.pop_back();
 		} else if (c == ',' && closers.empty()) {
-			++active;
+			// A comma inside a parsed expression may separate type arguments in Worker.<A,B>.
+			while (argument < p_arguments.count && p_arguments[argument]->end <= i) ++argument;
+			if (argument == p_arguments.count || i < p_arguments[argument]->offset) ++active;
 		}
 	}
 	return active;
@@ -53,6 +43,7 @@ std::optional<SignatureHelp> Queries::signature_help(const Unit &p_unit, uint32_
 		return std::nullopt;
 	}
 	const Expr *callee = nullptr;
+	const Call *call = nullptr;
 	uint32_t opening = 0;
 	std::optional<uint32_t> active;
 	std::for_each(context_nodes(p_unit).begin(), context_nodes(p_unit).end(), [&](Node *p_node) {
@@ -68,15 +59,23 @@ std::optional<SignatureHelp> Queries::signature_help(const Unit &p_unit, uint32_
 		if (open >= p_offset || text[open] != '(' || (callee && open <= opening)) {
 			return;
 		}
-		if (auto argument = argument_at(*this, p_unit, open, p_offset)) {
+		const auto &args = p_node->kind == NodeKind::Call ? static_cast<Call *>(p_node)->arguments : static_cast<New *>(p_node)->arguments;
+		if (auto argument = argument_at(*this, p_unit, args, open, p_offset)) {
 			callee = candidate;
+			call = p_node->kind == NodeKind::Call ? static_cast<Call *>(p_node) : nullptr;
 			opening = open;
 			active = argument;
 		}
 	});
-	const FunctionDecl *decl = function_declaration(called_symbol(callee));
+	const FunctionDecl *decl = function_declaration(callee_symbol(callee));
 	if (!decl || !decl->symbol) {
 		return std::nullopt;
+	}
+	if (auto typed = concurrent_signature(decl->symbol, receiver_type(callee), call)) {
+		typed->active_parameter = std::min(*active, static_cast<uint32_t>(typed->parameters.size() - 1));
+		const auto &parameter = typed->parameters[typed->active_parameter];
+		typed->active_name = parameter.substr(0, parameter.find(':'));
+		return typed;
 	}
 	SignatureHelp help;
 	help.label = describe(decl->symbol);

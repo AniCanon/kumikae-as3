@@ -33,7 +33,7 @@ std::string value_text(const Unit &p_unit, const Expr *p_value) {
 }
 
 std::string signature(const Unit &p_unit, const FunctionDecl *p_function, bool p_constructor) {
-	std::string out = "function ";
+	std::string out = p_function->is_async ? "async function " : "function ";
 	if (p_function->accessor == FunctionDecl::Getter) {
 		out += "get ";
 	} else if (p_function->accessor == FunctionDecl::Setter) {

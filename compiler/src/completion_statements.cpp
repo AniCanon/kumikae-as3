@@ -153,7 +153,7 @@ public:
 
 bool has_template(std::string_view p_name) {
 	return p_name == "try" || p_name == "if" || p_name == "while" || p_name == "do" ||
-			p_name == "for" || p_name == "for each" || p_name == "switch";
+			p_name == "for" || p_name == "for each" || p_name == "for each await" || p_name == "switch";
 }
 
 void write_template(StatementText &p_text, std::string_view p_name) {
@@ -168,7 +168,7 @@ void write_template(StatementText &p_text, std::string_view p_name) {
 	} else if (p_name == "for") {
 		out.text(" (var ").stop(1, "i").text(":int = 0; ").stop(1, "i").text(" < ");
 		out.stop(2, "count").text("; ").stop(1, "i").text("++) {").body(3);
-	} else if (p_name == "for each") {
+	} else if (p_name == "for each" || p_name == "for each await") {
 		out.text(" (var ").stop(1, "item").text(":* in ").stop(2, "items").text(") {").body(3);
 	} else if (p_name == "switch") {
 		out.text(" (").stop(1, "value").text(") {").line(1).text("case ").stop(2, "0");

@@ -200,7 +200,7 @@ Symbol *Compilation::resolve_type(const Context &p_from, TypeRef *p_type) {
 	}
 	if (p_type->form == TypeRef::Applied && found.first != worker_ && found.first != vector_ && found.first != sequence_ &&
 			found.first != task_ && found.first != stream_) {
-		diagnostics.error(p_type->offset, "only Vector and Sequence take a type parameter");
+		diagnostics.error(p_type->offset, quoted(shown) + " does not take type arguments");
 		return nullptr;
 	}
 	p_type->symbol = found.first;

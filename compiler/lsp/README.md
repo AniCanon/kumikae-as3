@@ -68,6 +68,10 @@ whole list.
   typing a prefix asks again.
 
 Completion items and call signatures carry their declaration's documentation as plain text when present.
+A typed worker supplies its input type to `post` and its output type to the reply callback in constructor
+signature help. `Task.run` shows the parameters and result of the submitted method when its name resolves.
+These signatures, the async keywords, and interface method stubs come from the shared front-end queries.
+
 When a completion client prefers Markdown, an indented ASDoc example renders as a code block.
 The front end finds the preceding ASDoc in the parsed source file, including for inherited members and
 the embedded declaration files. Keyword completions carry a short description of the language construct.

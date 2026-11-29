@@ -118,18 +118,28 @@ package {
 	}
 
 	/** Thrown at a waiting await when its task is cancelled. */
-	public final class Cancelled { public native function getStackTrace():String; }
+	public final class Cancelled {
+		/** Returns the stack at the point where the cancellation is inspected. */
+		public native function getStackTrace():String;
+	}
 
 	/** Represents the eventual result of an async call. */
 	public final native class Task {
 		/** Maximum number of isolated jobs that can execute simultaneously on this host. */
 		public static native function get workers():int;
+		/** Checks whether this host can transfer a built-in payload such as Image or AtomicInt. */
 		public static native function supportsWorkerType(name:String):Boolean;
+		/** Completes after the specified seconds of game time. */
 		public static native function delay(seconds:Number):Task;
+		/** Awaits a vector of tasks and returns their results in input order. A failure cancels unfinished siblings. */
 		public static native function all(tasks:*):*;
+		/** Awaits the first completed task and returns its index. The other tasks continue. */
 		public static native function any(tasks:*):*;
+		/** Streams the results of typed tasks in completion order. Leaving the loop early cancels the remaining tasks. */
 		public static native function results(tasks:*):*;
+		/** Runs a named synchronous static method or package function with isolated arguments. Await the task for its typed result. */
 		public static native function run(work:Function, ...args):*;
+		/** Requests cancellation. A suspended await receives Cancelled on the next drain. */
 		public native function cancel():void;
 	}
 

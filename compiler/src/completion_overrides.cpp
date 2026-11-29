@@ -44,7 +44,13 @@ std::string written_type(const Compilation &p_compilation, const TypeRef *p_type
 		if (argument.empty()) {
 			return {};
 		}
-		name += ".<" + argument + ">";
+		name += ".<" + argument;
+		if (p_type->second_argument) {
+			const auto second = written_type(p_compilation, p_type->second_argument, p_context);
+			if (second.empty()) return {};
+			name += ", " + second;
+		}
+		name += ">";
 	}
 	return name;
 }
@@ -101,9 +107,10 @@ std::optional<std::string> default_value(const Compilation &p_compilation, const
 }
 
 std::optional<std::string> override_declaration(const Compilation &p_compilation, const FunctionDecl &p_function, const Context &p_context) {
-	std::string text = p_function.modifiers.bits & Modifiers::Protected ? "protected " :
+	const bool interface = p_function.symbol->owner->kind == SymbolKind::Interface;
+	std::string text = interface ? "public " : p_function.modifiers.bits & Modifiers::Protected ? "protected " :
 			p_function.modifiers.bits & Modifiers::Public ? "public " : "internal ";
-	text += "override function ";
+	text += "function ";
 	if (p_function.accessor != FunctionDecl::None) {
 		text += p_function.accessor == FunctionDecl::Getter ? "get " : "set ";
 	}
@@ -142,20 +149,36 @@ constexpr uint16_t ACCESS = Modifiers::Public | Modifiers::Protected | Modifiers
 struct Written {
 	uint16_t access = 0;
 	bool function = false;
+	bool is_override = false;
+	bool is_async = false;
+	uint32_t function_at = 0;
 	FunctionDecl::Accessor accessor = FunctionDecl::None; // `get` or `set`, after `function`.
 	uint32_t modifiers_at = 0; // Where an access word goes when none is written.
 	bool after_metadata = false; // The access word follows metadata on the same declaration.
 	const FunctionDecl *self = nullptr; // The declaration the parser made of what is written, if any.
 };
 
-Written from_declaration(const FunctionDecl &p_function) {
+Written from_declaration(const FunctionDecl &p_function, const Queries &p_queries, const Unit &p_unit) {
 	Written written;
 	written.access = p_function.modifiers.bits & ACCESS;
 	written.function = true;
+	written.is_override = p_function.modifiers.bits & Modifiers::Override;
+	written.is_async = p_function.is_async;
 	written.accessor = p_function.accessor;
 	const auto &metadata = p_function.metadata;
 	written.modifiers_at = metadata.count ? metadata[metadata.count - 1].end : p_function.offset;
 	written.after_metadata = metadata.count != 0;
+	const auto &source = p_unit.source.text();
+	uint32_t at = written.modifiers_at;
+	while (at < p_function.name_offset) {
+		if (p_queries.text_byte(p_unit, at) || !is_identifier_at(source, at)) {
+			++at;
+			continue;
+		}
+		const uint32_t begin = at;
+		while (at < source.size() && is_identifier_at(source, at)) ++at;
+		if (std::string_view(source).substr(begin, at - begin) == "function") written.function_at = begin;
+	}
 	written.self = &p_function;
 	return written;
 }
@@ -165,7 +188,7 @@ Written from_declaration(const FunctionDecl &p_function) {
 std::optional<Written> words_before(const Queries &p_queries, const Unit &p_unit, uint32_t p_start) {
 	const std::string_view text = p_unit.source.text();
 	Written written;
-	bool is_override = false;
+	written.modifiers_at = p_start;
 	uint32_t at = p_start;
 	while (true) {
 		while (at > 0 && (std::isspace((unsigned char)text[at - 1]) || p_queries.text_byte(p_unit, at - 1))) {
@@ -180,12 +203,15 @@ std::optional<Written> words_before(const Queries &p_queries, const Unit &p_unit
 		}
 		const std::string_view word = text.substr(begin, at - begin);
 		if (word == "override") {
-			is_override = true;
+			written.is_override = true;
 		} else if (word == "public" || word == "protected" || word == "internal" || word == "private") {
 			written.access = word == "public" ? Modifiers::Public : word == "protected" ? Modifiers::Protected :
 					word == "internal" ? Modifiers::Internal : Modifiers::Private;
+		} else if (word == "async") {
+			written.is_async = true;
 		} else if (word == "function") {
 			written.function = true;
+			written.function_at = begin;
 		} else if ((word == "get" || word == "set") && !written.function) {
 			written.accessor = word == "get" ? FunctionDecl::Getter : FunctionDecl::Setter;
 		} else if (word != "final") {
@@ -195,7 +221,7 @@ std::optional<Written> words_before(const Queries &p_queries, const Unit &p_unit
 		written.modifiers_at = begin;
 	}
 	// `get` or `set` without `function` before it is not a declaration's start.
-	if (!is_override || (written.accessor != FunctionDecl::None && !written.function)) {
+	if (written.accessor != FunctionDecl::None && !written.function) {
 		return std::nullopt;
 	}
 	// What comes before is the end of a member, the class's opening brace, or metadata.
@@ -235,18 +261,27 @@ const FunctionDecl *overridable(const Symbol *p_member, const FunctionDecl *p_me
 
 // The item for one inherited method: its declaration as the edit, with the caret in a body that throws.
 Completion override_item(Completion p_item, const FunctionDecl &p_function, std::string p_text, const Written &p_written,
-		const CompletionRange &p_span, const std::string &p_newline, const std::string &p_indent) {
+		const CompletionRange &p_span, const std::string &p_newline, const std::string &p_indent, const std::string &p_source) {
 	// Keep the filtering word in the primary single-line edit. Modifiers may span lines.
 	const size_t name_at = p_text.find(std::string(p_function.name) + "(");
+	std::string access;
 	if (!p_written.access) {
-		p_item.additional_edit = CompletionEdit{ p_written.modifiers_at, p_written.modifiers_at,
-			(p_written.after_metadata ? " " : "") + p_text.substr(0, p_text.find(' ') + 1) };
+		access = (p_written.after_metadata ? " " : "") + p_text.substr(0, p_text.find(' ') + 1);
 	}
 	p_text.erase(0, name_at);
+	const bool needs_async = p_function.is_async && !p_written.is_async;
+	if (needs_async && p_written.function) {
+		const auto begin = access.empty() ? p_written.function_at : p_written.modifiers_at;
+		p_item.additional_edit = CompletionEdit{ begin, p_written.function_at,
+			access + p_source.substr(begin, p_written.function_at - begin) + "async " };
+	} else if (!access.empty() && p_written.modifiers_at < p_span.begin) {
+		p_item.additional_edit = CompletionEdit{ p_written.modifiers_at, p_written.modifiers_at, access };
+	}
 	if (!p_written.function) {
 		const char *half = p_function.accessor == FunctionDecl::Getter ? "get " :
 				p_function.accessor == FunctionDecl::Setter ? "set " : "";
-		p_text.insert(0, std::string("function ") + half);
+		p_text.insert(0, std::string(needs_async ? "async function " : "function ") + half);
+		if (!p_item.additional_edit) p_text.insert(0, access);
 	}
 	p_item.callable = false;
 	p_item.required_parameters.clear();
@@ -265,11 +300,13 @@ std::optional<OverrideOffer> Queries::overrides(const Unit &p_unit, const Functi
 	if (!p_class || p_class->kind != SymbolKind::Class || !p_class->klass) {
 		return std::nullopt;
 	}
-	std::optional<Written> found = p_function ? from_declaration(*p_function) : words_before(*this, p_unit, p_start);
+	std::optional<Written> found = p_function ? from_declaration(*p_function, *this, p_unit) : words_before(*this, p_unit, p_start);
 	if (!found) {
 		return std::nullopt;
 	}
 	const Written &written = *found;
+	if (!written.is_override && (p_class->klass->interfaces.empty() ||
+			(p_function && (p_function->modifiers.bits & (Modifiers::Static | Modifiers::Native))))) return std::nullopt;
 	OverrideOffer offer;
 	offer.after_function = written.function;
 	// Completion edits replace one line only and must not duplicate an existing signature or body.
@@ -282,10 +319,27 @@ std::optional<OverrideOffer> Queries::overrides(const Unit &p_unit, const Functi
 	const auto span = completion_range(p_unit, p_offset);
 	const std::string newline = line_break(p_unit);
 	const std::string indent = line_indent(p_unit, p_function ? p_function->offset : written.modifiers_at);
+	std::vector<const Symbol *> owners;
 	for (Symbol *base = p_class->klass->base; base && base->klass && visited.insert(base).second; base = base->klass->base) {
-		for (const auto &[name, member] : base->klass->members) {
+		if (written.is_override) {
+			owners.push_back(base);
+		} else {
+			for (const auto &[name, member] : base->klass->members) {
+				if (inherited_visible(member, base, p_class->package)) seen.insert(std::string(name));
+			}
+		}
+	}
+	if (!written.is_override) {
+		const auto interfaces = interfaces_of(p_class);
+		owners.assign(interfaces.begin(), interfaces.end());
+		std::sort(owners.begin(), owners.end(), [&](const Symbol *p_a, const Symbol *p_b) {
+			return compilation_.qualified_name(p_a) < compilation_.qualified_name(p_b);
+		});
+	}
+	for (const Symbol *owner : owners) {
+		for (const auto &[name, member] : owner->klass->members) {
 			if (!starts_with_any_case(name, prefix) || member->is_static() ||
-					!inherited_visible(member, base, p_class->package) || !seen.insert(std::string(name)).second) {
+					(written.is_override && !inherited_visible(member, owner, p_class->package)) || !seen.insert(std::string(name)).second) {
 				continue;
 			}
 			auto own = p_class->klass->members.find(name);
@@ -296,7 +350,9 @@ std::optional<OverrideOffer> Queries::overrides(const Unit &p_unit, const Functi
 			if (!function || (function->modifiers.bits & Modifiers::Final)) {
 				continue;
 			}
-			const uint16_t inherited_access = function->modifiers.bits & ACCESS;
+			if (written.is_async && !function->is_async && (function->accessor != FunctionDecl::None ||
+					compilation_.type_of(function->return_type)->kind != Type::Void)) continue;
+			const uint16_t inherited_access = written.is_override ? function->modifiers.bits & ACCESS : Modifiers::Public;
 			if (written.access && written.access != (inherited_access ? inherited_access : Modifiers::Internal)) {
 				continue;
 			}
@@ -305,7 +361,7 @@ std::optional<OverrideOffer> Queries::overrides(const Unit &p_unit, const Functi
 				continue;
 			}
 			offer.items.push_back(
-					override_item(completion_item(member), *function, std::move(*text), written, span, newline, indent));
+					override_item(completion_item(member), *function, std::move(*text), written, span, newline, indent, p_unit.source.text()));
 		}
 	}
 	std::sort(offer.items.begin(), offer.items.end(), [](const Completion &p_a, const Completion &p_b) { return p_a.name < p_b.name; });
