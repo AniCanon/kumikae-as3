@@ -57,6 +57,30 @@ stored for later still use the full task representation.
 
 The checked block implementation for straight-line `Parallel.each` arithmetic reduced ParallelSaxpy to **373 µs** in the interpreter and **353 µs** in native AS3. C# measured **450 µs** in the same three-run comparison. The AS3 fast path requires full-length Number vectors, an unchanged index and operations it can execute across independent elements. Other callbacks retain the worker interpreter's ordinary range checks and error locations.
 
+## Worker vector initialization
+
+The JobResult worker initializes a million doubles with `data[i] = i`. The original worker spent its
+time interpreting the body and increment for each element. The runtime now recognizes numeric loops
+that fill their own index with that index or a repeated scalar. It processes a block within the
+interpreter's existing statement budget so it can still service cancellation and time limits.
+The benchmark still copies the eight-million-byte result between heaps and verifies the length
+and endpoint values after delivery.
+
+On the same Apple M5 Pro and Godot .NET 4.7.2 setup, four fresh process pairs alternated the
+extension at `6de47779` and the extension with `dadd5691` in one release export. Each process
+ran three warmups and nine measured iterations. The table gives the median of its four
+process medians in microseconds. The C# workload ran once per pair.
+
+| JobResult | Before | After |
+|---|---:|---:|
+| AS3 with interpreted caller | 19,819.5 | 768 |
+| AS3 with generated native caller | 19,550.5 | 751.5 |
+| C# reference | 644.5 | 644.5 |
+
+The two AS3 rows use the same isolated worker interpreter. The result describes this initialization
+loop plus delivery on one machine. To repeat the workload for a build, run the command above with
+`--cases JobResult --runs 4 --warmup 3 --samples 9`.
+
 ## Frame timing on Web
 
 Build the Web runtime and host Godot extension, then run from the repository root, substituting the
