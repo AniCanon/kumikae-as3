@@ -1,0 +1,97 @@
+// A waiting worker consumes no CPU. Shutdown drops queued work and waits only for the current bounded call.
+#include "worker_session.h"
+
+#if !defined(__EMSCRIPTEN__) || defined(__EMSCRIPTEN_PTHREADS__)
+#include <condition_variable>
+#include <deque>
+#include <mutex>
+#include <thread>
+
+namespace kas3 {
+namespace vm {
+namespace {
+
+struct Request {
+	uint32_t id;
+	WorkerBytes value;
+};
+
+class WorkerThread final : public WorkerTransport {
+	std::mutex mutex_;
+	std::condition_variable available_;
+	std::deque<Request> queued_;
+	std::deque<WorkerReply> replies_;
+	bool closed_ = false;
+	bool exited_ = false;
+	std::thread thread_;
+
+	void run(const ir::Module &p_module, uint32_t p_handler, uint32_t p_timeout_ms) {
+		WorkerSession session(p_module, p_handler, p_timeout_ms);
+		for (;;) {
+			Request request;
+			{
+				std::unique_lock<std::mutex> lock(mutex_);
+				available_.wait(lock, [&] { return closed_ || !queued_.empty(); });
+				if (queued_.empty()) {
+					exited_ = true;
+					return;
+				}
+				request = std::move(queued_.front());
+				queued_.pop_front();
+			}
+			WorkerReply reply = session.execute(request.id, request.value);
+			std::lock_guard<std::mutex> lock(mutex_);
+			replies_.push_back(std::move(reply));
+		}
+	}
+
+public:
+	WorkerThread(const ir::Module &p_module, uint32_t p_handler, uint32_t p_timeout_ms) :
+			thread_([this, &p_module, p_handler, p_timeout_ms] { run(p_module, p_handler, p_timeout_ms); }) {}
+	~WorkerThread() override {
+		{
+			std::lock_guard<std::mutex> lock(mutex_);
+			closed_ = true;
+			queued_.clear();
+		}
+		available_.notify_one();
+		thread_.join();
+	}
+	bool post(uint32_t p_id, WorkerBytes p_value) override {
+		{
+			std::lock_guard<std::mutex> lock(mutex_);
+			if (closed_) return false;
+			queued_.push_back({ p_id, std::move(p_value) });
+		}
+		available_.notify_one();
+		return true;
+	}
+	bool poll(WorkerReply &r_reply) override {
+		std::lock_guard<std::mutex> lock(mutex_);
+		if (replies_.empty()) return false;
+		r_reply = std::move(replies_.front());
+		replies_.pop_front();
+		return true;
+	}
+	void close() override {
+		{
+			std::lock_guard<std::mutex> lock(mutex_);
+			closed_ = true;
+		}
+		available_.notify_one();
+	}
+	bool finished() override {
+		std::lock_guard<std::mutex> lock(mutex_);
+		return exited_ && replies_.empty();
+	}
+};
+
+} // namespace
+
+std::unique_ptr<WorkerTransport> open_worker_transport(const ir::Module &p_module, uint32_t p_handler, uint32_t p_timeout_ms) {
+	return std::make_unique<WorkerThread>(p_module, p_handler, p_timeout_ms);
+}
+
+} // namespace vm
+} // namespace kas3
+#endif

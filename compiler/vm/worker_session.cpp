@@ -1,0 +1,70 @@
+#include "worker_session.h"
+
+#include "interpreter.h"
+#include "worker_values.h"
+
+namespace kas3 {
+namespace vm {
+
+struct WorkerSession::State final : Output {
+	Interpreter vm;
+	Object *handler = nullptr;
+	uint32_t method = ir::NONE;
+	std::string error_text;
+
+	explicit State(const ir::Module &p_module) : vm(p_module, *this) {}
+	~State() override {
+		if (handler) vm.release_object(handler);
+	}
+	void print(std::string_view p_text) override { StandaloneOutput{}.print(p_text); }
+	void error(std::string_view p_text) override { error_text = p_text; }
+};
+
+WorkerSession::WorkerSession(const ir::Module &p_module, uint32_t p_handler, uint32_t p_timeout_ms) :
+		state_(std::make_unique<State>(p_module)) {
+	State &state = *state_;
+	state.vm.set_time_limit(p_timeout_ms ? p_timeout_ms : Interpreter::FLASH_TIME_LIMIT);
+	if (p_handler < p_module.classes.size() && p_module.classes[p_handler].native_base.empty()) {
+		state.method = state.vm.find_method(p_handler, "onMessage");
+		if (state.method < p_module.functions.size() && p_module.functions[state.method].parameters == 2 && state.vm.start()) {
+			state.handler = state.vm.construct(p_handler);
+		}
+	}
+	if (!state.handler && state.error_text.empty()) state.error_text = "Could not construct the worker's onMessage handler.";
+}
+
+WorkerSession::~WorkerSession() = default;
+
+WorkerReply WorkerSession::execute(uint32_t p_id, const WorkerBytes &p_value) {
+	State &state = *state_;
+	WorkerReply reply;
+	reply.id = p_id;
+	if (!state.handler) {
+		reply.error = state.error_text;
+		return reply;
+	}
+	const auto &function = state.vm.module().functions[state.method];
+	const auto &parameters = function.parameter_classes;
+	Slot args[2], result;
+	args[0].p = state.handler;
+	args[1].bits = result.bits = 0;
+	if (!read_worker_value(state.vm.heap(), function.registers[1], p_value, args[1], parameters.size() > 1 ? parameters[1] : ir::NONE)) {
+		reply.error = "The worker could not read the posted message.";
+		return reply;
+	}
+	state.error_text.clear();
+	if (state.vm.call_function(state.method, args, 2, &result)) {
+		if (!write_worker_value(state.vm.module(), function.result, result, reply.value)) {
+			reply.error = "The worker returned a value that cannot cross threads.";
+		}
+		state.vm.discard(function.result, result);
+	} else {
+		reply.error = state.error_text.empty() ? "The worker's onMessage call failed." : state.error_text;
+	}
+	state.vm.discard(function.registers[1], args[1]);
+	state.vm.collect_step(10000);
+	return reply;
+}
+
+} // namespace vm
+} // namespace kas3
