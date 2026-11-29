@@ -260,7 +260,8 @@ uint32_t Calls::script_call(Call *p_call, Symbol *p_symbol, uint32_t p_function,
 	bool direct = true;
 	bool on_another = false; // Called on something other than `this`: it may be missing.
 	if (p_symbol->kind == SymbolKind::Method && !p_symbol->is_static()) {
-		direct = (p_symbol->modifiers & Modifiers::Private) != 0;
+		// A typed immediate result selects the statically bound async entry instead of its virtual Task factory.
+		direct = p_immediate || (p_symbol->modifiers & Modifiers::Private);
 		if (callee->kind == NodeKind::Member) {
 			Expr *object = static_cast<Member *>(callee)->object;
 			on_another = object->kind != NodeKind::ThisExpr && object->kind != NodeKind::SuperExpr;

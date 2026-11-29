@@ -6,7 +6,7 @@ tree that `src/` gives.
 
 Calling a `Sequence.<T>` generator creates a script object. Its first advance starts the body. Each yield stores the typed result and the registers needed by the next advance or close. A close takes the return path through active finally blocks. The interpreter and generated C++ execute the same frame methods. The frame's class identity includes its lowered body and register layout so hot reload can recognize a changed suspension point.
 
-A direct await of a statically bound async function can start in ordinary call registers. Returning
+A direct await of a statically bound async function can start in ordinary call registers. This includes final methods, methods declared by a final class and calls through `super`. Returning
 from its synchronous path gives the caller the typed result. Before entering a protected region,
 registering a scoped child or waiting, it allocates the Task, saves only the live registers and
 continues at that instruction. An uncaught synchronous error becomes a failed Task so the caller's

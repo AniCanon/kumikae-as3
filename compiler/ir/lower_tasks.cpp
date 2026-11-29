@@ -103,7 +103,7 @@ uint32_t Tasks::await(Expr *p_operand, const Type *p_result, uint32_t p_position
 	if (p_operand->kind == NodeKind::Call) {
 		auto *call = static_cast<Call *>(p_operand);
 		Symbol *symbol = l_.callee_symbol(call->callee);
-		if (symbol && symbol->node && symbol->node->kind == NodeKind::FunctionDecl) {
+		if (symbol && symbol->node && symbol->node->kind == NodeKind::FunctionDecl && is_statically_bound(call, symbol)) {
 			auto found = l_.ready_bodies_.find(static_cast<FunctionDecl *>(symbol->node));
 			if (found != l_.ready_bodies_.end()) {
 				const uint32_t result = Calls(l_).script_call(call, symbol, found->second, p_result);

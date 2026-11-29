@@ -49,8 +49,23 @@ package {
 			var vector:Vector.<int> = new <int>[1];
 			trace(await keep(vector, false) === vector, await keep(vector, true) === vector, await keep(null, false) === null);
 			trace(await guarded(false), await guarded(true));
+			var exact:FinalReader = new FinalReader();
+			var virtualReader:BaseReader = exact;
+			trace("dispatch", await exact.fixed(2), await exact.baseValue(2), await virtualReader.value(2));
 			try { await stop(); }
 			catch (c:Cancelled) { trace("cancelled at await"); }
 		}
 	}
+}
+
+class BaseReader {
+	public async function value(n:int):int { return n + 1; }
+	public final async function fixed(n:int):int {
+		await Task.delay(0);
+		return n + 3;
+	}
+}
+final class FinalReader extends BaseReader {
+	override public async function value(n:int):int { return n + 10; }
+	public async function baseValue(n:int):int { return await super.value(n); }
 }

@@ -19,7 +19,7 @@ ir::Module program() {
 	source.add("Start.as", R"AS(package { public class Start {
 		private var calls:int;
 		private async function same(x:int):int { return x + 0; }
-		private async function result(x:int, pause:Boolean):int {
+		public final async function result(x:int, pause:Boolean):int {
 			var offset:int = ++calls;
 			if (pause) await Task.delay(0);
 			return await same(x) + offset;

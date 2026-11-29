@@ -64,6 +64,13 @@ bool Tasks::can_start(FunctionDecl *p_decl, Symbol *p_symbol) const {
 	return safe;
 }
 
+bool Tasks::is_statically_bound(const Call *p_call, const Symbol *p_symbol) {
+	if (p_symbol->kind != SymbolKind::Method || p_symbol->is_static() ||
+			(p_symbol->modifiers & (Modifiers::Private | Modifiers::Final)) ||
+			(p_symbol->owner && (p_symbol->owner->modifiers & Modifiers::Final))) return true;
+	return p_call->callee->kind == NodeKind::Member && static_cast<Member *>(p_call->callee)->object->kind == NodeKind::SuperExpr;
+}
+
 void Tasks::prepare_ready(Unit &p_unit) {
 	walk(p_unit.tree, [&](Node *node) {
 		if (node->kind == NodeKind::FunctionDecl && static_cast<FunctionDecl *>(node)->is_async) l_.has_async_functions_ = true;
@@ -73,7 +80,7 @@ void Tasks::prepare_ready(Unit &p_unit) {
 		auto *call = static_cast<Call *>(operand);
 		Symbol *symbol = l_.callee_symbol(call->callee);
 		if (!symbol || !symbol->node || symbol->node->kind != NodeKind::FunctionDecl) return;
-		if (symbol->kind == SymbolKind::Method && !symbol->is_static() && !(symbol->modifiers & Modifiers::Private)) return;
+		if (!is_statically_bound(call, symbol)) return;
 		auto *decl = static_cast<FunctionDecl *>(symbol->node);
 		if (!l_.functions_.count(decl) || l_.ready_bodies_.count(decl) || l_.start_bodies_.count(decl)) return;
 		const bool leaf = scalar_leaf(decl, l_.compilation_);
