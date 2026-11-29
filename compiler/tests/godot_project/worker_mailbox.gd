@@ -15,6 +15,7 @@ func _process(_delta: float) -> void:
 		quiet_frames += 1
 	if quiet_frames < 3 and frame < 600:
 		return
+	set_process(false)  # A mobile app can keep running after SceneTree.quit().
 	var trace: String = probe.errorTrace if probe.errorTrace != null else ""
 	var located := trace.contains("MailboxHandler/failRequest()") and trace.contains("MailboxHandler/onMessage()") and trace.contains("WorkerDelivery.as:")
 	var web := OS.has_feature("web")
