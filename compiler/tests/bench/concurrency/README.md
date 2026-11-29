@@ -30,31 +30,37 @@ Each process warms up three iterations and measures nine. The runner prints thei
 
 ## Integrated desktop release
 
-On an Apple M5 Pro with Godot .NET 4.7.2, build `56ecc4cf` ran all 12 cases in C#, interpreted
-AS3 and generated native AS3. Each time below is the median of three fresh process medians, in
-microseconds, with three warmups and nine checksum-verified samples per process. The runner
-rotated the execution order. All 108 processes returned the expected results.
+On an Apple M5 Pro with Godot .NET 4.7.2, build `b4c2e519` ran all 12 cases in C#, interpreted
+AS3 and generated native AS3. Times are microseconds. Each cell is the median of three fresh
+process medians, with three warmups and nine measured iterations per process. The runner rotated
+the execution order. All 108 processes returned the expected results.
 
 | Case | C# | AS3 interpreter | AS3 native |
 |---|---:|---:|---:|
-| AwaitDone | 50 | 769 | 5 |
-| AwaitSignal | 14,706 | 1,372 | 1,088 |
-| AwaitChain | 2,985 | 3,878 | 2,673 |
+| AwaitDone | 46 | 757 | 5 |
+| AwaitSignal | 14,198 | 1,329 | 1,066 |
+| AwaitChain | 2,976 | 3,597 | 2,625 |
 | EmptyFrame | 2 | 2 | 2 |
-| PendingAwaits | 2 | 3 | 2 |
-| Generator | 62 | 2,116 | 25 |
-| StreamItems | 519 | 4,228 | 99 |
-| SignalStream | 14,085 | 902 | 584 |
-| Jobs | 498 | 560 | 529 |
-| JobResult | 699 | 481 | 279 |
-| ParallelSaxpy | 452 | 375 | 304 |
-| JobInput | 205 | 43 | 43 |
+| PendingAwaits | 2 | 2 | 3 |
+| Generator | 58 | 1,995 | 22 |
+| StreamItems | 542 | 3,367 | 96 |
+| SignalStream | 13,824 | 873 | 556 |
+| Jobs | 464 | 400 | 439 |
+| JobResult | 653 | 478 | 281 |
+| ParallelSaxpy | 435 | 344 | 332 |
+| JobInput | 196 | 41 | 42 |
 
-The resident-memory increase with 50,000 live signal listeners had a median of 22,736 KiB for C#,
-21,456 KiB for interpreted AS3 and 21,504 KiB for native AS3. One of the three C# processes used
-20,784 KiB. At microsecond resolution a native idle frame took 2 µs with or without the listeners.
-Starting and collecting 1,000 tiny jobs was the only native target above the corresponding C#
-median in this run.
+With 50,000 live signal listeners, the median increase in process resident memory was 22,800 KiB
+for C#, 21,488 KiB for interpreted AS3 and 21,504 KiB for native AS3. Across the three native
+processes, quiet frame medians were 2, 2 and 3 µs for the empty scene, and 3, 2 and 3 µs with
+the listeners. A longer check rotated empty and waiting scenes in eight pairs per language. Each
+process measured 501 frames after 30 warmups. In that check both scenes took 2 µs in native AS3
+and C#. Registering the listeners used 21,568 KiB in native AS3 and 22,912 KiB in C#.
+
+The earlier full run on `56ecc4cf` took 529 µs for 1,000 tiny jobs in native AS3 and 498 µs in
+C#. The order reversed in the table above. Both runs used the same export template, sample
+counts and checksums. The longer small-job comparisons below also show substantial variation
+between C# processes.
 
 ### Existing games and generated C++
 
