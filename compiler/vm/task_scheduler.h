@@ -3,6 +3,7 @@
 
 #include "runtime.h"
 #include "task_groups.h"
+#include "stream_buffers.h"
 
 #include <deque>
 #include <list>
@@ -17,8 +18,11 @@ class Interpreter;
 
 class TaskScheduler {
 	friend class Reload;
+	friend class StreamBuffers;
 	Interpreter &vm_;
 	TaskGroups groups_;
+	StreamBuffers streams_;
+	uint64_t completed_order_ = 0;
 	std::unordered_map<Object *, std::unordered_set<Object *>> owned_;
 	std::unordered_map<Object *, Object *> owners_;
 	using Waiters = std::list<Object *>;
@@ -43,7 +47,7 @@ class TaskScheduler {
 	void resume_ready();
 
 public:
-	explicit TaskScheduler(Interpreter &p_vm) : vm_(p_vm), groups_(p_vm, *this) {}
+	explicit TaskScheduler(Interpreter &p_vm) : vm_(p_vm), groups_(p_vm, *this), streams_(p_vm, *this) {}
 	~TaskScheduler();
 	bool wait(Object *p_parent, Object *p_child);
 	void settle(Object *p_task, bool p_failed, Slot p_value);
@@ -53,6 +57,7 @@ public:
 	void own(Object *p_frame, Object *p_owner);
 	void owner_freed(Object *p_owner);
 	void signal(Object *p_task);
+	StreamBuffers &streams() { return streams_; }
 	TaskGroups &groups() { return groups_; }
 	void cancel(Object *p_task);
 	bool cancellation_requested(Object *p_task) const { return cancelled_.count(p_task) != 0; }

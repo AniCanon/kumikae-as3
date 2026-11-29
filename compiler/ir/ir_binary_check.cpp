@@ -92,6 +92,11 @@ bool instruction_valid(const Module &p_module, const Function &p_fn, const Instr
 		return false;
 	}
 	switch (p_in.op) {
+		case Op::StreamEnd:
+			return p_fn.registers[p_in.a] == Kind::Obj;
+		case Op::StreamSignal:
+			return p_fn.registers[p_in.a] == Kind::Obj && p_fn.registers[p_in.b] == Kind::Val && p_fn.registers[p_in.c] == Kind::I32;
+		case Op::StreamResults: case Op::StreamPull: case Op::StreamClose: case Op::StreamOwn:
 		case Op::TaskOwn: case Op::TaskAll: case Op::TaskAny:
 			return p_fn.registers[p_in.a] == Kind::Obj && p_fn.registers[p_in.b] == Kind::Obj;
 		case Op::TaskSignal:

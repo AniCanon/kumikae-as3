@@ -104,6 +104,13 @@ void generator(Module &p_module, uint32_t p_factory, uint32_t p_base, const Yiel
 	Class frame = frames::layout(p_module, source, p_base, spills, p_source, p_pull == NONE ? "$sequence:" : "$stream:");
 	const uint32_t index = static_cast<uint32_t>(p_module.classes.size());
 	p_module.functions[p_factory] = frames::factory(source, index, spills);
+	const bool owned = p_pull != NONE && !source.is_static && source.owner != NONE && !p_module.classes[source.owner].native_base.empty();
+	if (owned) {
+		auto &factory = p_module.functions[p_factory];
+		const uint32_t slot = static_cast<uint32_t>(frame.fields.size());
+		frame.fields.push_back({ "$ownerScript", Kind::Obj, source.owner });
+		factory.code.insert(factory.code.begin() + 1, { Op::SetField, factory.parameters, slot, 0, factory.position });
+	}
 	Function step;
 	step.file = source.file;
 	step.position = source.position;

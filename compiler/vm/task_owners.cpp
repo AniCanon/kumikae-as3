@@ -26,6 +26,7 @@ void TaskScheduler::forget_owner(Object *p_task) {
 }
 
 void TaskScheduler::owner_freed(Object *p_owner) {
+	streams_.owner_freed(p_owner);
 	auto tasks = owned_.extract(p_owner);
 	if (!tasks) return;
 	for (Object *frame : tasks.mapped()) {

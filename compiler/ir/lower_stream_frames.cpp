@@ -66,6 +66,12 @@ uint32_t step(Code &c, uint32_t p_function, bool p_close) {
 Function advance(Module &p_module, uint32_t p_stream, uint32_t p_step) {
 	Function f = method(p_module, p_stream, p_step, false);
 	Code c{ f, f.position };
+	const auto &fields = p_module.classes[p_stream].fields;
+	if (fields.back().name == "$ownerScript") {
+		const uint32_t owner = c.reg(Kind::Obj);
+		c.emit(Op::GetField, owner, 0, static_cast<uint32_t>(fields.size() - 1));
+		c.emit(Op::StreamOwn, 0, owner);
+	}
 	const auto active = pending(c);
 	// Two outstanding reads could otherwise both observe the same current field.
 	const uint32_t message = c.reg(Kind::Str);
@@ -90,6 +96,7 @@ Function advance(Module &p_module, uint32_t p_stream, uint32_t p_step) {
 Function close(Module &p_module, uint32_t p_stream, uint32_t p_step, Awaits &r_points) {
 	Function f = method(p_module, p_stream, p_step, true);
 	Code c{ f, f.position };
+	c.emit(Op::StreamEnd, 0);
 	const auto active = pending(c);
 	c.emit(Op::TaskCancel, active.pull);
 	Handler cancellation;

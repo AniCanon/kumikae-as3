@@ -48,10 +48,15 @@ void TaskScheduler::settle(Object *p_task, bool p_failed, Slot p_value) {
 	const auto kind = vm_.module().classes[p_task->klass].fields[slot].kind;
 	vm_.set_field(p_task, slot, vm_.heap().share(kind, p_value));
 	own_field(p_task, STATUS).i = p_failed ? FAILED : FULFILLED;
+	const auto &fields = vm_.module().classes[p_task->klass].fields;
+	if (fields.size() > COMPLETION_ORDER && fields[COMPLETION_ORDER].name == "$completedAt") {
+		own_field(p_task, COMPLETION_ORDER).bits = ++completed_order_;
+	}
 	if (p_failed) remember_failure(p_task, p_value);
 	cancelled_.erase(p_task);
 	forget_owner(p_task);
 	if (signals_.erase(p_task)) vm_.release_object(p_task);
+	streams_.notify(p_task);
 	groups_.notify(p_task);
 	auto it = waiters_.find(p_task);
 	if (it == waiters_.end()) return;

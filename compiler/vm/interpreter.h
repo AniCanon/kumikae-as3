@@ -36,6 +36,7 @@ class Interpreter {
 	friend class Reload; // Moves a running program's objects onto a newer build.
 	friend class Json; // JSON.parse and JSON.stringify (vm/json_work.h).
 	friend class InterpreterLibrary;
+	friend class StreamBuffers;
 	friend class LibraryCall; // A method of the library called by name (vm/library_calls.h).
 	friend class EngineNamed; // Godot's classes and members an untyped value reaches by name (vm/engine_named.h).
 
@@ -68,6 +69,7 @@ private:
 	double last_task_tick_ = 0;
 	TaskScheduler &task_scheduler();
 	Slot cancelled_value();
+	void stream_op(const ir::Function &p_function, const ir::Instruction &p_in);
 	void task_op(const ir::Function &p_function, const ir::Instruction &p_in);
 	const ir::Module *worker_module_ = nullptr;
 	uint64_t random_state_ = 0; // Seeded the first time this interpreter runs Math.random().
@@ -409,6 +411,9 @@ public:
 	void finish_standalone_tasks();
 	void settle_task(Object *p_task, bool p_failed, Slot p_value);
 	void resume_tasks();
+	void emit_stream(Object *p_stream, Slot p_value);
+	void end_stream(Object *p_stream);
+	void fail_stream(Object *p_stream, Slot p_error);
 	void set_worker_module(const ir::Module *p_module) { worker_module_ = p_module; }
 	const ir::Module &worker_module() const { return worker_module_ ? *worker_module_ : module_; }
 	// A new object of the class, its constructor run with no arguments. One reference, the caller's: give
