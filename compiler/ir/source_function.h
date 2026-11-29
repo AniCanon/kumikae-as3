@@ -31,9 +31,13 @@ public:
 	static bool shows_above(std::string_view p_inner, std::string_view p_name) {
 		const auto source = source_function(p_inner);
 		if (source == p_inner || source != source_function(p_name)) return true;
-		if (p_name == source) return false; // The factory that invoked its resume body.
+		const auto inner_slash = p_inner.rfind('/');
+		// A public factory can execute source code. Calling its own /start is a recursive
+		// source call, whereas calling its own /resume continues the current activation.
+		if (p_name == source) return p_inner.substr(inner_slash + 1) == "start";
 		const auto slash = p_name.rfind('/');
 		const auto suffix = p_name.substr(slash + 1);
+		if (suffix == "start" && async_resume(p_inner) && p_inner.substr(0, inner_slash) == p_name.substr(0, slash)) return false;
 		return suffix != "advance" && suffix != "close" && suffix != "step";
 	}
 	bool shows(std::string_view p_name) {
