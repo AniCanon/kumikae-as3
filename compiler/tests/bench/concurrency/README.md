@@ -128,3 +128,14 @@ and 40.11 ms with reuse. The interpreter measured 44.62 ms before and 43.34 ms w
 In a separate native run, counting `calloc(1, 104)` calls for the generated frame size gave 200,001
 before and 3 with reuse. The checksum matched in both. The bounded pool reuses retired memory
 while tasks with overlapping lifetimes still occupy different blocks.
+
+## Direct signal waits
+
+Three alternating pairs of release exports on the same Apple M5 Pro compared the original signal
+task at `f863d5eb` with direct signal suspension at `c3df0452`. Each measured process ran three
+warmups and nine iterations using `--cases AwaitSignal,PendingAwaits`. Medians across the three
+process medians for 2,000 listeners fell from 1,766 to 1,377 µs in the interpreter and from
+1,533 to 1,100 µs in native AS3. With 50,000 listeners left waiting, the increase in resident
+memory fell from 47,392 to 35,552 KiB in the interpreter and from 47,520 to 35,584 KiB in
+native AS3. Quiet-frame medians were 24 and 29 µs in the interpreter and 24 µs in both native
+builds.
