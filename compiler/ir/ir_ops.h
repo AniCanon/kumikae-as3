@@ -220,7 +220,8 @@ inline bool is_held(Kind p_kind) {
 	X(StreamOwn, "RR-") X(StreamEnd, "R--") \
 	X(TaskWorkers, "R--") \
 	X(WorkerSupports, "RR-") \
-	X(TaskChild, "RR-") X(TaskEscape, "R--")
+	X(TaskChild, "RR-") X(TaskEscape, "R--") \
+	X(CaughtStack, "RR-")
 
 enum class Op : uint8_t {
 #define X(name, shape) name,

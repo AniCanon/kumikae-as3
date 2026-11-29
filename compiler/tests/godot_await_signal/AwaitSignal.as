@@ -8,6 +8,7 @@ package {
 		public var lostEmitter:Boolean;
 		public var childName:String;
 
+		public async function watchTimer():void { await Task.delay(0.01); }
 		public function watch(which:String, s:Signal):void {
 			waitFor(which, s);
 		}

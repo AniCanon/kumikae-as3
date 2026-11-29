@@ -29,7 +29,7 @@ bool Reload::tasks() {
 		if (!dependency) continue;
 		for (Object *original : waiters) {
 			Object *parent = borrow(original);
-			if (parent && own_field(parent, STATUS).i == PENDING && fresh.wait(parent, dependency)) {
+			if (parent && own_field(parent, STATUS).i == PENDING && fresh.wait(parent, dependency, old.waiting_.at(original).line)) {
 				retain(parent);
 				fresh.ready_.push_back(parent);
 			}
@@ -111,6 +111,17 @@ void Reload::commit_task_waits() {
 	}
 	old.streams_.signals_.clear();
 	if (auto &failures = from_.heap_.task_failures) {
+		for (const auto &[frame, traces] : failures->traces) {
+			auto reader = moved_.find(frame);
+			if (reader == moved_.end()) continue;
+			for (const auto &[error, text] : traces) {
+				auto found = moved_.find(error);
+				if (found == moved_.end()) continue;
+				auto &target = to_.heap_.task_failures;
+				if (!target) target = std::make_unique<TaskFailures>(to_.host_.output);
+				target->record(reader->second, found->second, text);
+			}
+		}
 		for (auto it = failures->pending.begin(); it != failures->pending.end();) {
 			auto moved = moved_.find(it->first);
 			if (moved == moved_.end()) { ++it; continue; }

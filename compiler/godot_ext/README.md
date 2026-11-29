@@ -229,3 +229,16 @@ no compiler, and with a compiler that fails.
 
 `KAS3_NATIVE_PLAY` overrides the project setting: `1` for on, `0` for off. The tests set it to `0` for
 every run except those that test the build.
+
+## Inspecting asynchronous work
+
+Godot's Debugger → Monitors shows three custom monitors while the game runs. **Kumikae/Waiting Tasks** counts suspended async frames. **Kumikae/Timers** counts scheduled delays. **Kumikae/Running Jobs** counts dispatched `Task.run` requests on worker lanes. A task can wait on a timer or a worker job, so the counts can overlap.
+
+To print the suspended frames, call `dump_waiting_tasks()` on the ActionScript language object. Each line contains the AS3 function, file, line of the await, and its dependency. For example, this GDScript prints the inventory on demand.
+
+```gdscript
+for index in Engine.get_script_language_count():
+    var language := Engine.get_script_language(index)
+    if language is AS3Language:
+        language.dump_waiting_tasks()
+```

@@ -1,4 +1,5 @@
 #include "function_writer.h"
+#include "source_function.h"
 #include "repeated_read.h"
 
 #include "library_entries.h"
@@ -214,7 +215,8 @@ void FunctionWriter::by_thunk(const Instruction &p_in) {
 }
 
 void FunctionWriter::raw_thunk(const Instruction &p_in) {
-	const ThunkUse use = thunks_.use(function_, p_in);
+	const bool async = p_in.op == Op::TaskRead || p_in.op == Op::TaskWait || p_in.op == Op::TaskFail || p_in.op == Op::CaughtStack;
+	const ThunkUse use = thunks_.use(function_, p_in, async ? line_of(module_, function_.file, p_in.position) : 0);
 	// One statement, the line it is at set inside it: it may be what follows an `else`.
 	line("{");
 	mark();
@@ -409,7 +411,8 @@ std::string FunctionWriter::prologue() const {
 		add("(void)deep;");
 	}
 	if (keeps_stack_) {
-		add("StackFrame frame = { " + std::to_string(index_) + ", 0, c->frames };");
+		const std::string task = ir::async_resume(function_.name) ? reg(0) : "nullptr";
+		add("StackFrame frame = { " + std::to_string(index_) + ", 0, c->frames, " + task + " };");
 		add("c->frames = &frame;");
 	}
 	for (uint32_t i = 0; i < function_.parameters; i++) {

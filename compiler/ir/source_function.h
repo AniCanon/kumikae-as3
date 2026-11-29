@@ -6,6 +6,10 @@
 namespace kas3 {
 namespace ir {
 
+inline bool async_resume(std::string_view name) {
+	return name.compare(0, 6, "$task:") == 0 && name.size() >= 7 && name.substr(name.size() - 7) == "/resume";
+}
+
 inline std::string_view source_function(std::string_view p_name) {
 	bool frame = false;
 	for (;;) {

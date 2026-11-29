@@ -56,6 +56,9 @@ struct NativeCode {
 	// A call from outside begins that no other is running inside, whoever made it (the host for the
 	// engine, or the interpreter for whoever holds it): the one whose time native code keeps.
 	virtual void call_began() {}
+	virtual uint32_t async_line(uint32_t) const { return 0; }
+	virtual Object *async_context() const { return nullptr; }
+	virtual void append_debug_stack(std::string &) const {}
 	// The static fields and package variables native code keeps are emptied: Interpreter::clear_globals().
 	virtual void clear_globals() = 0;
 	// Where native code keeps a static field or package variable (by its number in the module): what the

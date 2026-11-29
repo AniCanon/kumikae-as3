@@ -27,6 +27,8 @@ public:
 	void post(Object *p_task, WorkerBytes p_value);
 	void drain();
 	bool busy() const;
+	size_t running() const;
+	bool contains(Object *p_task) const;
 	void cancel_all();
 };
 

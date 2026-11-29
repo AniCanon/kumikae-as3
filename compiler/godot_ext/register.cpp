@@ -1,5 +1,6 @@
 // The extension's entry point: registers ActionScript 3 as a Godot scripting language.
 #include "ios_export.h"
+#include "async_monitors.h"
 #include "language.h"
 #include "play_build.h"
 #include "program.h"
@@ -69,6 +70,7 @@ static void initialize(ModuleInitializationLevel p_level) {
 	GDREGISTER_CLASS(AS3ScriptLoader);
 	AS3Language::singleton = memnew(AS3Language);
 	Engine::get_singleton()->register_script_language(AS3Language::singleton);
+	kas3::async_monitors(true);
 	loader.instantiate();
 	ResourceLoader::get_singleton()->add_resource_format_loader(loader);
 }
@@ -83,6 +85,7 @@ static void terminate(ModuleInitializationLevel p_level) {
 	if (p_level != MODULE_INITIALIZATION_LEVEL_SCENE) {
 		return;
 	}
+	kas3::async_monitors(false);
 	ResourceLoader::get_singleton()->remove_resource_format_loader(loader);
 	loader.unref();
 	kas3::play::finish(); // Its thread, if the shutdown before this did not come.

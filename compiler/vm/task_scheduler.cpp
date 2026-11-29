@@ -1,6 +1,7 @@
 #include "task_scheduler.h"
 
 #include "async_protocol.h"
+#include "async_debug.h"
 #include "interpreter.h"
 
 #include <algorithm>
@@ -26,10 +27,10 @@ TaskScheduler::~TaskScheduler() {
 	for (Object *task : ready_) vm_.release_object(task);
 }
 
-bool TaskScheduler::wait(Object *p_parent, Object *p_child) {
+bool TaskScheduler::wait(Object *p_parent, Object *p_child, uint32_t p_line) {
 	if (own_field(p_child, STATUS).i != PENDING || cancelled_.count(p_parent)) return true;
 	auto &list = waiters_[p_child];
-	waiting_.emplace(p_parent, Wait{ p_child, list.insert(list.end(), p_parent) });
+	waiting_.emplace(p_parent, Wait{ p_child, list.insert(list.end(), p_parent), p_line ? p_line : AsyncDebug(vm_).line() });
 	retain(p_child);
 	retain(p_parent);
 	return false;

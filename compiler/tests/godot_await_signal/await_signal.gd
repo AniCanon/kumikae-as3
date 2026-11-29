@@ -15,6 +15,15 @@ var saved_connections: Array
 
 func _ready() -> void:
 	probe.watch("inline", emitter.one)
+	probe.watchTimer()
+	var waiting := int(Performance.get_custom_monitor("Kumikae/Waiting Tasks"))
+	var timers := int(Performance.get_custom_monitor("Kumikae/Timers"))
+	var jobs := int(Performance.get_custom_monitor("Kumikae/Running Jobs"))
+	for index in Engine.get_script_language_count():
+		var language := Engine.get_script_language(index)
+		if language is AS3Language:
+			language.dump_waiting_tasks()
+	print("ASYNC_MONITORS waiting=%d timers=%d jobs=%d" % [waiting, timers, jobs])
 	emitter.one.emit(7)
 	inline_ok = probe.inlineValue == 7
 	probe.watch("empty", emitter.empty)

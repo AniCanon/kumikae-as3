@@ -122,6 +122,7 @@ struct ThunkInfo {
 	// For an instruction of a method that asks the engine: the register handed in that is the method's
 	// object, which the engine's side may ask for (whose listeners these are); NONE otherwise.
 	uint32_t self;
+	uint32_t source_line = 0; // AS3 source line of an await or failure.
 };
 
 // The classes the library itself makes objects of, as the module names them (ir::Module).

@@ -1,4 +1,5 @@
 #include "interpreter_internal.h"
+#include "async_debug.h"
 #include "worker_transport.h"
 #include "worker_engine.h"
 #include "numeric_dispatch.h"
@@ -662,6 +663,11 @@ bool Interpreter::run(size_t p_depth, Slot *r_result) {
 			case Op::ObjectText:
 				assign(Kind::Str, r[in.a], text(object_text(static_cast<Object *>(r[in.b].p))));
 				break;
+			case Op::CaughtStack: {
+				Slot text{};
+				text.p = AsyncDebug(*this).stack(static_cast<Object *>(r[in.b].p));
+				put(Kind::Str, r[in.a], text);
+			} break;
 			case Op::ErrorStack: {
 				// In an Error's constructor: the frames below it, and below any constructor of an error
 				// class that called it with `super`.

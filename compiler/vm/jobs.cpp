@@ -27,6 +27,15 @@ void Jobs::cancel_all() {
 	for (const auto &request : pending_) owner_.cancel_task(request.task);
 }
 
+size_t Jobs::running() const {
+	return std::count_if(lanes_.begin(), lanes_.end(), [](const Lane &lane) { return lane.task != nullptr; });
+}
+
+bool Jobs::contains(Object *p_task) const {
+	return std::any_of(lanes_.begin(), lanes_.end(), [&](const Lane &lane) { return lane.task == p_task; }) ||
+			std::any_of(pending_.begin(), pending_.end(), [&](const Request &request) { return request.task == p_task; });
+}
+
 bool Jobs::busy() const {
 	return !pending_.empty() || std::any_of(lanes_.begin(), lanes_.end(), [](const auto &lane) { return lane.task; });
 }

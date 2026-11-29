@@ -227,6 +227,13 @@ void forget_kept(Context *c) {
 	}
 }
 
+void Host::append_debug_stack(std::string &r_text) const {
+	const StackFrame *frame = context.frames;
+	for (size_t lines = 0; frame && lines < vm::Interpreter::MAX_TRACE; frame = frame->below, ++lines) {
+		r_text += "\n" + site_line(*this, frame->function, frame->line);
+	}
+}
+
 std::string Host::stack_text(Object *p_error, bool p_skip_constructors) {
 	std::string text = object_words(*this, p_error);
 	const StackFrame *frame = context.frames;

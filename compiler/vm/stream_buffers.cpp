@@ -17,6 +17,10 @@ StreamBuffers::~StreamBuffers() {
 	for (const auto &entry : owners_) vm_.release_object(entry.first);
 }
 
+bool StreamBuffers::waiting_signal(Object *p_task) const {
+	return std::any_of(signals_.begin(), signals_.end(), [&](Object *s) { return own_field(s, ACTIVE).p == p_task; });
+}
+
 void StreamBuffers::answer(Object *p_stream, bool p_value) {
 	auto *task = static_cast<Object *>(own_field(p_stream, ACTIVE).p);
 	if (!task) return;

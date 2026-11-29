@@ -19,6 +19,7 @@ class Interpreter;
 class TaskScheduler {
 	friend class Reload;
 	friend class StreamBuffers;
+	friend class AsyncDebug;
 	Interpreter &vm_;
 	TaskGroups groups_;
 	StreamBuffers streams_;
@@ -31,6 +32,7 @@ class TaskScheduler {
 	struct Wait {
 		Object *child;
 		Waiters::iterator position;
+		uint32_t line;
 	};
 	std::unordered_map<Object *, Waiters> waiters_;
 	std::unordered_map<Object *, Wait> waiting_;
@@ -51,7 +53,7 @@ class TaskScheduler {
 public:
 	explicit TaskScheduler(Interpreter &p_vm) : vm_(p_vm), groups_(p_vm, *this), streams_(p_vm, *this) {}
 	~TaskScheduler();
-	bool wait(Object *p_parent, Object *p_child);
+	bool wait(Object *p_parent, Object *p_child, uint32_t p_line = 0);
 	uint64_t order(Object *p_task) const;
 	void settle(Object *p_task, bool p_failed, Slot p_value);
 	void observed(Object *p_task);

@@ -1,6 +1,7 @@
 #include "interpreter.h"
 
 #include "async_protocol.h"
+#include "async_debug.h"
 #include "task_scheduler.h"
 
 #include <cmath>
@@ -110,6 +111,7 @@ void Interpreter::task_op(const ir::Function &p_function, const ir::Instruction 
 				failing_ = true;
 			} else if (own_field(child, STATUS).i == FAILED) {
 				tasks_->observed(child);
+				AsyncDebug(*this).propagate(task, child, own_field(child, ERROR));
 				pending_ = share(Kind::Any, own_field(child, ERROR));
 				failing_ = true;
 			} else if (own_field(child, STATUS).i != FULFILLED) {

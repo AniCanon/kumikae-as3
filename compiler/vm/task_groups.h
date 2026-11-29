@@ -39,6 +39,7 @@ public:
 	TaskGroups(Interpreter &p_vm, TaskScheduler &p_scheduler) : vm_(p_vm), scheduler_(p_scheduler) {}
 	~TaskGroups();
 	bool start(Object *p_task, Vector *p_tasks, bool p_first);
+	bool contains(Object *p_task) const { return groups_.count(p_task) != 0; }
 	void notify(Object *p_child);
 	void cancel(Object *p_task);
 };

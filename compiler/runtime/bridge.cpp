@@ -76,6 +76,18 @@ void take_error(Host &r_host, Slot p_error, uint32_t p_function) {
 
 } // namespace
 
+uint32_t Host::async_line(uint32_t p_thunk) const {
+	const uint32_t index = p_thunk - program.function_count;
+	return index < program.thunk_count ? program.thunks[index].source_line : 0;
+}
+
+Object *Host::async_context() const {
+	for (auto *frame = context.frames; frame; frame = frame->below) {
+		if (frame->async_task) return frame->async_task;
+	}
+	return nullptr;
+}
+
 void Host::keep_extras(const Slot *p_extras, uint32_t p_count) {
 	drop_extras();
 	for (uint32_t i = 0; i < p_count; i++) {

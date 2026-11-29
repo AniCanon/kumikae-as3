@@ -23,8 +23,10 @@ protected:
 	static void _bind_methods() {
 		godot::ClassDB::bind_method(godot::D_METHOD("reload_scripts"), &AS3Language::reload_scripts);
 		godot::ClassDB::bind_method(godot::D_METHOD("restart_scene"), &AS3Language::restart_scene);
+		godot::ClassDB::bind_method(godot::D_METHOD("dump_waiting_tasks"), &AS3Language::dump_waiting_tasks);
 		godot::ClassDB::bind_method(godot::D_METHOD("watch_looks"), &AS3Language::watch_looks);
 	}
+	void dump_waiting_tasks() const { kas3::Project::dump_waiting_tasks(); }
 	int64_t watch_looks() const { return static_cast<int64_t>(kas3::Project::watch_looks()); }
 	void restart_scene() {
 		if (!godot::Engine::get_singleton()->is_editor_hint()) {

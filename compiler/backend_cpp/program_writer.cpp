@@ -141,7 +141,7 @@ std::string thunk_tables(const Thunk &p_thunk, size_t p_index, std::string &r_ou
 	}
 	info += (typed ? array(r_out, "const char *const", prefix + "_types", types) : std::string("nullptr")) + ", ";
 	info += array(r_out, "const uint32_t", prefix + "_list", numbers(p_thunk.list)) + ", " + std::to_string(p_thunk.list.size()) + ", ";
-	return info + number(p_thunk.result) + ", " + number(p_thunk.updated) + ", " + number(p_thunk.code_class) + ", " + number(p_thunk.self) + " }";
+	return info + number(p_thunk.result) + ", " + number(p_thunk.updated) + ", " + number(p_thunk.code_class) + ", " + number(p_thunk.self) + ", " + number(p_thunk.source_line) + " }";
 }
 
 // Generated functions run on the owner's native host. A freshly isolated VM needs the original worker

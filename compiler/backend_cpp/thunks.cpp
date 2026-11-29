@@ -12,7 +12,7 @@ using ir::Op;
 bool Thunk::operator<(const Thunk &p_other) const {
 	const auto key = [](const Thunk &p_thunk) {
 		return std::tie(p_thunk.op, p_thunk.a, p_thunk.b, p_thunk.c, p_thunk.kinds, p_thunk.types, p_thunk.given, p_thunk.list, p_thunk.result, p_thunk.updated,
-				p_thunk.code_class, p_thunk.self);
+				p_thunk.code_class, p_thunk.self, p_thunk.source_line);
 	};
 	return key(*this) < key(p_other);
 }
@@ -32,10 +32,11 @@ uint32_t changed_in_place(const ir::Function &p_function, const ir::Instruction 
 	}
 }
 
-ThunkUse ThunkTable::use(const ir::Function &p_function, const ir::Instruction &p_in) {
+ThunkUse ThunkTable::use(const ir::Function &p_function, const ir::Instruction &p_in, uint32_t p_line) {
 	Thunk thunk;
 	ThunkUse use;
 	thunk.op = p_in.op;
+	thunk.source_line = p_line;
 	// What the operation may reach by name is what the function's own code may.
 	thunk.code_class = p_function.owner != NONE ? p_function.owner : p_function.written_in;
 	const auto type_of = [&](uint32_t p_register) {

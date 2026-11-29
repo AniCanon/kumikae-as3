@@ -111,6 +111,7 @@ Missing interface_call(const ir::Module &p_module, const ir::Function &p_functio
 // getStackTrace() is a read of the Error's field: any read that may be of that field counts. The class of
 // the object read is not in the IR, but for the method's own object.
 bool reads_stack(const ir::Module &p_module, const ir::Function &p_function, const Instruction &p_in) {
+	if (p_in.op == Op::CaughtStack) return true;
 	if (p_in.op != Op::GetField || p_in.c != ir::ERROR_STACK || p_module.error_class == NONE || p_function.registers[p_in.a] != Kind::Str) {
 		return false;
 	}

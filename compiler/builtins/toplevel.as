@@ -118,7 +118,7 @@ package {
 	}
 
 	/** Thrown at a waiting await when its task is cancelled. */
-	public final class Cancelled {}
+	public final class Cancelled { public native function getStackTrace():String; }
 
 	/** Represents the eventual result of an async call. */
 	public final native class Task {

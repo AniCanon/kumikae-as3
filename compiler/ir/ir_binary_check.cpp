@@ -94,6 +94,7 @@ bool instruction_valid(const Module &p_module, const Function &p_fn, const Instr
 		return false;
 	}
 	switch (p_in.op) {
+		case Op::CaughtStack: return p_fn.registers[p_in.a] == Kind::Str && p_fn.registers[p_in.b] == Kind::Obj;
 		case Op::TaskEscape:
 			return p_fn.registers[p_in.a] == Kind::Obj || p_fn.registers[p_in.a] == Kind::Any;
 		case Op::StreamEnd:

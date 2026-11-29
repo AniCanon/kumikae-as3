@@ -338,6 +338,9 @@ with tempfile.TemporaryDirectory() as scratch:
     run = subprocess.run([godot, "--headless", "--path", fixture, "--max-fps", "120", "--quit-after", "135"],
                          capture_output=True, text=True, timeout=30)
     output = run.stdout + run.stderr
+    check("Godot monitors count waits and print AS3 source locations", "ASYNC_MONITORS waiting=2 timers=1 jobs=0" in output and
+          "AwaitSignal/waitFor()[res://AwaitSignal.as:17] waiting for signal" in output and
+          "AwaitSignal/watchTimer()[res://AwaitSignal.as:11] waiting for timer" in output, output[-1800:])
     check("signal awaits resume with their Godot payloads", run.returncode == 0 and "ERROR:" not in output and
           "AWAIT_SIGNAL ok=true inline=true deferred=true empty=true array=true cancelled=true typed=true streams=true" in output,
           output[-1800:])

@@ -385,12 +385,12 @@ uint32_t Calls::symbol_call(Call *p_call, Symbol *p_symbol, Kind p_want) {
 	if (const std::optional<uint32_t> library = l_.library_call(p_call, p_symbol)) {
 		return *library;
 	}
-	if (p_symbol->name == "getStackTrace" && p_symbol->owner == l_.error_ && callee->kind == NodeKind::Member && p_call->arguments.count == 0) {
+	if (p_symbol->name == "getStackTrace" && (p_symbol->owner == l_.error_ || p_symbol->owner == l_.compilation_.builtin("Cancelled")) && callee->kind == NodeKind::Member && p_call->arguments.count == 0) {
 		// An Error's stack trace, taken when it was made.
 		const uint32_t object = l_.receiver(static_cast<Member *>(callee)->object);
 		l_.emit(Op::NullCheck, position, object);
 		uint32_t out = l_.reg(Kind::Str);
-		l_.emit(Op::GetField, position, out, object, ERROR_STACK);
+		l_.emit(Op::CaughtStack, position, out, object);
 		return out;
 	}
 	if (const std::optional<uint32_t> through = Members(l_).interface_call(p_call, p_symbol)) {

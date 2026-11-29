@@ -160,3 +160,9 @@ Flash Player.
 
 `test_vm`, `test_runtime`, `test_library`, the `programs` group, and the sanitizer build. Every program in
 `tests/run/` must leave nothing alive when it ends.
+
+### Async error traces
+
+An Error crossing an await keeps its AS3 identity. While the awaiting function or a synchronous helper handles it, `getStackTrace()` includes the original stack followed by the `awaited at` lines on that path. Two functions awaiting the same failed task see their own paths. Reading the Error outside those contexts returns its original stack. `Cancelled.getStackTrace()` formats the current observation site on request.
+
+The runtime records a suspended frame's line in its scheduler wait record. Generated code supplies that AS3 line through the await thunk. The frames and their wait reasons are formatted when a debugger requests the inventory.

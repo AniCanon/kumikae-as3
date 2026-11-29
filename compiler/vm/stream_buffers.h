@@ -32,6 +32,7 @@ class StreamBuffers {
 public:
 	StreamBuffers(Interpreter &p_vm, TaskScheduler &p_scheduler) : vm_(p_vm), scheduler_(p_scheduler) {}
 	~StreamBuffers();
+	bool waiting_signal(Object *p_task) const;
 	bool connected(Object *p_stream) const { return signals_.count(p_stream) != 0; }
 	bool results(Object *p_stream, Vector *p_tasks);
 	void notify(Object *p_child);

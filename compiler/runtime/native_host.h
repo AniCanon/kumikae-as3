@@ -183,6 +183,9 @@ struct Host final : vm::NativeCode {
 			uint32_t p_extras, Slot *r_result) override;
 	[[nodiscard]] bool hand_over(vm::NativeError *r_error) override;
 	void call_began() override { limit.began(); }
+	uint32_t async_line(uint32_t p_thunk) const override;
+	Object *async_context() const override;
+	void append_debug_stack(std::string &r_text) const override;
 	void clear_globals() override;
 	Slot *global(uint32_t p_index) override { return &globals[p_index]; }
 	bool statics_given(uint32_t p_class) const override { return p_class < class_used.size() && class_used[p_class]; }

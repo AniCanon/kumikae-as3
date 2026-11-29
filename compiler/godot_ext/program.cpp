@@ -272,6 +272,17 @@ Project &Project::get() {
 // collection found, takes as long as that, 0.3 to 1.3 ms.
 static const size_t COLLECTOR_WORK = 10000;
 
+vm::AsyncCounts Project::async_counts() {
+	return program && program->valid_ ? vm::AsyncDebug(program->interpreter()).counts() : vm::AsyncCounts{};
+}
+
+void Project::dump_waiting_tasks() {
+	if (!program || !program->valid_) { UtilityFunctions::print("ActionScript: no waiting tasks."); return; }
+	const auto waits = vm::AsyncDebug(program->interpreter()).waits();
+	if (waits.empty()) UtilityFunctions::print("ActionScript: no waiting tasks.");
+	for (const std::string &line : waits) UtilityFunctions::print(String::utf8(line.c_str()));
+}
+
 void Project::collect_step() {
 	free_instances_freed_elsewhere();
 	free_detached();

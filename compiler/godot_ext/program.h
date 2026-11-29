@@ -2,6 +2,7 @@
 #pragma once
 
 #include "godot_host.h"
+#include "async_debug.h"
 #include "interpreter.h"
 #include "native_program.h"
 #include "ir.h"
@@ -93,6 +94,8 @@ public:
 	static uint64_t watch_looks();
 	// Once a frame: a step of the cycle collector, if the program is loaded.
 	static void collect_step();
+	static vm::AsyncCounts async_counts();
+	static void dump_waiting_tasks();
 	// The class a script file declares: the one named after the file. NONE if there is none.
 	uint32_t class_of_file(std::string_view p_path) const;
 	static uint32_t class_of_file(const ir::Module &p_module, std::string_view p_path);
