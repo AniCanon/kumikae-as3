@@ -58,6 +58,7 @@ void Interpreter::prepare_engine() {
 }
 
 Interpreter::~Interpreter() {
+	heap_.iterators.stop(heap_);
 	parallel_.reset();
 	stop_workers();
 	tasks_.reset();

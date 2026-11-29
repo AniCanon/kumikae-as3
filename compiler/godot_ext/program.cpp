@@ -409,6 +409,16 @@ bool Project::reload_with_errors(std::string *r_errors) {
 		}
 		return false;
 	}
+	if (program && program->valid_) {
+		auto &vm = program->interpreter();
+		if (vm.heap().iterators.pending()) {
+			vm.heap().iterators.drain(vm); // Run cleanup with the source and captures that produced the abandoned iterator.
+			if (vm.heap().iterators.pending()) {
+				if (r_errors) *r_errors = "iterator cleanup scheduled more cleanup; retry after the next frame";
+				return false;
+			}
+		}
+	}
 	if (program && program->valid_ && program->interpreter().has_open_mailboxes()) {
 		if (r_errors) *r_errors = "close active workers and deliver their replies before hot reload";
 		return false;

@@ -4,6 +4,7 @@
 #include "any.h"
 #include "constructions.h"
 #include "held.h"
+#include "stream_buffers.h"
 #include "table.h"
 
 #include <cstdlib>
@@ -14,7 +15,7 @@ namespace vm {
 using ir::Kind;
 
 Heap::Heap(const ir::Module &p_module, EngineHandles &p_handles, EngineSource &p_source, Clock &p_clock) :
-		module(p_module), handles(p_handles), source(p_source), clock(p_clock), collector(*this) {
+		module(p_module), handles(p_handles), source(p_source), clock(p_clock), collector(*this), iterators(p_module) {
 	methods_.resize(module.classes.size());
 	for (size_t i = 0; i < module.classes.size(); i++) {
 		const auto &type = module.classes[i];
@@ -180,6 +181,8 @@ void Heap::drop_object(Object *p_object) {
 	while (!dying_.empty()) {
 		Object *object = dying_.back();
 		dying_.pop_back();
+		if (iterators.defer(object)) continue;
+		if (iterators.owners && iterators.is_iterator(object->klass)) iterators.owners->disown(object);
 		const ir::Class &klass = module.classes[object->klass];
 		if (klass.counted && handles.keep(object)) {
 			continue; // The engine still holds its Godot object, and keeps it.

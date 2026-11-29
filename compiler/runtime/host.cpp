@@ -61,7 +61,7 @@ Host::Host(const Program &p_program, const Embedder &p_embedder) :
 		// argument may be text, the heap frees the object, and gives the text up.
 		vm::Constructions *const remembered = interpreter->heap().constructions;
 		const size_t slots = klass.fields.size() + (remembered ? remembered->room(i) : 0);
-		bool plain = made_here[i] && !klass.counted && !klass.array && !klass.dictionary && !klass.built_in && slots + 1 < ObjectCache::SIZES &&
+		bool plain = !interpreter->heap().iterators.is_iterator(i) && made_here[i] && !klass.counted && !klass.array && !klass.dictionary && !klass.built_in && slots + 1 < ObjectCache::SIZES &&
 				!interpreter->heap().list_for(i) && (!remembered || remembered->room(i) == 0 || remembered->plain_arguments(i));
 		uint32_t numbers = 0;
 		for (size_t at = 0; at < klass.fields.size() && plain; at++) {

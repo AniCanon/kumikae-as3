@@ -118,6 +118,9 @@ Each interpreter owns the state of `Math.random()`. Generated C++ draws from its
 - **The collector looks only at what can lead back to a script object** (`may_hold_objects()`). It skips a
   vector of numbers, and a vector of Godot objects of a class that's never reference counted, such as
   nodes. Twenty thousand particles in a vector aren't walked every frame.
+- A suspended producer with cleanup becomes a scheduler root when its last reference goes. After
+  the collector identifies an unreachable cycle, it retains each such producer and its captures
+  before sweeping the remaining objects. The next scheduler drain calls the generated close method.
 - **Collection runs in steps.** The host calls `collect_step()` with a budget of work. The interpreter
   collects once more when it ends, and `kas3c run` reports what is still alive after that.
 

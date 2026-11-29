@@ -17,14 +17,14 @@ constexpr uint32_t CURRENT = 0;
 
 using Yields = std::vector<std::pair<uint32_t, uint32_t>>;
 
-void dispatch(Code &p_code, const Yields &p_yields, uint32_t p_state, uint32_t p_test, uint32_t p_bool, uint32_t p_done) {
+void dispatch(Code &p_code, const Yields &p_yields, const std::vector<uint32_t> &p_states, uint32_t p_state, uint32_t p_test, uint32_t p_bool, uint32_t p_done) {
 	const uint32_t first = none_again(p_code, p_state, p_test, p_bool, 0);
 	p_code.emit(Op::JumpIf, 1, p_done);
 	p_code.emit(Op::Jump, 1); // First ordinary advance enters the function body.
 	p_code.fn.code[first].b = p_code.pc();
 	for (uint32_t i = 0; i < p_yields.size(); ++i) {
 		const auto [yield, resume] = p_yields[i];
-		const uint32_t next = none_again(p_code, p_state, p_test, p_bool, i + 1);
+		const uint32_t next = none_again(p_code, p_state, p_test, p_bool, p_states[i]);
 		p_code.emit(Op::JumpIf, 1, yield + 2); // Close follows the source's return through finally.
 		p_code.emit(Op::Jump, resume + 1);
 		p_code.fn.code[next].b = p_code.pc();
@@ -32,7 +32,7 @@ void dispatch(Code &p_code, const Yields &p_yields, uint32_t p_state, uint32_t p
 	p_code.emit(Op::Jump, p_done);
 }
 
-void finish_step(Function &r_step, const Function &p_source, const Yields &p_yields, Kind p_element, const SequenceSpills &p_spills, uint32_t p_state_field, const Yields &p_awaits) {
+void finish_step(Function &r_step, const Function &p_source, const Yields &p_yields, Kind p_element, const SequenceSpills &p_spills, uint32_t p_state_field, const Yields &p_awaits, bool p_stream) {
 	std::vector<bool> pending(p_source.code.size());
 	for (const auto &point : p_awaits) {
 		pending[point.first] = true;
@@ -52,8 +52,13 @@ void finish_step(Function &r_step, const Function &p_source, const Yields &p_yie
 			r_step.code[i + 1] = { Op::Jump, i + 2, 0, 0, p_source.code[i].position };
 		}
 	}
+	std::vector<uint32_t> states;
 	for (uint32_t i = 0; i < p_yields.size(); ++i) {
 		const auto [yield, resume] = p_yields[i];
+		// A plain sequence whose close goes straight to return needs no scheduler reference.
+		// -1 is exhausted. Other negative states can still be advanced or explicitly closed.
+		const bool cleanup = p_stream || p_source.code[yield + 1].op != Op::ReturnVoid;
+		states.push_back(cleanup ? i + 1 : ~uint32_t(i + 1));
 		code.position = p_source.code[yield].position;
 		r_step.code[yield + 1] = { Op::Jump, code.pc(), 0, 0, code.position };
 		code.emit(Op::JumpIf, 1, resume + 1); // A yield reached while closing cannot suspend the cleanup.
@@ -61,7 +66,7 @@ void finish_step(Function &r_step, const Function &p_source, const Yields &p_yie
 			code.emit(Op::SetField, 0, p_spills.field[r], r + OFFSET);
 		}
 		code.emit(Op::SetField, 0, CURRENT, p_source.code[yield].a + OFFSET);
-		code.emit(Op::ConstI32, state, i + 1);
+		code.emit(Op::ConstI32, state, states[i]);
 		code.emit(Op::SetField, 0, p_state_field, state);
 		code.emit(Op::ConstBool, result, 1);
 		code.emit(Op::Return, result);
@@ -77,7 +82,7 @@ void finish_step(Function &r_step, const Function &p_source, const Yields &p_yie
 	// Held values live either in the running registers or in the suspended frame. On a throw or a close
 	// the normal function epilogue releases the running registers, even when the sequence object survives.
 	frames::restore(code, p_source, p_spills, CURRENT, p_element);
-	dispatch(code, p_yields, state, test, result, done);
+	dispatch(code, p_yields, states, state, test, result, done);
 }
 
 Function entry(const Function &p_step, uint32_t p_owner, uint32_t p_target, bool p_close) {
@@ -123,7 +128,7 @@ void generator(Module &p_module, uint32_t p_factory, uint32_t p_base, const Yiel
 	step.parameter_classes = { index };
 	step.result = Kind::Bool;
 	frames::copy_body(step, source);
-	finish_step(step, source, p_yields, frame.fields[CURRENT].kind, spills, state, p_awaits);
+	finish_step(step, source, p_yields, frame.fields[CURRENT].kind, spills, state, p_awaits, p_pull != NONE);
 	const uint32_t target = static_cast<uint32_t>(p_module.functions.size());
 	frame.methods = { target + 1, target + 2 };
 	p_module.functions.push_back(std::move(step));

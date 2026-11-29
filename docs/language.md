@@ -117,7 +117,9 @@ A function becomes a generator when its own body contains a `yield`. In a genera
 
 Calling a generator creates the sequence. Its body first runs when the loop asks for a value.
 Leaving the loop through `break`, `return` or an exception runs the generator's pending `finally` blocks.
-The interpreter and generated C++ execute the same lowered control flow.
+If the last reference to a sequence or stream is dropped between yields, the scheduler closes it on its
+next drain. For a reference cycle, the next drain follows cycle detection. An async stream’s `finally`
+can itself await. A producer that was never started has no pending cleanup.
 
 ### Async functions and streams
 

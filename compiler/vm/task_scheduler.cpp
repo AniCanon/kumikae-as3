@@ -134,6 +134,7 @@ void TaskScheduler::drain(double p_seconds) {
 	if (draining_) return;
 	draining_ = true;
 	time_ += std::max(0.0, p_seconds);
+	if (vm_.heap().iterators.pending()) vm_.heap().iterators.drain(vm_);
 	while (!cancellations_.empty()) {
 		Object *task = cancellations_.front();
 		cancellations_.pop_front();

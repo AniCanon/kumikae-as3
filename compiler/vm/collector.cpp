@@ -383,6 +383,16 @@ bool Collector::count_suspects() {
 		}
 	}
 	rescue();
+	// Only genuinely unreachable frames are queued. Trace again from those temporary roots
+	// before clearing any fields, so finally can still read everything the producer captured.
+	bool deferred = false;
+	for (Object *object = suspects_.gc_next; object != &suspects_; object = object->gc_next) {
+		if (heap_.iterators.defer(object)) {
+			object->gc_count++;
+			deferred = true;
+		}
+	}
+	if (deferred) rescue();
 	return free_garbage();
 }
 

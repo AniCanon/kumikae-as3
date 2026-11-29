@@ -42,8 +42,12 @@ void Interpreter::settle_task(Object *p_task, bool p_failed, Slot p_value) {
 void Interpreter::finish_standalone_tasks(bool p_advance_time) {
 	for (;;) {
 		double delay = next_task_delay();
+		if (delay < 0 && !has_jobs() && heap_.iterators.available()) {
+			collect(); // An abandoned iterator and its owner can hold each other.
+			delay = next_task_delay();
+		}
 		if (p_advance_time && delay >= 0 && !has_jobs() && !has_open_mailboxes()) {
-			tasks_->drain(delay);
+			task_scheduler().drain(delay);
 			continue;
 		}
 		if (has_jobs()) delay = delay < 0 ? 0.001 : std::min(delay, 0.001);
@@ -59,14 +63,16 @@ void Interpreter::resume_tasks() {
 }
 
 void Interpreter::drain_tasks(double p_time_scale) {
-	if (!tasks_) return;
+	if (!tasks_ && !heap_.iterators.pending()) return;
+	auto &scheduler = task_scheduler();
 	const double now = host_.clock.elapsed();
 	const double seconds = (now - last_task_tick_) * 0.001 * p_time_scale;
 	last_task_tick_ = now;
-	tasks_->drain(seconds);
+	scheduler.drain(seconds);
 }
 
 double Interpreter::next_task_delay() const {
+	if (heap_.iterators.pending()) return 0;
 	return tasks_ ? tasks_->next_delay() : -1;
 }
 

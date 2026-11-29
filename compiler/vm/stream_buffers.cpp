@@ -14,7 +14,7 @@ StreamBuffers::~StreamBuffers() {
 		vm_.release_object(stream);
 	}
 	for (const auto &entry : interests_) for (auto *stream : entry.second) vm_.release_object(stream);
-	for (const auto &entry : owners_) vm_.release_object(entry.first);
+	vm_.heap().iterators.owners = nullptr;
 }
 
 bool StreamBuffers::waiting_signal(Object *p_task) const {
