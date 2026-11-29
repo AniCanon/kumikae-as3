@@ -1,5 +1,6 @@
 #include "../godot/worker_api.h"
 #include "worker_engine.h"
+#include "web_atomic_cells.h"
 
 namespace kas3::vm {
 namespace {
@@ -13,7 +14,7 @@ std::unique_ptr<NoEngine> make_worker_engine() { return factory ? factory() : nu
 bool supports_worker_type(std::string_view p_name) {
 	if (p_name == "AtomicInt") {
 #if defined(__EMSCRIPTEN__) && !defined(__EMSCRIPTEN_PTHREADS__)
-		return false;
+		return web_shared_atomics();
 #else
 		return true;
 #endif

@@ -164,6 +164,10 @@ trace(heights[100], finished.load());  // 300 1024
 Use numeric vectors sized before the call. The checker permits each iteration to access its own
 index, read captured numeric scalars, and update local numeric values or an `AtomicInt`.
 `AtomicInt` holds a signed 32-bit integer, initially zero unless you pass a value to its constructor.
+A secure, cross-origin-isolated Web page can share the same counter with jobs and persistent workers
+even though each has its own Wasm heap. To enable this on your server, send the response headers
+`Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp`.
+Check `Task.supportsWorkerType("AtomicInt")` at runtime. A counter used locally works on every export.
 `load()` reads it and `store(value)` replaces it. `add(delta)` and
 `compareExchange(expected, replacement)` return the previous value. The latter writes only when
 the previous value equals `expected`.
@@ -180,7 +184,7 @@ Unknown names return `false`. The compiler checks a user-declared message class 
 |---|---|---|
 | `Boolean`, `byte`, `int`, `uint`, `Int64`, `float`, `Number`, `String` | Passed by value | Passed by value |
 | `Array`, `Object`, sealed AS3 message classes and vectors of supported elements | Isolated snapshots preserve AS3 object aliases and cycles. Jobs can move eligible inputs and results. | Serialized snapshots preserve AS3 object aliases and cycles |
-| `AtomicInt` in a message or job | Both contexts share the counter | Sending the counter across worker memories is rejected |
+| `AtomicInt` in a message or job | Both contexts share the counter | Workers share the counter on cross-origin-isolated pages. Other pages reject it when sending or receiving |
 | `Vector2`, `Vector3`, `Color` and Godot packed arrays | Copied by value | Unavailable in the worker |
 | `Image` | `Task.run` can return a job-created, exclusively owned image. `Worker.post` and its replies can carry RGBA8 image snapshots without mipmaps. | Unavailable in the worker |
 | `AStar2D` | `Task.run` can return a job-created, exclusively owned pathfinding graph. | Unavailable in the worker |

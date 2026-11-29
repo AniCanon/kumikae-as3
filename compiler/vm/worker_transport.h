@@ -23,7 +23,7 @@ struct WorkerBytes : std::vector<uint8_t> {
 	std::vector<std::shared_ptr<void>> resources; // Native, exclusively owned Godot results.
 	WorkerCode code; // A borrowed program is valid until the owner has interrupted and joined its jobs.
 	std::unique_ptr<std::vector<JobVector>> inputs; // Single-use numeric storage, only on same-memory job transports.
-	std::vector<AtomicCell> atomics; // Only same-process transports can carry these shared cells.
+	std::vector<AtomicCell> atomics; // Packet-local indices refer to the shared backing of each typed AtomicInt.
 };
 
 inline constexpr const char *WORKER_ATOMIC_ERROR = "AtomicInt requires shared memory between worker contexts on this host.";

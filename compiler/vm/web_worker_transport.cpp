@@ -1,5 +1,6 @@
 #if defined(__EMSCRIPTEN__) && !defined(__EMSCRIPTEN_PTHREADS__)
 #include "web_worker_source.h"
+#include "web_atomic_cells.h"
 #include "worker_transport.h"
 #include "ir_binary.h"
 
@@ -66,10 +67,12 @@ EM_JS(int, open_port, (const uint8_t *source, size_t length, const uint8_t *prog
 
 EM_JS(int, send_port, (int port_id, uint32_t id, const uint8_t *input, size_t size), {
 	const port = Module['kas3WorkerPorts'].ports.get(port_id);
+	const cells = Module['kas3OutgoingCells'];
+	Module['kas3OutgoingCells'] = undefined;
 	if (port.closing || port.ended) return 0;
 	try {
 		const bytes = HEAPU8.slice(input, input + size);
-		port.worker.postMessage({id, bytes}, [bytes.buffer]);
+		port.worker.postMessage({id, bytes, cells}, [bytes.buffer]);
 		port.pending.add(id);
 		return 1;
 	} catch (error) {
@@ -91,6 +94,7 @@ EM_JS(int, peek_port, (int port_id, uint32_t *info), {
 EM_JS(void, take_port, (int port_id, uint8_t *data, char *error), {
 	const port = Module['kas3WorkerPorts'].ports.get(port_id);
 	const reply = port.replies[port.head];
+	Module['kas3IncomingCells'] = reply.cells;
 	if (reply.bytes) HEAPU8.set(reply.bytes, data);
 	if (reply.error) HEAPU8.set(reply.error, error);
 	port.replies[port.head++] = null;
@@ -127,9 +131,9 @@ public:
 		if (port_) release_port(port_);
 		port_ = 0;
 	}
-	bool shares_atomic_cells() const override { return false; }
+	bool shares_atomic_cells() const override { return web_shared_atomics(); }
 	bool post(uint32_t p_id, WorkerBytes p_input) override {
-		return port_ && p_input.atomics.empty() && send_port(port_, p_id, p_input.data(), p_input.size());
+		return port_ && send_web_atomics(p_input) && send_port(port_, p_id, p_input.data(), p_input.size());
 	}
 	bool poll(WorkerReply &r_reply) override {
 		uint32_t info[3];
@@ -140,6 +144,7 @@ public:
 		r_reply.value.resize(info[1]);
 		r_reply.error.resize(info[2]);
 		take_port(port_, r_reply.value.data(), r_reply.error.data());
+		if (!take_web_atomics(r_reply.value)) r_reply.error = WORKER_ATOMIC_ERROR;
 		return true;
 	}
 	void close() override { if (port_) close_port(port_); }

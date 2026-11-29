@@ -184,6 +184,10 @@ The runtime records a suspended frame's line in its scheduler wait record. Gener
 
 ### Worker execution
 
+On cross-origin-isolated Web pages, sending an `AtomicInt` promotes its value into a four-byte
+`SharedArrayBuffer`. Each receiving Wasm instance registers its own view. Messages retain the buffer
+in transit, and each local registration is released with its last AS3 cell owner.
+
 A host can lend its own pool to `Task.run` and `Parallel.each` through `EngineSource::work_pool()`. Each job lane owns an isolated interpreter. The pool can dispatch successive calls on different threads. While a lane holds a pool thread, it claims up to eight queued jobs at once. An idle lane can take unstarted jobs from a busy lane. Each completed result is published immediately, and a lane checks its time slice between jobs. Finished jobs publish to the owner's completion queue in completion order. The game thread reaps completed callbacks, settles their tasks and drives continuations. When the host has zero worker capacity, the owner executes one queued job per drain. A parallel group joins before `Parallel.each` returns.
 
 A persistent `Worker` has its own FIFO mailbox and executor for the lifetime of its handler. The standalone runtime uses its native threads and the single-thread Web template uses browser Workers for off-main jobs.

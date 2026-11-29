@@ -24,15 +24,18 @@
             self.postMessage({closed: true});
             self.close();
         } else {
+            runtime['kas3IncomingCells'] = message.cells;
             withBytes(message.bytes, (address, length) =>
                 runtime._kas3_worker_message(instance, message.id, address, length));
             const error = runtime.UTF8ToString(runtime._kas3_worker_error(instance));
+            const cells = runtime['kas3OutgoingCells'];
+            runtime['kas3OutgoingCells'] = undefined;
             if (error) {
                 self.postMessage({id: message.id, error});
             } else {
                 const address = runtime._kas3_worker_result(instance);
                 const bytes = runtime.HEAPU8.slice(address, address + runtime._kas3_worker_size(instance));
-                self.postMessage({id: message.id, bytes}, [bytes.buffer]);
+                self.postMessage({id: message.id, bytes, cells}, [bytes.buffer]);
             }
         }
     }

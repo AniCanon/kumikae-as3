@@ -222,7 +222,7 @@ The desktop extension hosts the worker on a native thread. A Web export with GDE
 and thread support turned off uses a dedicated browser Worker with its own Wasm instance. The
 exporter packs the matching `bin/web/kas3_worker.js` when the game's compiled program uses workers.
 This path runs without cross-origin isolation. The package also supplies `Parallel.each` for
-indexed loops and `AtomicInt` for shared native counters. Execution modes, transferable values
+indexed loops and `AtomicInt` for counters shared on native targets and cross-origin-isolated Web pages. Execution modes, transferable values
 and the supported Godot image operations are listed in the [standard library](standard-library.md).
 
 ### Inspect waiting tasks and failures

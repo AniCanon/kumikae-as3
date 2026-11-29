@@ -11,7 +11,7 @@ void Interpreter::atomic_op(const ir::Function &p_function, const ir::Instructio
 			raise(module_.type_error_class, "AtomicInt requires an atomic cell.");
 			return;
 		}
-		Object *object = new_atomic(p_in.b, std::make_shared<std::atomic<int32_t>>(r[p_in.c].i));
+		Object *object = new_atomic(p_in.b, std::make_shared<AtomicValue>(r[p_in.c].i));
 		if (!object) out_of_memory();
 		else assign(ir::Kind::Obj, r[p_in.a], object);
 		return;

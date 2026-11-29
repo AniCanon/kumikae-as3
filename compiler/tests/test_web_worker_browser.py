@@ -38,10 +38,16 @@ def export(godot, project, destination, side_module, worker_js, debug=False, scr
         check_process(done)
 
 
-def browser_report(chrome, destination, profile, marker):
+def browser_report(chrome, destination, profile, marker, isolated=False):
     result = queue.Queue()
 
     class ResultServer(SimpleHTTPRequestHandler):
+        def end_headers(self):
+            if isolated:
+                self.send_header("Cross-Origin-Opener-Policy", "same-origin")
+                self.send_header("Cross-Origin-Embedder-Policy", "require-corp")
+            super().end_headers()
+
         def do_POST(self):
             if self.path != "/result":
                 self.send_error(404)
@@ -61,7 +67,9 @@ def browser_report(chrome, destination, profile, marker):
         const line = args.join(' ');
         if (line.includes(MARKER)) fetch('/result', {method:'POST', body:line});
     };</script>""".replace("MARKER", json.dumps(marker))
-    page.write_text(page.read_text().replace("<head>", "<head>" + observer, 1))
+    markup = page.read_text()
+    if observer not in markup:
+        page.write_text(markup.replace("<head>", "<head>" + observer, 1))
     handler = functools.partial(ResultServer, directory=str(destination))
     with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server:
         thread = threading.Thread(target=server.serve_forever, daemon=True)
@@ -95,6 +103,8 @@ if __name__ == "__main__":
         root = Path(temp)
         (root / "export").mkdir()
         export(args.godot, root / "game", root / "export", args.side_module, args.worker_js, args.debug)
-        line = browser_report(args.chrome, root / "export", root / "profile", "WORKER_MAILBOX")
-        print(line)
-        assert "WORKER_MAILBOX ok=true" in line and "image=false shared=false transfer=true signal=true" in line, line
+        for isolated in (False, True):
+            line = browser_report(args.chrome, root / "export", root / f"profile-{isolated}", "WORKER_MAILBOX", isolated)
+            print(line, flush=True)
+            shared = "true" if isolated else "false"
+            assert "WORKER_MAILBOX ok=true" in line and f"image=false shared={shared} transfer=true signal=true" in line, line
