@@ -146,6 +146,9 @@ void walk(Node *p_node, F &&p_visit) {
 		case NodeKind::Return:
 			walk(static_cast<Return *>(p_node)->value, p_visit);
 			break;
+		case NodeKind::Yield:
+			walk(static_cast<Yield *>(p_node)->value, p_visit);
+			break;
 		case NodeKind::Throw:
 			walk(static_cast<Throw *>(p_node)->value, p_visit);
 			break;

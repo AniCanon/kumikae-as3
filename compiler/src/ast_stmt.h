@@ -83,6 +83,10 @@ struct Return : Stmt {
 	static const NodeKind KIND = NodeKind::Return;
 	Expr *value = nullptr;
 };
+struct Yield : Stmt {
+	static const NodeKind KIND = NodeKind::Yield;
+	Expr *value = nullptr;
+};
 struct Throw : Stmt {
 	static const NodeKind KIND = NodeKind::Throw;
 	Expr *value = nullptr;

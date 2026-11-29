@@ -159,17 +159,13 @@ Stmt *Parser::parse_return() {
 	return finish(result);
 }
 
-Stmt *Parser::parse_throw() {
-	uint32_t start = current_.offset;
-	Throw *raise = node<Throw>(advance().offset);
+Expr *Parser::parse_same_line_operand(const Token &p_keyword) {
 	if (at(TokenKind::Semicolon) || at(TokenKind::RBrace) || at(TokenKind::EndOfFile) ||
 			current_.newline_before) {
-		error_at(start, "expected an expression after 'throw'", false);
-	} else {
-		raise->value = parse_expression();
+		error_at(p_keyword.offset, "expected an expression after " + describe(p_keyword), false);
+		return nullptr;
 	}
-	end_statement();
-	return finish(raise);
+	return parse_expression();
 }
 
 Stmt *Parser::parse_with() {
@@ -237,8 +233,12 @@ Stmt *Parser::parse_statement_inner() {
 			return parse_continue();
 		case TokenKind::KwReturn:
 			return parse_return();
-		case TokenKind::KwThrow:
-			return parse_throw();
+		case TokenKind::KwThrow: {
+			Throw *raise = node<Throw>(start);
+			raise->value = parse_same_line_operand(advance());
+			end_statement();
+			return finish(raise);
+		}
 		case TokenKind::KwTry:
 			return parse_try();
 		case TokenKind::KwFunction:
@@ -257,6 +257,13 @@ Stmt *Parser::parse_statement_inner() {
 		case TokenKind::Identifier:
 			if (peek2().kind == TokenKind::Colon) {
 				return parse_labeled(start);
+			}
+			if (sequence_function_ && at_word("yield")) {
+				sequence_function_->is_generator = true;
+				Yield *item = node<Yield>(start);
+				item->value = parse_same_line_operand(advance());
+				end_statement();
+				return finish(item);
 			}
 			break;
 		default:

@@ -177,6 +177,9 @@ void Resolver::statement(Stmt *p_statement) {
 		case NodeKind::Return:
 			expression(static_cast<Return *>(p_statement)->value);
 			break;
+		case NodeKind::Yield:
+			expression(static_cast<Yield *>(p_statement)->value);
+			break;
 		case NodeKind::Throw:
 			expression(static_cast<Throw *>(p_statement)->value);
 			break;

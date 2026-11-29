@@ -3,10 +3,17 @@
 
 namespace kas3 {
 
-Block *Parser::parse_function_body() {
+Block *Parser::parse_function_body(FunctionDecl *p_function) {
+	const TypeRef *result = p_function->return_type;
+	const bool sequence = result && result->form == TypeRef::Applied &&
+			result->name.count == 1 && result->name[0] == "Sequence";
+	FunctionDecl *enclosing = sequence_function_;
+	sequence_function_ = sequence ? p_function : nullptr;
 	Restore allow_in(no_in_, false);
 	Restore brackets(bracket_ends_initializer_, false);
-	return parse_block();
+	Block *body = parse_block();
+	sequence_function_ = enclosing;
+	return body;
 }
 
 // `get`/`set` and the name. Returns where a missing name's trivia ends, or 0.
@@ -103,7 +110,7 @@ FunctionDecl *Parser::parse_function_rest(uint32_t p_offset, Modifiers p_modifie
 		uint32_t saved_height = body_height_;
 		statement_depth_ = 0;
 		body_height_ = 0;
-		function->body = parse_function_body();
+		function->body = parse_function_body(function);
 		if (body_height_ + 3 > height) {
 			height = body_height_ + 3;
 		}

@@ -176,6 +176,11 @@ void Printer::node(const Node *p_node, int p_depth) {
 			at(p_node->offset);
 			node(static_cast<const Return *>(p_node)->value, p_depth + 1);
 			break;
+		case NodeKind::Yield:
+			head("Yield", p_depth);
+			at(p_node->offset);
+			node(static_cast<const Yield *>(p_node)->value, p_depth + 1);
+			break;
 		case NodeKind::Throw:
 			head("Throw", p_depth);
 			at(p_node->offset);

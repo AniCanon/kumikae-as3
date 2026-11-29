@@ -151,6 +151,7 @@ void Printer::function(const FunctionDecl *p_function, int p_depth) {
 	}
 	flag(p_function->accessor == FunctionDecl::Getter, "getter");
 	flag(p_function->accessor == FunctionDecl::Setter, "setter");
+	flag(p_function->is_generator, "generator");
 	modifiers(p_function->modifiers);
 	at(p_function->offset);
 	metadata(p_function->metadata, p_depth + 1);

@@ -1,0 +1,2 @@
+golden/errors/yield_operand.as:2:2: error: expected an expression after 'yield'
+golden/errors/yield_operand.as:3:2: error: expected an expression after 'yield'

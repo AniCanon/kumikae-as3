@@ -79,6 +79,7 @@ private:
 	bool has_error_offset_ = false;
 	uint32_t last_error_offset_ = 0; // One diagnostic per position: later ones at the same place are dropped.
 
+	FunctionDecl *sequence_function_ = nullptr; // The enclosing function if its return type admits yield.
 	bool no_in_ = false; // Inside a `for` header's first clause, where `in` is not an operator.
 	bool bracket_ends_initializer_ = false; // In member and top-level initialisers: a `[` on a new line is metadata.
 
@@ -165,7 +166,7 @@ private:
 	Stmt *parse_break();
 	Stmt *parse_continue();
 	Stmt *parse_return();
-	Stmt *parse_throw();
+	Expr *parse_same_line_operand(const Token &p_keyword);
 	Stmt *parse_with();
 	Block *parse_block();
 	Stmt *parse_if();
@@ -193,7 +194,7 @@ private:
 	static bool begins_statement(TokenKind p_kind);
 
 	// Functions. In parser_functions.cpp.
-	Block *parse_function_body();
+	Block *parse_function_body(FunctionDecl *p_function);
 	uint32_t parse_function_name(FunctionDecl *p_function, Modifiers p_modifiers, bool p_allow_accessor,
 			bool p_name_required);
 	uint32_t parse_parameters(FunctionDecl *p_function);
