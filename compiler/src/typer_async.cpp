@@ -45,7 +45,7 @@ const Type *Typer::task_call(Symbol *p_symbol, Call *p_call) {
 		arguments(job, target->name, { given.items + 1, given.count - 1 }, p_call->offset, nullptr);
 		const Type *result = compilation_.type_of(job->return_type);
 		for (const auto &parameter : job->parameters) {
-			if (parameter.is_rest || !worker_payload(compilation_.type_of(parameter.type))) {
+			if (parameter.is_rest || !worker_payload(compilation_.type_of(parameter.type), false)) {
 				error(work->offset, "Task.run requires copyable worker parameters");
 				return unknown_;
 			}

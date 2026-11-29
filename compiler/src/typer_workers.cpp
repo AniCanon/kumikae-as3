@@ -1,8 +1,9 @@
+#include "../godot/worker_api.h"
 #include "typer.h"
 
 namespace kas3 {
 
-bool Typer::worker_payload(const Type *p_type) {
+bool Typer::worker_payload(const Type *p_type, bool p_resources) {
 	std::vector<const Type *> pending{ p_type };
 	std::unordered_set<const Type *> seen;
 	while (!pending.empty()) {
@@ -20,7 +21,7 @@ bool Typer::worker_payload(const Type *p_type) {
 			return false;
 		}
 		if (symbol->unit->is_declaration) {
-			if (symbol->package == godot_ && (symbol->name == "Vector2" || symbol->name == "Color" || symbol->name == "Image")) {
+			if (symbol->package == godot_ && (worker_api::value(symbol->name) || (p_resources && symbol->name == "Image"))) {
 				continue;
 			}
 			bool scalar = false;

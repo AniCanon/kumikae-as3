@@ -89,6 +89,22 @@ int main() {
 	auto report = worker.format_diagnostics(false);
 	CHECK(report.find("worker code cannot construct a Godot Node") != std::string::npos);
 	CHECK(report.find("worker code cannot access Godot singleton 'Input'") != std::string::npos);
+	Compilation services;
+	services.add(GODOT_DECLARATIONS_PATH, godot_declarations(), true);
+	services.add("Jobs.as", R"(package { import godot.*; public class Jobs {
+		public static function launch():void { Task.run(bad); }
+		private static function bad():void { OS.delayMsec(10); }
+	} })");
+	services.check();
+	CHECK(services.format_diagnostics(false).find("worker code cannot access Godot singleton 'OS'") != std::string::npos);
+	Compilation input;
+	input.add(GODOT_DECLARATIONS_PATH, godot_declarations(), true);
+	input.add("Jobs.as", R"(package { import godot.*; public class Jobs {
+		public static function launch():void { Task.run(read, new <Image>[]); }
+		private static function read(images:Vector.<Image>):void {}
+	} })");
+	input.check();
+	CHECK(input.format_diagnostics(false).find("Task.run requires copyable worker parameters") != std::string::npos);
 	Compilation accessors;
 	accessors.add("Access.as", R"AS(package {
 		public class Access {

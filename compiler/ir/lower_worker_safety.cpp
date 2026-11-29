@@ -1,5 +1,6 @@
 // Check statically reachable worker code after all source bodies and virtual tables have been lowered.
 // Calls selected dynamically still encounter the worker interpreter's restricted host at runtime.
+#include "../godot/worker_api.h"
 #include "lowerer.h"
 #include "ir_reach.h"
 
@@ -19,6 +20,7 @@ std::string unsafe_operation(const Module &p_module, const Instruction &p_in) {
 			break;
 		}
 		case Op::HostSingleton:
+			if (worker_api::contains(worker_api::singletons, p_module.engine_names[p_in.b].name)) break;
 			return "access Godot singleton '" + p_module.engine_names[p_in.b].name + "'";
 		case Op::OwnerOf: case Op::HostBind: case Op::HostBindMethod:
 			return "access a scene object or bind a Godot callback";

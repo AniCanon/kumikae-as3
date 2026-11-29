@@ -57,6 +57,7 @@ static void initialize(ModuleInitializationLevel p_level) {
 	}
 	kas3::note_main_thread();
 #if !defined(__EMSCRIPTEN__) || defined(__EMSCRIPTEN_PTHREADS__)
+	kas3::prepare_worker_singletons();
 	kas3::vm::set_worker_engine_factory(kas3::make_godot_worker_engine);
 #endif
 #if defined(__EMSCRIPTEN__) && !defined(__EMSCRIPTEN_PTHREADS__)

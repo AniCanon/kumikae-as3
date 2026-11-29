@@ -242,3 +242,17 @@ for index in Engine.get_script_language_count():
     if language is AS3Language:
         language.dump_waiting_tasks()
 ```
+
+
+### Godot calls from workers
+
+`worker_engine.cpp` gives each worker a private host. The extension resolves the permitted singleton
+objects on the main thread at startup. Both the checker and the host use `godot/worker_api.h`
+for method names. The Godot 4.7.2 audit covered the clock and CPU count, geometry functions and
+local Base64 buffers in `core/os/time.cpp`, `core/math/` and `core/core_bind.cpp`. The cache query goes
+through the lock in `ResourceCache::has`. File and directory existence checks open their own accessors.
+The pathfinding methods in `core/math/a_star.cpp` operate on a worker-created graph.
+
+`ResourceSaver` can run custom saver or editor filesystem callbacks, and `ArrayMesh` construction and
+surface changes call the rendering server. Those operations stay on the owning thread. Pass packed
+vertex and index arrays back to the caller when building a mesh.

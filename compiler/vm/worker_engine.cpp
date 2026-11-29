@@ -1,3 +1,4 @@
+#include "../godot/worker_api.h"
 #include "worker_engine.h"
 
 namespace kas3::vm {
@@ -17,7 +18,7 @@ bool supports_worker_type(std::string_view p_name) {
 		return true;
 #endif
 	}
-	if (p_name == "Vector2" || p_name == "Color" || p_name == "Image") return factory != nullptr;
+	if (worker_api::value(p_name) || p_name == "Image" || p_name == "AStar2D") return factory != nullptr;
 	for (auto name : { "Boolean", "byte", "int", "uint", "Int64", "float", "Number", "String", "Array", "Object" }) {
 		if (p_name == name) return true;
 	}

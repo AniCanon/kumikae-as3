@@ -1,3 +1,4 @@
+#include "../godot/worker_api.h"
 #include "worker_effects.h"
 
 #include "ast_walk.h"
@@ -75,7 +76,9 @@ WorkerSummary worker_summary(Compilation &p_compilation, Node *p_body) {
 				if (!s->unit->is_declaration && !s->is_const &&
 						(s->kind == SymbolKind::Variable || (s->kind == SymbolKind::Field && s->is_static()))) {
 					report(at, "access mutable global " + quoted(p_compilation.qualified_name(s)));
-				} else if (s->is_static() && !s->is_const && s->owner && s->owner->package == godot && has_tag(s->owner, "Singleton")) {
+				} else if (s->is_static() && !s->is_const && s->owner && s->owner->package == godot &&
+						(has_tag(s->owner, "Singleton") || s->owner->name == "FileAccess" || s->owner->name == "DirAccess") &&
+						!worker_api::allows(s->owner->name, s->name, false)) {
 					report(at, "access Godot singleton " + quoted(s->owner->name));
 				} else if (s->is_instance_member() && (node_type(s->owner, node) ||
 						(member && member->object->type && member->object->type->kind == Type::Instance && node_type(member->object->type->symbol, node)))) {

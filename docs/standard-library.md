@@ -126,8 +126,8 @@ private async function updateScore():void {
 `Task.workers` reports the pool's maximum number of concurrent jobs. The pool reuses up to four
 workers and queues additional jobs. A host with zero worker lanes runs queued jobs on the owner when
 it polls. Call `job.cancel()` to request cancellation. Awaiting a cancelled job raises `Cancelled`.
-Keep scene nodes and Godot singletons on the main thread. Workers have private AS3 state and can read
-plain static constants.
+Workers have private AS3 state and can read plain static constants. Scene nodes stay on the main
+thread. The desktop Godot calls available to workers are listed below.
 
 ### Share work across indices
 
@@ -166,11 +166,25 @@ The checker determines which user-declared message classes and typed vectors can
 | `Boolean`, `byte`, `int`, `uint`, `Int64`, `float`, `Number`, `String` | Copied | Copied |
 | `Array`, `Object`, typed AS3 message classes and vectors of supported elements | Copied, preserving AS3 object aliases and cycles | Same |
 | `AtomicInt` sent to a worker or job | Shares its atomic counter | Rejected in both directions |
-| `Vector2`, `Color` | Copied as numeric components | Unavailable |
+| `Vector2`, `Vector3`, `Color`, Godot packed arrays | Copied by value | Unavailable |
 | `Image` | Copies the pixels of a nonempty RGBA8 image without mipmaps | Unavailable |
 
-A desktop worker can construct `Vector2` and `Color`, access their components, and call
-`Vector2.length()`. For CPU image generation, use `Image.createEmpty(w, h, false, Image.FORMAT_RGBA8)`,
+A desktop worker can construct vectors and colors, access their components, and call `length()` on
+`Vector2` and `Vector3`. Packed arrays can be constructed, read and updated in a worker. A job can
+build a private `AStar2D` graph with `addPoint` and `connectPoints` and return `getIDPath` or
+`getPointPath` as a packed array. Job arguments must contain data. Passing a Godot reference object
+such as an `Image`, even inside an AS3 collection, raises an error.
+
+Desktop jobs can use these engine services.
+
+| Service | Available calls |
+|---|---|
+| `Time`, `OS` | `getTicksMsec`, `getTicksUsec`, `getProcessorCount` |
+| `Geometry2D`, `Geometry3D` | `getClosestPointToSegment` on either, `isPointInCircle` on `Geometry2D` |
+| `Marshalls` | `utf8ToBase64`, `base64ToUTF8`, `rawToBase64`, `base64ToRaw` |
+| `ResourceLoader`, `FileAccess`, `DirAccess` | `hasCached`, `fileExists`, `dirExistsAbsolute`, respectively |
+
+For CPU image generation, use `Image.createEmpty(w, h, false, Image.FORMAT_RGBA8)`,
 `fill`, `setPixel`, `getPixel`, `getWidth` and `getHeight`. The caller receives a fresh Godot
 `Image` and can create a texture for the scene. On Web, a job can instead return pixel bytes in a
 `Vector.<byte>` for the owner to pass to Godot. The Web worker needs neither shared memory nor a

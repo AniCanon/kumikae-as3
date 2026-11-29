@@ -14,6 +14,11 @@ package {
 			var refusedContainer:Boolean;
 			try { await Task.run(unsafeConstructorArgument); }
 			catch (e:Error) { refusedContainer = e.message.indexOf("worker argument") >= 0; }
+			var data:PackedInt32Array = new PackedInt32Array();
+			data.pushBack(7);
+			var path:PackedInt32Array = await Task.run(computePath, data);
+			var services:Boolean = await Task.run(checkServices);
+			var packed:Boolean = data.get(0) == 7 && path.get(0) == 42 && path.size() == 2 && path.get(1) == 2;
 			var position:Vector2 = new Vector2(3, 4);
 			var tint:Color = new Color(1, 0, 0, 1);
 			var points:Vector.<Vector2> = new <Vector2>[position];
@@ -24,7 +29,27 @@ package {
 			var image:Image = await Task.run(pixels, position, tint);
 			var pixel:Color = image.getPixel(1, 0);
 			var copied:Boolean = position.x == 3 && image.getWidth() == 5 && image.getHeight() == 1;
-			status = blocked && refusedContainer && copied && vectorCopy.x == 3 && colorCopy.r == 1 && pixel.r == 1 && pixel.g == 0 && pixel.a == 1 ? "ok" : "wrong";
+			status = services && packed && blocked && refusedContainer && copied && vectorCopy.x == 3 && colorCopy.r == 1 && pixel.r == 1 && pixel.g == 0 && pixel.a == 1 ? "ok" : "wrong";
+		}
+
+		private static function computePath(data:PackedInt32Array):PackedInt32Array {
+			var graph:AStar2D = new AStar2D();
+			graph.addPoint(1, new Vector2(0, 0), 1);
+			graph.addPoint(2, new Vector2(3, 4), 1);
+			graph.connectPoints(1, 2, true);
+			var ids:PackedInt64Array = graph.getIDPath(1, 2, false);
+			data.set(0, 42);
+			data.pushBack(int(ids.get(1)));
+			return data;
+		}
+
+		private static function checkServices():Boolean {
+			var point:Vector3 = Geometry3D.getClosestPointToSegment(new Vector3(2, 5, 0), new Vector3(0, 0, 0), new Vector3(4, 0, 0));
+			return point.x == 2 && point.y == 0 && Time.getTicksUsec() >= 0 && OS.getProcessorCount() > 0 &&
+				Geometry2D.isPointInCircle(new Vector2(1, 1), new Vector2(1, 2), 2) &&
+				Marshalls.base64ToUTF8(Marshalls.utf8ToBase64("Kumikae")) == "Kumikae" &&
+				FileAccess.fileExists("res://project.godot") && DirAccess.dirExistsAbsolute("res://") &&
+				!ResourceLoader.hasCached("res://absent-worker-probe.res");
 		}
 
 		private static function containers(points:Vector.<Vector2>, colors:Vector.<Color>, mixed:Array):Array {

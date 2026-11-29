@@ -1,13 +1,21 @@
 // Each worker owns its own host, names, math values and decoded Images. Only explicitly allowed CPU calls enter Godot.
+#include "../godot/worker_api.h"
 #include "godot_worker_engine.h"
 
 #include "godot_host.h"
 #include "any.h"
+#include "handles.h"
+
+#include <godot_cpp/classes/engine.hpp>
+#include <array>
 
 #include <godot_cpp/classes/image.hpp>
 
 namespace kas3 {
 namespace {
+
+// Filled at extension initialization. No worker enumerates the engine singleton registry.
+std::array<godot::Object *, std::size(worker_api::singletons)> services{};
 
 class WorkerHost final : public vm::NoEngine {
 	GodotHost local_;
@@ -30,7 +38,8 @@ class WorkerHost final : public vm::NoEngine {
 		return true;
 	}
 	bool component(void *p_receiver, std::string_view p_name) {
-		return (local_.is_class(p_receiver, "Vector2") && (p_name == "x" || p_name == "y")) ||
+		return (local_.is_class(p_receiver, "Vector3") && (p_name == "x" || p_name == "y" || p_name == "z")) ||
+				(local_.is_class(p_receiver, "Vector2") && (p_name == "x" || p_name == "y")) ||
 				(local_.is_class(p_receiver, "Color") && (p_name == "r" || p_name == "g" || p_name == "b" || p_name == "a"));
 	}
 
@@ -53,10 +62,17 @@ public:
 		return local_.unpack_worker_value(kind, data, size, out);
 	}
 	void *construct(std::string_view name, const vm::Argument *args, size_t count, std::string *error) override {
-		if (name == "Vector2" || name == "Color") {
+		if (worker_api::value(name) || (name == "AStar2D" && count == 0)) {
 			return plain_arguments(args, count, error) ? local_.construct(name, args, count, error) : nullptr;
 		}
 		denied(name, error);
+		return nullptr;
+	}
+	void *singleton(std::string_view type, std::string *error) override {
+		for (size_t i = 0; i < services.size(); ++i) {
+			if (worker_api::singletons[i] == type && services[i]) return make_handle(services[i]);
+		}
+		denied(type, error);
 		return nullptr;
 	}
 	bool get(void *receiver, std::string_view name, const vm::Wanted &wanted, vm::Slot *out, std::string *error) override {
@@ -69,7 +85,21 @@ public:
 	bool call(void *receiver, std::string_view name, const vm::Argument *args, size_t count,
 			const vm::Wanted &wanted, vm::Slot *out, std::string *error) override {
 		if (!plain_arguments(args, count, error)) return false;
-		bool allowed = local_.is_class(receiver, "Vector2") && name == "length";
+		const auto &handle = *static_cast<godot::Variant *>(receiver);
+		const auto type = value_name(handle.get_type());
+		if (worker_api::contains(worker_api::packed_types, type)) {
+			for (auto method : { "size", "is_empty", "resize", "get", "set", "push_back", "append", "duplicate", "clear", "fill" })
+				if (method == name) return local_.call(receiver, name, args, count, wanted, out, error);
+		}
+		for (size_t i = 0; i < services.size(); ++i) {
+			if (handle.get_type() == godot::Variant::OBJECT && services[i] && handle.get_validated_object() == services[i] &&
+					worker_api::allows(worker_api::singletons[i], name, true)) return local_.call(receiver, name, args, count, wanted, out, error);
+		}
+		bool allowed = (type == "Vector2" || type == "Vector3") && name == "length";
+		if (local_.is_class(receiver, "AStar2D")) {
+			for (auto method : { "add_point", "connect_points", "has_point", "get_point_position", "get_point_count", "get_id_path", "get_point_path" })
+				allowed |= name == method;
+		}
 		if (local_.is_class(receiver, "Image")) {
 			for (auto method : { "fill", "set_pixel", "get_pixel", "get_width", "get_height" }) allowed |= name == method;
 		}
@@ -78,13 +108,23 @@ public:
 	bool call_static(std::string_view type, std::string_view method, const vm::Argument *args, size_t count,
 			const vm::Wanted &wanted, vm::Slot *out, std::string *error) override {
 		if (!plain_arguments(args, count, error)) return false;
-		if (type != "Image" || method.substr(0, method.find(' ')) != "create_empty" || count != 4 ||
+		const auto name = method.substr(0, method.find(' '));
+		if (worker_api::allows(type, name, true)) return local_.call_static(type, method, args, count, wanted, out, error);
+		if (type != "Image" || name != "create_empty" || count != 4 ||
 				args[2].slot.bits || args[3].slot.i != godot::Image::FORMAT_RGBA8) return denied(method, error);
 		return local_.call_static(type, method, args, count, wanted, out, error);
 	}
 };
 
 } // namespace
+
+void prepare_worker_singletons() {
+	auto *engine = godot::Engine::get_singleton();
+	for (size_t i = 0; i < services.size(); ++i) {
+		const godot::StringName type(worker_api::singletons[i].data());
+		services[i] = engine->has_singleton(type) ? engine->get_singleton(type) : nullptr;
+	}
+}
 
 std::unique_ptr<vm::NoEngine> make_godot_worker_engine() { return std::make_unique<WorkerHost>(); }
 
