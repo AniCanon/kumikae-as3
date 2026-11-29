@@ -243,6 +243,13 @@ for index in Engine.get_script_language_count():
         language.dump_waiting_tasks()
 ```
 
+A one-shot signal await registers the running async frame. The generated frame reserves a typed
+field for its payload, and the scheduler tracks its source line in a compact list. Godot keeps
+the ordinary listener order, including listeners written in other languages. A main-thread emit
+reads Godot's arguments directly. A foreign-thread emit copies them into an inbox before waking
+the owner. Reusing a finished registration waits for the last weak reference, including a callable
+saved by script. Hot reload rebinds a live wait to the compatible frame or disconnects it when
+its suspension point changed.
 
 ### Godot calls from workers
 
