@@ -185,7 +185,7 @@ void Tasks::finish(FunctionDecl *p_decl) {
 	const std::string_view source = l_.unit_->source.text();
 	const auto start = l_.start_bodies_.find(p_decl);
 	make_task_frame(l_.module_, l_.function_index_, klass, l_.awaits_, source.substr(p_decl->offset, p_decl->end - p_decl->offset),
-			start == l_.start_bodies_.end() ? NONE : start->second);
+			start == l_.start_bodies_.end() ? NONE : start->second, scalar_leaf(p_decl));
 }
 
 } // namespace ir

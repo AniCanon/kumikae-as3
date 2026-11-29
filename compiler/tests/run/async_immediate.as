@@ -10,7 +10,10 @@ package {
 			await Task.delay(0.001);
 			trace("continued");
 			var stored:Task.<int> = ready(5);
-			trace(await stored);
+			var another:Task.<int> = ready(5);
+			var tasks:Vector.<Task.<int>> = new <Task.<int>>[another, stored, stored];
+			trace(await stored, await stored, stored !== another);
+			trace("winner", await Task.any(tasks), (await Task.all(tasks)).join(","));
 			trace(await new Derived().value());
 		}
 		private async function ready(x:int):int { return x * 3; }

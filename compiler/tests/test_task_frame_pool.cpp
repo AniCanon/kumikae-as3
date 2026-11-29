@@ -68,6 +68,42 @@ void frames(const ir::Module &p_module) {
 	vm.release_object(suspended);
 	vm.release_object(scene);
 }
+void stored_results(const ir::Module &p_module) {
+	bool found = false;
+	for (const auto &fn : p_module.functions) {
+		if (fn.name != "Scene/other") continue;
+		found = true;
+		bool settled = false, resumed = false;
+		for (const auto &in : fn.code) {
+			settled |= in.op == ir::Op::TaskComplete;
+			resumed |= in.op == ir::Op::Call;
+		}
+		CHECK(settled);
+		CHECK(!resumed);
+	}
+	CHECK(found);
+	Output out;
+	vm::Interpreter vm(p_module, out);
+	vm::Object *scene = vm.construct(p_module.entry_class);
+	vm::Slot arg{}, a{}, b{};
+	arg.i = 73;
+	CHECK(vm.call_method(scene, "other", &arg, 1, &a));
+	CHECK(vm.call_method(scene, "other", &arg, 1, &b));
+	auto *first = static_cast<vm::Object *>(a.p);
+	auto *second = static_cast<vm::Object *>(b.p);
+	CHECK(first && second && first != second);
+	if (first && second) {
+		const auto &layout = p_module.classes[first->klass];
+		CHECK_EQ(layout.fields.size(), size_t(ir::async_protocol::COMPLETION_ORDER + 2));
+		CHECK(layout.methods == p_module.classes[layout.base].methods);
+		CHECK_EQ(vm::own_field(first, ir::async_protocol::RESULT).i, 73);
+		CHECK_EQ(vm::own_field(second, ir::async_protocol::STATUS).i, ir::async_protocol::FULFILLED);
+		CHECK(vm::own_field(first, ir::async_protocol::COMPLETION_ORDER).bits < vm::own_field(second, ir::async_protocol::COMPLETION_ORDER).bits);
+	}
+	vm.release_object(first);
+	vm.release_object(second);
+	vm.release_object(scene);
+}
 void raw_tasks(const ir::Module &p_module) {
 	Output out;
 	vm::Interpreter vm(p_module, out);
@@ -134,6 +170,7 @@ int main() {
 	const auto module = program();
 	const auto objects = vm::live_objects(), strings = vm::live_strings();
 	frames(module);
+	stored_results(module);
 	caps(module);
 	raw_tasks(module);
 	CHECK_EQ(vm::live_objects(), objects);

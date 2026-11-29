@@ -11,6 +11,7 @@ class Tasks {
 	void mark_child(Expr *p_expr);
 	void check_cancel(uint32_t p_marker, uint32_t p_position);
 	uint32_t await_start(Call *p_call, Symbol *p_symbol, uint32_t p_start, const Type *p_result, uint32_t p_position);
+	bool scalar_leaf(FunctionDecl *p_decl) const;
 	bool can_start(FunctionDecl *p_decl, Symbol *p_symbol) const;
 	static bool is_statically_bound(const Call *p_call, const Symbol *p_symbol);
 

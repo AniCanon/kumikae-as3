@@ -5,7 +5,7 @@ namespace kas3::ir {
 
 // A directly awaited scalar expression can run as an ordinary typed function. Restrict this to
 // non-throwing arithmetic so exceptions and cancellation keep their ordering at the await site.
-static bool scalar_leaf(FunctionDecl *p_decl, Compilation &p_compilation) {
+bool Tasks::scalar_leaf(FunctionDecl *p_decl) const {
 	if (!p_decl->is_async || !p_decl->body || p_decl->body->statements.count != 1 ||
 			p_decl->body->statements[0]->kind != NodeKind::Return || !p_decl->return_type) return false;
 	auto numeric = [](const Type *type) {
@@ -13,9 +13,9 @@ static bool scalar_leaf(FunctionDecl *p_decl, Compilation &p_compilation) {
 		const auto name = type->symbol->name;
 		return name == "int" || name == "uint" || name == "float" || name == "Number" || name == "Boolean" || name == "byte";
 	};
-	if (!numeric(p_compilation.type_of(p_decl->return_type))) return false;
+	if (!numeric(l_.compilation_.type_of(p_decl->return_type))) return false;
 	for (const auto &param : p_decl->parameters) {
-		if (!param.type || !numeric(p_compilation.type_of(param.type)) || param.is_rest || param.default_value) return false;
+		if (!param.type || !numeric(l_.compilation_.type_of(param.type)) || param.is_rest || param.default_value) return false;
 	}
 	auto *expr = static_cast<Return *>(p_decl->body->statements[0])->value;
 	if (!expr) return false;
@@ -83,7 +83,7 @@ void Tasks::prepare_ready(Unit &p_unit) {
 		if (!is_statically_bound(call, symbol)) return;
 		auto *decl = static_cast<FunctionDecl *>(symbol->node);
 		if (!l_.functions_.count(decl) || l_.ready_bodies_.count(decl) || l_.start_bodies_.count(decl)) return;
-		const bool leaf = scalar_leaf(decl, l_.compilation_);
+		const bool leaf = scalar_leaf(decl);
 		if (!leaf && !can_start(decl, symbol)) return;
 		auto &bodies = leaf ? l_.ready_bodies_ : l_.start_bodies_;
 		bodies[decl] = static_cast<uint32_t>(l_.module_.functions.size());

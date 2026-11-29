@@ -14,6 +14,12 @@ await checks cancellation and preserves the AS3 error trace. Godot-owned instanc
 virtual calls, explicitly stored tasks, optional/rest arguments and untyped or engine results use
 the ordinary factory. Each exposed Task has its own identity.
 
+For a numeric or Boolean leaf that returns a constant, a parameter or simple arithmetic, the
+factory evaluates the result directly from its arguments. The returned Task records the result
+and its completion order. It has no argument spills and shares the base Task’s empty resume
+method. This also applies when a caller invokes an override, stores the Task in a field, awaits
+it repeatedly or passes it to a group. Its named class and result survive hot reload.
+
 **Depends on:** `src/` only. It includes no Godot header and nothing from `vm/`.
 
 Fixed-length arrays have distinct class names, including the element type (`[]int`, for example). They use the vector allocation, index and length instructions. Packed modules and generated programs retain that class identity.
