@@ -28,6 +28,34 @@ Each process warms up three iterations and measures nine. The runner prints thei
 
 `EmptyFrame` provides a quiet-frame baseline alongside `PendingAwaits`. For both rows the runner also samples the entire Godot process's resident size using `ps`, before and after setup, and reports the difference in KiB. This includes runtime and allocator activity. It is a process measurement, so repeat it across fresh processes before drawing conclusions about the cost of each wait.
 
+## Integrated desktop release
+
+On an Apple M5 Pro with Godot .NET 4.7.2, build `56ecc4cf` ran all 12 cases in C#, interpreted
+AS3 and generated native AS3. Each time below is the median of three fresh process medians, in
+microseconds, with three warmups and nine checksum-verified samples per process. The runner
+rotated the execution order. All 108 processes returned the expected results.
+
+| Case | C# | AS3 interpreter | AS3 native |
+|---|---:|---:|---:|
+| AwaitDone | 50 | 769 | 5 |
+| AwaitSignal | 14,706 | 1,372 | 1,088 |
+| AwaitChain | 2,985 | 3,878 | 2,673 |
+| EmptyFrame | 2 | 2 | 2 |
+| PendingAwaits | 2 | 3 | 2 |
+| Generator | 62 | 2,116 | 25 |
+| StreamItems | 519 | 4,228 | 99 |
+| SignalStream | 14,085 | 902 | 584 |
+| Jobs | 498 | 560 | 529 |
+| JobResult | 699 | 481 | 279 |
+| ParallelSaxpy | 452 | 375 | 304 |
+| JobInput | 205 | 43 | 43 |
+
+The resident-memory increase with 50,000 live signal listeners had a median of 22,736 KiB for C#,
+21,456 KiB for interpreted AS3 and 21,504 KiB for native AS3. One of the three C# processes used
+20,784 KiB. At microsecond resolution a native idle frame took 2 µs with or without the listeners.
+Starting and collecting 1,000 tiny jobs was the only native target above the corresponding C#
+median in this run.
+
 ## First release measurement
 
 On an Apple M5 Pro with 18 logical CPUs, Godot .NET 4.7.2 and .NET SDK 10.0.107, the initial signal-stream implementation (measured at `c55df545`, integrated in `5210c4b4`) produced the following times. Each cell is the median of three independent process medians, in **microseconds**. Each process ran three warmups and nine measured iterations. All 99 case/mode runs produced their expected checksums. Other activity on the host can change the timings.
