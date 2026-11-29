@@ -33,13 +33,37 @@ TaskScheduler::~TaskScheduler() {
 	for (Object *task : ready_) vm_.release_object(task);
 }
 
-bool TaskScheduler::wait(Object *p_parent, Object *p_child, uint32_t p_line) {
-	if (own_field(p_child, STATUS).i != PENDING || cancelled_.count(p_parent)) return true;
+bool TaskScheduler::wait(Object *p_parent, Object *p_child, uint32_t p_line, bool p_scoped) {
+	if (own_field(p_child, STATUS).i != PENDING) return true;
+	if (cancelled_.count(p_parent)) {
+		if (p_scoped) child(p_parent, p_child);
+		return true;
+	}
 	auto &list = waiters_[p_child];
-	waiting_.emplace(p_parent, Wait{ p_child, list.insert(list.end(), p_parent), p_line ? p_line : AsyncDebug(vm_).line() });
+	waiting_.emplace(p_parent, Wait{ p_child, list.last, nullptr, p_line ? p_line : AsyncDebug(vm_).line(), p_scoped });
+	if (list.last) waiting_.at(list.last).next = p_parent;
+	else list.first = p_parent;
+	list.last = p_parent;
 	retain(p_child);
 	retain(p_parent);
 	return false;
+}
+
+void TaskScheduler::detach_wait(Object *p_parent, const Wait &p_wait) {
+	auto it = waiters_.find(p_wait.child);
+	auto &list = it->second;
+	if (p_wait.previous) waiting_.at(p_wait.previous).next = p_wait.next;
+	else list.first = p_wait.next;
+	if (p_wait.next) waiting_.at(p_wait.next).previous = p_wait.previous;
+	else list.last = p_wait.previous;
+	if (!list.first) {
+		waiters_.erase(it);
+		if (signals_.count(p_wait.child)) cancel(p_wait.child);
+	}
+	// A catch can go on running after being cancelled. The unfinished child stays in that scope
+	// until the parent actually returns, just like a child held in a local variable.
+	if (p_wait.scoped) child(p_parent, p_wait.child);
+	vm_.release_object(p_wait.child);
 }
 
 void TaskScheduler::remove_timer(Object *p_task) {
@@ -76,10 +100,11 @@ void TaskScheduler::settle(Object *p_task, bool p_failed, Slot p_value) {
 	groups_.notify(p_task);
 	auto it = waiters_.find(p_task);
 	if (it == waiters_.end()) return;
-	for (Object *parent : it->second) {
-		waiting_.erase(parent);
+	for (Object *parent = it->second.first; parent;) {
+		auto removed = waiting_.extract(parent);
 		ready_.push_back(parent); // Transfer the waiting list's reference to the ready queue.
 		vm_.release_object(p_task);
+		parent = removed.mapped().next;
 	}
 	waiters_.erase(it);
 }
@@ -123,13 +148,7 @@ void TaskScheduler::cancel_now(Object *p_task) {
 	}
 	auto waiting = waiting_.find(p_task);
 	if (waiting != waiting_.end()) {
-		auto list = waiters_.find(waiting->second.child);
-		list->second.erase(waiting->second.position);
-		if (list->second.empty()) {
-			waiters_.erase(list);
-			if (signals_.count(waiting->second.child)) cancel(waiting->second.child);
-		}
-		vm_.release_object(waiting->second.child);
+		detach_wait(p_task, waiting->second);
 		waiting_.erase(waiting);
 		ready_.push_back(p_task); // TaskRead in the resumed frame delivers Cancelled and runs finally.
 	} else if (vm_.module().classes[p_task->klass].name.compare(0, 6, "$task:") != 0) {

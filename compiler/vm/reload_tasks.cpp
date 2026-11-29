@@ -35,12 +35,18 @@ bool Reload::tasks() {
 	for (const auto &[child, waiters] : old.waiters_) {
 		Object *dependency = borrow(child);
 		if (!dependency) continue;
-		for (Object *original : waiters) {
+		for (Object *original = waiters.first; original;) {
+			const auto &wait = old.waiting_.at(original);
 			Object *parent = borrow(original);
-			if (parent && own_field(parent, STATUS).i == PENDING && fresh.wait(parent, dependency, old.waiting_.at(original).line)) {
-				retain(parent);
-				fresh.ready_.push_back(parent);
+			if (parent && own_field(parent, STATUS).i == PENDING) {
+				if (fresh.wait(parent, dependency, wait.line, wait.scoped)) {
+					retain(parent);
+					fresh.ready_.push_back(parent);
+				}
+			} else if (wait.scoped) {
+				fresh.cancel(dependency); // An edited parent's implicit scope was dropped.
 			}
+			original = wait.next;
 		}
 	}
 	for (Object *original : old.ready_) {

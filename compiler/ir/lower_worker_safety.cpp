@@ -29,7 +29,7 @@ std::string unsafe_operation(const Module &p_module, const Instruction &p_in) {
 			break;
 		case Op::WorkerOpen: case Op::TaskRun:
 			return "start another worker";
-		case Op::TaskSignalWait: case Op::TaskWait: case Op::TaskDelay: case Op::TaskSignal:
+		case Op::TaskSignalWait: case Op::TaskWait: case Op::TaskWaitScoped: case Op::TaskDelay: case Op::TaskSignal:
 			return "suspend or await on a worker";
 		default:
 			break;

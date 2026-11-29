@@ -225,7 +225,9 @@ inline bool is_held(Kind p_kind) {
 	/* Await a signal into a field of the current frame and consume it on resumption. */ \
 	X(TaskSignalWait, "RRD") X(TaskSignalRead, "rrD") \
 	/* Trusted generated thunk: its AS3 caller proved the argument has a single, dead owner. */ \
-	X(TaskRunTake, "RFA")
+	X(TaskRunTake, "RFA") \
+	/* Await a freshly created child. The wait owns its scope edge until completion or cancellation. */ \
+	X(TaskWaitScoped, "RRR")
 
 enum class Op : uint8_t {
 #define X(name, shape) name,

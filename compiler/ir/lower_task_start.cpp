@@ -34,7 +34,7 @@ TaskStart task_promotion_points(const Function &p_original) {
 			}
 		}
 		// Enter a protected region with its real frame. Rethrows and catch stack traces stay on it.
-		if (protected_region[pc] || in.op == Op::TaskChild || in.op == Op::TaskWait || in.op == Op::TaskRead ||
+		if (protected_region[pc] || in.op == Op::TaskChild || in.op == Op::TaskWait || in.op == Op::TaskWaitScoped || in.op == Op::TaskRead ||
 				in.op == Op::TaskSignalWait || in.op == Op::TaskSignalRead || (in.op == Op::GetField && in.c == NONE)) {
 			plan.entries.push_back(pc);
 			continue;

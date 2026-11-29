@@ -85,7 +85,7 @@ void Interpreter::task_op(const ir::Function &p_function, const ir::Instruction 
 	}
 	Slot *r = stack_.data() + frames_.back().base;
 	const bool signal_read = p_in.op == Op::TaskSignalRead;
-	const bool reads = signal_read || p_in.op == Op::TaskRead || p_in.op == Op::TaskWait;
+	const bool reads = signal_read || p_in.op == Op::TaskRead || p_in.op == Op::TaskWait || p_in.op == Op::TaskWaitScoped;
 	auto task_at = [&](uint32_t index) -> Object * {
 		auto *object = static_cast<Object *>(r[index].p);
 		if (object && p_function.registers[index] == Kind::Obj) {
@@ -133,9 +133,9 @@ void Interpreter::task_op(const ir::Function &p_function, const ir::Instruction 
 			set_field(task, ERROR, {});
 			set_field(task, p_in.c, {});
 		} break;
-		case Op::TaskWait:
+		case Op::TaskWait: case Op::TaskWaitScoped:
 			r[p_in.a].bits = 0;
-			r[p_in.a].b = tasks_->wait(task, child);
+			r[p_in.a].b = tasks_->wait(task, child, 0, p_in.op == Op::TaskWaitScoped);
 			break;
 		case Op::TaskRead:
 			if (tasks_->take_cancellation(task)) {

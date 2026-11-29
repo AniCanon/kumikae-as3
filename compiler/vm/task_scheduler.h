@@ -7,7 +7,6 @@
 #include "stream_buffers.h"
 
 #include <deque>
-#include <list>
 #include <map>
 #include <unordered_map>
 #include <unordered_set>
@@ -35,11 +34,13 @@ class TaskScheduler {
 	uint64_t owner_slot(Object *p_frame) const;
 	void set_owner_slot(Object *p_frame, uint64_t p_slot);
 	void retire_owner(uint32_t p_id);
-	using Waiters = std::list<Object *>;
+	struct Waiters { Object *first = nullptr; Object *last = nullptr; };
 	struct Wait {
 		Object *child;
-		Waiters::iterator position;
+		Object *previous;
+		Object *next;
 		uint32_t line;
+		bool scoped;
 	};
 	std::unordered_map<Object *, Waiters> waiters_;
 	std::unordered_map<Object *, Wait> waiting_;
@@ -58,6 +59,7 @@ class TaskScheduler {
 	double time_ = 0;
 
 	void remove_timer(Object *p_task);
+	void detach_wait(Object *p_parent, const Wait &p_wait);
 	void cancel_now(Object *p_task);
 	void forget_owner(Object *p_task);
 	void resume_ready();
@@ -65,7 +67,7 @@ class TaskScheduler {
 public:
 	explicit TaskScheduler(Interpreter &p_vm) : vm_(p_vm), groups_(p_vm, *this), streams_(p_vm, *this) {}
 	~TaskScheduler();
-	bool wait(Object *p_parent, Object *p_child, uint32_t p_line = 0);
+	bool wait(Object *p_parent, Object *p_child, uint32_t p_line = 0, bool p_scoped = false);
 	uint64_t order(Object *p_task) const;
 	void settle(Object *p_task, bool p_failed, Slot p_value);
 	void observed(Object *p_task);

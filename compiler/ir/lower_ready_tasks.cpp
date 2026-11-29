@@ -102,8 +102,9 @@ uint32_t Tasks::await_start(Call *p_call, Symbol *p_symbol, uint32_t p_start, co
 	const uint32_t immediate = l_.emit(Op::JumpIfNot, p_position, promoted);
 	const uint32_t child = l_.reg(Kind::Obj);
 	l_.emit(Op::FromAny, p_position, child, value, task);
-	l_.emit(Op::TaskChild, p_position, child, child);
-	const uint32_t result = wait(child, p_result, p_position);
+	const bool scoped = l_.result_type_->kind != Type::Stream;
+	if (!scoped) l_.emit(Op::TaskChild, p_position, child, child);
+	const uint32_t result = wait(child, p_result, p_position, scoped);
 	const uint32_t done = l_.emit(Op::Jump, p_position);
 	l_.patch(immediate, l_.here());
 	check_cancel(value, p_position);

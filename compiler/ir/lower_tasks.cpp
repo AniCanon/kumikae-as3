@@ -1,5 +1,6 @@
 #include "lower_tasks.h"
 #include "lower_calls.h"
+#include "lower_expressions.h"
 #include "async_protocol.h"
 #include "lower_sequences.h"
 #include "lower_streams.h"
@@ -128,11 +129,15 @@ uint32_t Tasks::await(Expr *p_operand, const Type *p_result, uint32_t p_position
 		return value == NONE ? 0 : value;
 	}
 	const uint32_t child = l_.reg(Kind::Obj);
-	l_.emit(Op::Move, p_position, child, l_.expression(p_operand, Kind::Obj));
-	return wait(child, p_result, p_position);
+	// An immediately awaited fresh task cannot escape to another owner. Its wait records the scope
+	// in one step. Streams own their children across pulls, separately from the Task doing this wait.
+	const bool scoped = p_operand->kind == NodeKind::Call && l_.scoped_calls_.count(p_operand) && l_.result_type_->kind != Type::Stream;
+	const uint32_t value = scoped ? Expressions(l_).evaluate(p_operand, Kind::Obj) : l_.expression(p_operand, Kind::Obj);
+	l_.emit(Op::Move, p_position, child, value);
+	return wait(child, p_result, p_position, scoped);
 }
 
-uint32_t Tasks::wait(uint32_t child, const Type *p_result, uint32_t p_position) {
+uint32_t Tasks::wait(uint32_t child, const Type *p_result, uint32_t p_position, bool p_scoped) {
 	Kind kind = Kind::Any;
 	l_.kind_of(p_result, &kind);
 	const uint32_t value = kind == Kind::Void ? NONE : l_.engine_reg(kind, p_result);
@@ -156,7 +161,7 @@ uint32_t Tasks::wait(uint32_t child, const Type *p_result, uint32_t p_position) 
 	const uint32_t fulfilled = l_.emit(Op::Jump, p_position);
 	for (auto branch : { absent, unfinished, cancelled }) l_.patch(branch, l_.here());
 	// The transform replaces the second operand with the running frame after source registers are shifted.
-	l_.emit(Op::TaskWait, p_position, ready, child, child);
+	l_.emit(p_scoped ? Op::TaskWaitScoped : Op::TaskWait, p_position, ready, child, child);
 	const uint32_t immediate = l_.emit(Op::JumpIf, p_position, ready, 0);
 	const uint32_t pending = l_.emit(Op::ReturnVoid, p_position);
 	l_.patch(immediate, l_.here());
