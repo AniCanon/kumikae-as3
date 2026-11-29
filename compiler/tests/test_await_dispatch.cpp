@@ -38,9 +38,10 @@ ir::Module program(bool p_subclass, bool p_may_wait = false) {
 }
 
 bool dispatch(const ir::Module &p_module, const char *p_method, ir::Op p_op, bool p_await_slot = false) {
-	const std::string prefix = std::string("$task:Dispatch/") + p_method + "#";
+	const std::string factory = std::string("Dispatch/") + p_method;
+	const std::string prefix = "$task:" + factory + "#";
 	for (const auto &fn : p_module.functions) {
-		if (fn.name.find(prefix) != 0 || fn.name.find("/resume") == std::string::npos) continue;
+		if (fn.name != factory && fn.name.compare(0, prefix.size(), prefix) != 0) continue;
 		for (const auto &in : fn.code) {
 			if (in.op != p_op) continue;
 			if (p_await_slot) {

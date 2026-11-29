@@ -6,22 +6,26 @@ tree that `src/` gives.
 
 Calling a `Sequence.<T>` generator creates a script object. Its first advance starts the body. Each yield stores the typed result and the registers needed by the next advance or close. A close takes the return path through active finally blocks. The interpreter and generated C++ execute the same frame methods. The frame's class identity includes its lowered body and register layout so hot reload can recognize a changed suspension point.
 
-A direct await of a statically bound async function can start in ordinary call registers. This includes final methods, methods declared by a final class and calls through `super`. Returning
-from its synchronous path gives the caller the typed result. Before entering a protected region,
-registering a scoped child or waiting, it allocates the Task, saves only the live registers and
-continues at that instruction. An uncaught synchronous error becomes a failed Task so the caller's
-await checks cancellation and preserves the AS3 error trace. Godot-owned instance methods,
-explicitly stored tasks, optional/rest arguments and untyped or engine results can use
-the ordinary factory. Each exposed Task has its own identity.
+An async function starts in the caller’s ordinary registers. A direct `await` can consume the result
+there when the call completes immediately. An ordinary call returns a distinct Task, even when it
+completes synchronously. Storing that Task, passing it to a group or awaiting it twice preserves its
+identity, result and completion order. Optional and rest arguments use the original call’s argument
+count. Inside the function, `arguments.callee` names the public AS3 function.
 
-For a numeric or Boolean leaf that returns a constant, a parameter or simple arithmetic, the
-factory evaluates the result directly from its arguments. The returned Task records the result
-and its completion order. It has no argument spills and shares the base Task’s empty resume
-method. This also applies when a caller invokes an override, stores the Task in a field, awaits
-it repeatedly or passes it to a group. Reload preserves the named class and result when the function is unchanged.
+A path that suspends allocates a frame, stores the registers live at that point and resumes at the
+same instruction. A pending scoped child also needs a frame so that the parent can cancel it. Godot
+instance methods register ownership before an operation that could invoke game code and free the
+owning node. A `finally` that can suspend during exception cleanup needs the frame on entry to its
+protected region so the original AS3 error trace survives. Other paths through `try` can return or
+catch an error in the original invocation. An uncaught error becomes a failed Task and is raised at
+the caller’s `await`.
 
-A directly awaited typed method can use the same scalar or stack-first entry as a private method when
-its implementation is known. A direct construction or a local with exactly one construction and no
+Simple numeric and Boolean leaves have a typed entry for direct awaits. Other results can travel
+through an internal entry that returns either a value or a Task to await. If a function declared
+to return `*` actually returns a Task as its *value*, the compiler wraps that value in a completed
+outer Task. A single `await` then yields the original handle.
+
+A directly awaited typed method can use either entry when its implementation is known. A direct construction or a local with exactly one construction and no
 other write gives an exact receiver. For other typed receivers, the lowerer checks the class or
 interface dispatch slot on every assignable concrete script class in the module, including classes
 that only a scene or a dynamic `Class` value might construct. When several implementations exist, an internal interface-table slot selects the matching entry
