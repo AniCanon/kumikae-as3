@@ -202,7 +202,11 @@ inline bool is_held(Kind p_kind) {
 	   object and method: out, the object, the method (E). */ \
 	X(HostBindMethod, "RRE") \
 	/* Argument pairs carry the value register and the declared script class, or NONE for a scalar. */ \
-	X(CallObjectCallback, "rRA")
+	X(CallObjectCallback, "rRA") \
+	/* Open attaches a private interpreter to a new handle: handle, handler class, [reply, failure]. */ \
+	X(WorkerOpen, "RCA") \
+	/* Post copies the request and returns a uint ID. Drain delivers ready callbacks on the owner. */ \
+	X(WorkerPost, "RRR") X(WorkerDrain, "R--") X(WorkerClose, "R--")
 
 enum class Op : uint8_t {
 #define X(name, shape) name,
