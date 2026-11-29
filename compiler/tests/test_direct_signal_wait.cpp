@@ -52,6 +52,9 @@ void migrate(bool p_edit, bool p_cancel) {
 	CHECK(before.call_method(watcher, "observe", &signal, 1, &result));
 	auto *frame = static_cast<vm::Object *>(result.p);
 	CHECK(frame && host.listener == frame);
+	CHECK(!frame->gc_next);
+	before.collect();
+	CHECK(host.listener == frame);
 	vm::Reload reload(before, after);
 	auto *moved = reload.object(frame);
 	CHECK(moved && reload.tasks());
@@ -62,6 +65,7 @@ void migrate(bool p_edit, bool p_cancel) {
 			CHECK_EQ(vm::own_field(moved, ir::async_protocol::STATUS).i, ir::async_protocol::FAILED);
 		} else {
 			CHECK(host.listener == moved && host.rebound == 1);
+			CHECK(!moved->gc_next);
 			if (p_cancel) {
 				after.cancel_task(moved);
 				after.drain_tasks();
@@ -71,6 +75,7 @@ void migrate(bool p_edit, bool p_cancel) {
 				after.deliver_frame_signal(moved, false, vm::any::number(40));
 				after.resume_tasks();
 			}
+			CHECK(moved->gc_next != nullptr);
 			CHECK_EQ(vm::own_field(moved, ir::async_protocol::RESULT).i, p_cancel ? -7 : 41);
 		}
 		after.release_object(moved);

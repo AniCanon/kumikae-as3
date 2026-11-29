@@ -136,6 +136,18 @@ bool Collector::step(size_t p_work) {
 	return ended;
 }
 
+void Collector::park_root(Object *p_object) {
+	if (!running_) list_remove(p_object); // A reentrant host callback can run in the middle of sweeping.
+}
+
+void Collector::unpark_root(Object *p_object) {
+	if (p_object->gc_next) return;
+	if (Object *list = list_for(p_object->klass)) {
+		p_object->gc_state = 0;
+		list_insert(list, p_object);
+	}
+}
+
 void Collector::collect() {
 	if (running_) {
 		return;

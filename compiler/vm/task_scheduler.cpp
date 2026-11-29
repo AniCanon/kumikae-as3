@@ -14,6 +14,7 @@ using namespace ir::async_protocol;
 TaskScheduler::~TaskScheduler() {
 	for (const auto &entry : parents_) vm_.release_object(entry.first);
 	for (const auto &wait : frame_signals_) {
+		vm_.heap().collector.unpark_root(wait.frame);
 		vm_.host_.source.drop_signal_wait(wait.frame);
 		vm_.release_object(wait.frame);
 	}

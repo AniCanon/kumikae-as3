@@ -117,6 +117,9 @@ Each interpreter owns the state of `Math.random()`. Generated C++ draws from its
 
 - **What a container holds is said once, in `each_held()`.** Freeing an object releases each slot it
   visits, and the collector follows each. A new kind of container adds its slots there and nowhere else.
+- A direct signal wait already owns its frame. The scheduler removes that frame from the collector’s
+  lists while it waits. Its captured values count as external references until the signal fires,
+  cancellation runs, the wait moves across reload, or the scheduler shuts down.
 - **The collector needs no list of roots.** An object with more references than other objects hold on it
   is held from outside, and so is everything it reaches. The rest is a cycle and is freed.
 - **The collector looks only at what can lead back to a script object** (`may_hold_objects()`). It skips a

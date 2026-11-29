@@ -16,6 +16,7 @@ bool TaskScheduler::has_frame_signal(Object *p_frame) const {
 
 void TaskScheduler::add_frame_signal(Object *p_frame, uint32_t p_field, uint32_t p_line) {
 	retain(p_frame);
+	vm_.heap().collector.park_root(p_frame);
 	frame_signals_.push_back({ p_frame, p_field, p_line });
 	own_field(p_frame, SIGNAL_INDEX).u = static_cast<uint32_t>(frame_signals_.size());
 }
@@ -24,6 +25,7 @@ TaskScheduler::FrameSignal TaskScheduler::remove_frame_signal(Object *p_frame) {
 	const uint32_t index = own_field(p_frame, SIGNAL_INDEX).u;
 	auto &slot = frame_signals_[index - 1];
 	const FrameSignal removed = slot;
+	vm_.heap().collector.unpark_root(p_frame);
 	slot = frame_signals_.back();
 	own_field(slot.frame, SIGNAL_INDEX).u = index;
 	frame_signals_.pop_back();

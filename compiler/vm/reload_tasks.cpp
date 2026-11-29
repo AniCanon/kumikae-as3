@@ -112,6 +112,7 @@ void Reload::commit_task_waits() {
 		} else {
 			from_.host_.source.drop_signal_wait(wait.frame); // Its source or suspension point changed.
 		}
+		from_.heap_.collector.unpark_root(wait.frame);
 		from_.release_object(wait.frame);
 	}
 	old.frame_signals_.clear();

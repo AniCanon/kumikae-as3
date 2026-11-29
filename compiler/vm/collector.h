@@ -47,6 +47,10 @@ public:
 
 	// The list a new object of the class goes on, or null for a class whose objects can't be in a loop.
 	Object *list_for(uint32_t p_class) { return p_class < looked_at_.size() && looked_at_[p_class] ? &young_ : nullptr; }
+	// A scheduler root stays alive independently of incoming edges. While parked, its
+	// outgoing references count as external roots during trial deletion.
+	void park_root(Object *p_object);
+	void unpark_root(Object *p_object);
 	// Goes on with the collection under way, or starts one, looking at about p_work objects and references.
 	// True if a collection ended in this step: what it found has been freed. Nothing if one is running.
 	bool step(size_t p_work);
