@@ -57,8 +57,8 @@ uint32_t Calls::call_result(Symbol *p_function, uint32_t p_position, Kind *r_kin
 	// A function with no return type written gives `*`; `:void` is written, and gives nothing.
 	Kind kind = Kind::Any;
 	const Type *type = p_function->type ? l_.compilation_.type_of(p_function->type) : nullptr;
-	if (p_function->node && p_function->node->kind == NodeKind::FunctionDecl) {
-		type = l_.compilation_.function_result(static_cast<FunctionDecl *>(p_function->node), type);
+	if (p_function->node && p_function->node->kind == NodeKind::FunctionDecl && static_cast<FunctionDecl *>(p_function->node)->is_async) {
+		type = l_.compilation_.function_result(static_cast<FunctionDecl *>(p_function->node));
 	}
 	if (type && !l_.kind_of(type, &kind)) {
 		l_.refuse(p_position, "a call to a function that returns '" + l_.compilation_.type_name(type) + "'");

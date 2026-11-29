@@ -96,7 +96,8 @@ void make_task_frame(Module &p_module, uint32_t p_function, uint32_t p_base, con
 	body(code, original, p_awaits, spills);
 	frame.methods = { target };
 	p_module.functions.push_back(std::move(resume));
-	p_module.functions[p_function] = frames::factory(original, index, spills, target);
+	const bool owned = !original.is_static && original.owner != NONE && !p_module.classes[original.owner].native_base.empty();
+	p_module.functions[p_function] = frames::factory(original, index, spills, target, owned);
 	p_module.classes.push_back(std::move(frame));
 }
 

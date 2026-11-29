@@ -47,7 +47,7 @@ void copy_body(Function &r_step, const Function &p_source) {
 	}
 }
 
-Function factory(const Function &p_source, uint32_t p_class, const SequenceSpills &p_spills, uint32_t p_resume) {
+Function factory(const Function &p_source, uint32_t p_class, const SequenceSpills &p_spills, uint32_t p_resume, bool p_owned) {
 	Function f = p_source;
 	f.result = Kind::Obj;
 	f.code.clear();
@@ -72,6 +72,9 @@ Function factory(const Function &p_source, uint32_t p_class, const SequenceSpill
 			code.emit(in.op, result, in.b);
 			code.emit(Op::SetField, frame, p_spills.field[in.a], result);
 		}
+	}
+	if (p_owned) {
+		code.emit(Op::TaskOwn, frame, 0);
 	}
 	if (p_resume != NONE) {
 		f.argument_lists.push_back({ frame });

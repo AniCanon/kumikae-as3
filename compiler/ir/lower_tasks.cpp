@@ -60,24 +60,33 @@ std::optional<uint32_t> Tasks::call(Call *p_call) {
 		return 0;
 	}
 	const Symbol *owner = l_.callee_symbol(member->object);
-	if (member->name != "delay" || p_call->arguments.count != 1 || !owner || !owner->unit ||
-			!owner->unit->is_builtin || owner->name != "Task" || p_call->type->kind != Type::Task) {
+	if ((member->name != "delay" && member->name != "all" && member->name != "any") ||
+			p_call->arguments.count != 1 || !owner || !owner->unit || !owner->unit->is_builtin ||
+			owner->name != "Task" || p_call->type->kind != Type::Task) {
 		return std::nullopt;
 	}
-	const uint32_t duration = l_.expression(p_call->arguments[0], Kind::F64);
+	const bool delay = member->name == "delay";
+	const uint32_t input = l_.expression(p_call->arguments[0], delay ? Kind::F64 : Kind::Obj);
 	const uint32_t task = l_.reg(Kind::Obj);
 	l_.emit(Op::New, at, task, base(p_call->type));
-	l_.emit(Op::TaskDelay, at, task, duration);
+	l_.emit(delay ? Op::TaskDelay : member->name == "all" ? Op::TaskAll : Op::TaskAny, at, task, input);
 	return task;
 }
 
 uint32_t Tasks::await(Expr *p_operand, const Type *p_result, uint32_t p_position) {
-	if (!l_.async_ || !p_operand->type || p_operand->type->kind != Type::Task) {
+	const bool signal = p_operand->type && p_operand->type->kind == Type::Instance && l_.signal_ && p_operand->type->symbol == l_.signal_;
+	if (!l_.async_ || !p_operand->type || (p_operand->type->kind != Type::Task && !signal)) {
 		l_.refuse(p_position, "awaiting this value");
 		return l_.default_value(Kind::Any, p_position);
 	}
 	const uint32_t child = l_.reg(Kind::Obj);
-	l_.emit(Op::Move, p_position, child, l_.expression(p_operand, Kind::Obj));
+	if (signal) {
+		const uint32_t value = l_.expression(p_operand, Kind::Val);
+		l_.emit(Op::New, p_position, child, base(l_.compilation_.task_type(p_result)));
+		l_.emit(Op::TaskSignal, p_position, child, value);
+	} else {
+		l_.emit(Op::Move, p_position, child, l_.expression(p_operand, Kind::Obj));
+	}
 	Kind kind = Kind::Any;
 	l_.kind_of(p_result, &kind);
 	const uint32_t value = kind == Kind::Void ? NONE : l_.engine_reg(kind, p_result);
