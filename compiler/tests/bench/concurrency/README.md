@@ -210,3 +210,21 @@ Against the direct-signal build at `f0a70a7b`, two warmups and twelve alternatin
 processes per version on the same Apple M5 Pro gave **37.39 to 5.30 ms** for generated native
 AS3 and **49.36 to 27.16 ms** for interpreted AS3. These are whole-process medians. The native
 ranges were 36.01–54.66 ms before and 3.84–7.39 ms after. Both modes verified the checksum.
+
+## Small scalar jobs
+
+The `Jobs` case times submission, worker execution, result delivery and collection of all 1,000
+results. Local workers can carry a single numeric or Boolean argument and a scalar reply inline
+in the queued message. Independent-memory browser workers encode the same values into bytes.
+
+On an Apple M5 Pro with Godot .NET 4.7.2, five pairs of fresh release processes compared
+`6fb5f244` with compact scalar messages at `c9dd458d`. Each process ran four warmups and fifteen
+measured batches. The order of the two builds and of the two AS3 modes alternated. The median
+of the process medians fell from **757 to 549 µs** for interpreted AS3 and from **819 to 549 µs**
+for native AS3. C# measured **513 µs**. The five native process medians ranged from 590 to 846 µs
+before and from 502 to 596 µs after. The C# range was 354 to 629 µs.
+
+A separate seven-pair experiment bypassed the native interpreter call used to submit a scalar
+job. After five warmups and 21 measured batches per process the median native time changed from
+445 to 437 µs. Three of the seven pairs differed by 2–4 µs. The runtime keeps the shared
+submission path.
