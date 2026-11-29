@@ -47,7 +47,7 @@ const Type *Typer::new_type(Expr *p_expression) {
 			check_worker(create, callee->element);
 			return callee->element;
 		}
-		if (callee->element->symbol == compilation_.worker_class()) {
+		if (callee->element->symbol && callee->element->symbol == compilation_.worker_class()) {
 			error(create->offset, "Worker requires an input and an output type");
 			return unknown_;
 		}

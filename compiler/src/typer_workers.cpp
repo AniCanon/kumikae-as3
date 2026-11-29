@@ -91,7 +91,8 @@ void Typer::check_worker(New *p_new, const Type *p_worker) {
 		return;
 	}
 	Expr *handler = p_new->arguments[0];
-	Symbol *klass = handler->type->kind == Type::ClassObject ? handler->type->element->symbol : nullptr;
+	Symbol *klass = handler->kind == NodeKind::Name ? static_cast<Name *>(handler)->symbol :
+			handler->kind == NodeKind::Member ? static_cast<Member *>(handler)->resolved() : nullptr;
 	if (!handles(compilation_, klass, p_worker)) {
 		error(handler->offset, "a worker handler must implement an interface declaring public onMessage(" +
 				compilation_.type_name(p_worker->element) + "):" + compilation_.type_name(p_worker->second_element));

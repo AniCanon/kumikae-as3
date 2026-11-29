@@ -202,6 +202,7 @@ void Typer::store(Expr *p_value, const Type *p_to, bool p_check_assignment) {
 		return;
 	}
 	if (!p_check_assignment && p_value->kind == NodeKind::Assign && p_to->kind != Type::Callback &&
+			p_to->kind != Type::Worker && p_value->type->kind != Type::Worker &&
 			!p_to->contains_fixed_array_or_sequence() && !p_value->type->contains_fixed_array_or_sequence()) {
 		return;
 	}

@@ -101,6 +101,10 @@ const Type *Typer::call(Call *p_call) {
 		return compilation_.void_type(); // `super(...)` in a constructor.
 	}
 	const Type *type = expression(callee);
+	if (type->kind == Type::ClassObject && type->element->symbol && type->element->symbol == compilation_.worker_class()) {
+		error(callee->offset, "construct a Worker with 'new'");
+		return unknown_;
+	}
 	Symbol *symbol = nullptr;
 	const Type *element = nullptr;
 	if (callee->kind == NodeKind::Name) {

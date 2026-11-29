@@ -110,6 +110,7 @@ static void test_workers() {
 			{ "'*' cannot be copied between worker interpreters" });
 	expect(head + "var wrong:Worker.<uint,String> = /*!*/new Worker.<int,String>(Echo,reply,fail);" + tail,
 			{ UNRELATED("Worker.<int, String>", "Worker.<uint, String>") });
+	expect(head + "/*!*/Worker.<int,String>(Echo,reply,fail);" + tail, { "construct a Worker with 'new'" });
 	expect("package { public class Main { var value:Worker = new Worker(); } } class Worker {}", {});
 }
 
