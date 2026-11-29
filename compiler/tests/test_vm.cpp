@@ -3069,7 +3069,7 @@ static void test_entries() {
 	const std::optional<uint32_t> found = entries.find_text("k38");
 	CHECK(found && vm::any::to_int_payload(entries.value_at(*found)) == 38);
 	CHECK(!entries.find_text("k3"));
-	vm::Object object;
+	alignas(vm::any::POINTER_ALIGNMENT) vm::Object object;
 	entries.add(vm::any::object(&object), vm::any::null());
 	CHECK(entries.find_object(&object).has_value());
 	CHECK_EQ(entries.take_all().size(), (size_t)28);
