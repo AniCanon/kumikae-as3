@@ -48,6 +48,7 @@ class Lowerer {
 	uint32_t array_class_ = NONE;
 
 	std::unordered_map<const Symbol *, uint32_t> classes_;
+	std::unordered_map<const Type *, uint32_t> sequence_classes_;
 	std::unordered_map<const Type *, uint32_t> vector_classes_; // The class made for each Vector.<T> met.
 	std::unordered_map<const FunctionDecl *, uint32_t> functions_; // Every function of the program, by declaration.
 	std::unordered_map<const Symbol *, uint32_t> fields_; // Instance fields: the slot.
@@ -66,6 +67,8 @@ class Lowerer {
 	Unit *unit_ = nullptr;
 	uint32_t function_index_ = 0; // By index: the list of functions can grow while a body is lowered.
 	Symbol *class_ = nullptr;
+	FunctionDecl *generator_ = nullptr;
+	std::vector<std::pair<uint32_t, uint32_t>> yields_; // The suspension instruction and where the body resumes.
 	bool constructor_ = false;
 	const Type *result_type_ = nullptr; // What the function being lowered says it returns, if it says.
 	std::unordered_map<const Symbol *, uint32_t> locals_;
@@ -242,6 +245,7 @@ class Lowerer {
 	friend class EngineCalls; // Calls of Godot's methods and functions: lower_engine_calls.h
 	friend class EngineValues; // Godot's methods and functions as values: lower_engine_values.h
 	friend class LibraryValues; // The library's own functions as values: lower_library_values.h
+	friend class Sequences;
 	friend class Statements; // Statements and where control goes: lower_statements.h
 	friend class Operators; // Operators on two values, and `is` and `as`: lower_operators.h
 	friend class Engine; // Godot's members, values and operators: lower_engine.h
