@@ -214,7 +214,10 @@ inline bool is_held(Kind p_kind) {
 	/* Join a typed vector of tasks, preserving either input order or first completion. */ \
 	X(TaskAll, "RR-") X(TaskAny, "RR-") \
 	X(TaskRun, "RFA") \
-	X(ParallelEach, "RR-") X(AtomicNew, "RCR") X(AtomicLoad, "RR-") X(AtomicStore, "RR-") X(AtomicAdd, "RRR") X(AtomicCompare, "RRA")
+	X(ParallelEach, "RR-") X(AtomicNew, "RCR") X(AtomicLoad, "RR-") X(AtomicStore, "RR-") X(AtomicAdd, "RRR") X(AtomicCompare, "RRA") \
+	/* Buffered stream sources and their pending pulls. Own/end govern a resumable script stream on a node. */ \
+	X(StreamResults, "RR-") X(StreamSignal, "RRR") X(StreamPull, "RR-") X(StreamClose, "RR-") \
+	X(StreamOwn, "RR-") X(StreamEnd, "R--")
 
 enum class Op : uint8_t {
 #define X(name, shape) name,
@@ -235,6 +238,8 @@ inline bool first_is_read(Op p_op) {
 		case Op::TaskComplete: case Op::TaskFail: case Op::TaskDelay: case Op::TaskCancel:
 		case Op::TaskSignal: case Op::TaskOwn: case Op::TaskAll: case Op::TaskAny: case Op::TaskRun:
 		case Op::ParallelEach: case Op::AtomicStore:
+		case Op::StreamResults: case Op::StreamSignal: case Op::StreamPull: case Op::StreamClose:
+		case Op::StreamOwn: case Op::StreamEnd:
 		case Op::VecSet:
 		case Op::VecSetLength:
 		case Op::VecSetFixed:
