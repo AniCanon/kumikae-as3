@@ -163,6 +163,7 @@ const Type *Typer::call(Call *p_call) {
 		case Type::Any:
 			return any_;
 		case Type::Instance:
+			if (is_signal(type)) error(name_offset(callee), "await the signal directly or use emit() to emit it");
 			return dynamic_value(type) ? any_ : unknown_;
 		default:
 			return unknown_;

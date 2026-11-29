@@ -121,5 +121,12 @@ int main() {
 	const auto bytes = ir::write_binary(module);
 	ir::Module read;
 	CHECK(!ir::read_binary(bytes.data(), bytes.size(), &read));
+	Compilation called;
+	called.add(GODOT_DECLARATIONS_PATH, godot_declarations(), true);
+	called.add("Door.as", R"(package { import godot.Node; public class Door extends Node {
+		public async function wait():void { await ready(); }
+	} })");
+	called.check();
+	CHECK(called.format_diagnostics(false).find("await the signal directly or use emit() to emit it") != std::string::npos);
 	return check::finish();
 }
