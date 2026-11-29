@@ -183,6 +183,7 @@ with tempfile.TemporaryDirectory() as folder:
         public function Numbers() { trace("started"); }
         public function values():Sequence.<int> { trace("advanced"); yield 1; }
         public function nested():Function { return function():Sequence.<int> { yield 2; }; }
+        public function visit():void { for each (var value:int in values()) { trace(value); } }
     }
 }""")
     result = run("check", sequence)
@@ -193,6 +194,8 @@ with tempfile.TemporaryDirectory() as folder:
         result = run(command, sequence, *args)
         check(command + " reports both generators before execution", result.returncode == 1 and not result.stdout and
               result.stderr.count("sequence generators require resumable frames") == 2 and not os.path.exists(output), repr(result))
+        check(command + " identifies the sequence loop", "Numbers.as:6:" in result.stderr and
+              "iterating 'Sequence.<int>' requires resumable frames" in result.stderr, result.stderr)
 
     mover = os.path.join(folder, "Mover.as")
     with open(mover, "w") as handle:

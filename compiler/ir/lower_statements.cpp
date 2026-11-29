@@ -391,9 +391,12 @@ void Statements::by_kind(Stmt *p_statement) {
 
 // `for in` and `for each`: over a vector, one of Godot's collections, or anything else by its properties.
 void Statements::for_in_loop(ForIn *p_loop) {
-	if (l_.is_vector(p_loop->collection->type) && !(l_.array_ && p_loop->collection->type->symbol == l_.array_)) {
+	const Type *collection = p_loop->collection->type;
+	if (collection && collection->kind == Type::Sequence) {
+		l_.error(p_loop->offset, "iterating '" + l_.compilation_.type_name(collection) + "' requires resumable frames");
+	} else if (l_.is_vector(collection) && !(l_.array_ && collection->symbol == l_.array_)) {
 		Vectors(l_).vector_loop(p_loop);
-	} else if (p_loop->element || Engine(l_).is_dictionary(p_loop->collection->type) || Engine(l_).is_indexed(p_loop->collection->type)) {
+	} else if (p_loop->element || Engine(l_).is_dictionary(collection) || Engine(l_).is_indexed(collection)) {
 		Vectors(l_).engine_loop(p_loop);
 	} else {
 		Dynamic(l_).loop(p_loop); // An Array's properties too.
