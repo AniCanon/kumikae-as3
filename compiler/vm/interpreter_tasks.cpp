@@ -30,6 +30,10 @@ TaskScheduler &Interpreter::task_scheduler() {
 	return *tasks_;
 }
 
+void Interpreter::cancel_task(Object *p_task) {
+	task_scheduler().cancel(p_task);
+}
+
 void Interpreter::settle_task(Object *p_task, bool p_failed, Slot p_value) {
 	task_scheduler().settle(p_task, p_failed, p_value);
 }
@@ -105,7 +109,8 @@ void Interpreter::task_op(const ir::Function &p_function, const ir::Instruction 
 			tasks_->own(task, static_cast<Object *>(r[p_in.b].p));
 			break;
 		case Op::TaskSignal:
-			if (!host_.source.await_signal(*this, task, r[p_in.b].p)) raise(module_.type_error_class, "Cannot await this signal.");
+			if (host_.source.await_signal(*this, task, r[p_in.b].p)) tasks_->signal(task);
+			else raise(module_.type_error_class, "Cannot await this signal.");
 			break;
 		case Op::TaskAll: case Op::TaskAny:
 			if (!tasks_->groups().start(task, static_cast<Vector *>(r[p_in.b].p), p_in.op == Op::TaskAny))

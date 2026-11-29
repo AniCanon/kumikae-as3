@@ -1,8 +1,4 @@
-// Runs the IR.
-//
-// The interpreter keeps its own stack of frames and never recurses in C++ for an AS3 call. Deep recursion
-// is therefore an AS3 error, a debugger can walk the frames, and a function could later be paused and
-// resumed.
+// Interprets AS3 using a separate stack of inspectable frames.
 #pragma once
 
 #include <atomic>
@@ -42,14 +38,11 @@ class Interpreter {
 	friend class EngineNamed; // Godot's classes and members an untyped value reaches by name (vm/engine_named.h).
 
 public:
-	// Calls may nest this deep. One more is an AS3 error.
-	static const size_t MAX_FRAMES = 10000;
-	// A stack trace shows this many frames, then how many more there were.
-	static const size_t MAX_TRACE = 32;
+	static const size_t MAX_FRAMES = 10000; // One more nested call is an AS3 error.
+	static const size_t MAX_TRACE = 32; // Frames shown before the count of omitted frames.
 	// Flash's limit on how long one run may last, in milliseconds.
 	static constexpr uint32_t FLASH_TIME_LIMIT = 15000;
-	// The clock is looked at once in this many statements.
-	static constexpr uint32_t STATEMENTS_PER_LOOK = 4096;
+	static constexpr uint32_t STATEMENTS_PER_LOOK = 4096; // Statements between clock checks.
 
 	// Called at each statement, when set: where a debugger stops. Returning false ends the run.
 	typedef bool (*StatementHook)(Interpreter &p_interpreter, void *p_data);
@@ -169,13 +162,6 @@ private:
 	bool indexed_read(const ir::Function &p_function, const ir::Instruction &p_in, Slot *p_registers);
 	bool cached_property(const ir::Function &p_function, const ir::Instruction &p_in, const Slot *p_borrow = nullptr);
 	void host_op(const ir::Function &p_function, const ir::Instruction &p_in);
-	// The request itself, on those registers: what the engine gave and the register it goes to (NONE for
-	// none), or false with an error raised if the engine refuses.
-	struct EngineAnswer {
-		uint32_t target;
-		ir::Kind kind;
-		Slot result;
-	};
 	bool ask_engine(const ir::Function &p_function, const ir::Instruction &p_in, Slot *p_registers, EngineAnswer *r_asked);
 	void settle_asked(const EngineAnswer &p_asked, Slot &r_target);
 	std::optional<std::string> godot_refuses(Slot p_value, int p_depth) const;
@@ -410,6 +396,7 @@ public:
 	bool has_workers() const;
 	void drain_workers();
 	void cancel_owned_tasks(Object *p_owner);
+	void cancel_task(Object *p_task);
 	bool has_scheduler() const { return tasks_ != nullptr; }
 	void drain_tasks(double p_time_scale = 1.0);
 	double next_task_delay() const;

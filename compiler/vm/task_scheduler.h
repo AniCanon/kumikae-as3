@@ -30,6 +30,7 @@ class TaskScheduler {
 	std::multimap<double, Object *> timers_;
 	std::unordered_map<Object *, decltype(timers_)::iterator> alarms_;
 	std::deque<Object *> ready_;
+	std::unordered_set<Object *> signals_;
 	std::deque<Object *> cancellations_;
 	std::unordered_set<Object *> cancelled_;
 	bool draining_ = false;
@@ -48,6 +49,7 @@ public:
 	void delay(Object *p_task, double p_seconds);
 	void own(Object *p_frame, Object *p_owner);
 	void owner_freed(Object *p_owner);
+	void signal(Object *p_task);
 	TaskGroups &groups() { return groups_; }
 	void cancel(Object *p_task);
 	bool take_cancellation(Object *p_task) { return cancelled_.erase(p_task) != 0; }

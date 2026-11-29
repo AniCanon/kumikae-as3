@@ -157,7 +157,7 @@ bool Lowerer::class_index(const Symbol *p_class, uint32_t *r_index) {
 		*r_index = found->second;
 		return true;
 	}
-	if (p_class && p_class == compilation_.worker_class()) {
+	if (p_class && (p_class == compilation_.worker_class() || p_class == compilation_.builtin("Cancelled"))) {
 		Class handle;
 		handle.name = class_name(p_class);
 		handle.built_in = true;
