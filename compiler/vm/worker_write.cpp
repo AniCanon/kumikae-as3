@@ -20,7 +20,44 @@ struct Writer {
 	}
 	void word(uint32_t p_word) { raw(&p_word, sizeof(p_word)); }
 
+	bool any_value(Slot p_value, unsigned p_depth) {
+		if (any::is_hole(p_value)) { word(WORKER_ARRAY_HOLE); return true; }
+		const auto tag = any::tag(p_value);
+		word(static_cast<uint32_t>(tag));
+		Slot payload{};
+		switch (tag) {
+			case AnyTag::Undefined: case AnyTag::Null: return true;
+			case AnyTag::Int: word(static_cast<uint32_t>(any::to_int_payload(p_value))); return true;
+			case AnyTag::Boolean: word(any::to_bool_payload(p_value)); return true;
+			case AnyTag::Number:
+				payload.d = any::to_number_payload(p_value);
+				raw(&payload.d, sizeof(double));
+				return true;
+			case AnyTag::Wide:
+				payload.l = static_cast<Wide *>(any::pointer(p_value))->value;
+				raw(&payload.l, sizeof(int64_t));
+				return true;
+			case AnyTag::String: case AnyTag::Object:
+				payload.p = any::pointer(p_value);
+				return value(tag == AnyTag::String ? ir::Kind::Str : ir::Kind::Obj, payload, p_depth);
+			default: return false;
+		}
+	}
+
+	bool properties(const Entries *p_entries, unsigned p_depth) {
+		word(p_entries ? p_entries->size() : 0);
+		if (!p_entries) return true;
+		for (const Entry &entry : p_entries->all()) {
+			if (any::tag(entry.key) == AnyTag::Undefined) continue;
+			if (any::tag(entry.key) != AnyTag::String) return false;
+			word(entry.hidden);
+			if (!any_value(entry.key, p_depth) || !any_value(entry.value, p_depth)) return false;
+		}
+		return true;
+	}
+
 	bool value(ir::Kind p_kind, Slot p_value, unsigned p_depth) {
+		if (p_kind == ir::Kind::Any) return any_value(p_value, p_depth);
 		if (worker_scalar(p_kind)) {
 			raw(&p_value, worker_scalar_size(p_kind));
 			return true;
@@ -45,20 +82,17 @@ struct Writer {
 		if (object->klass >= module.classes.size() || p_depth >= MAX_WORKER_DEPTH) return false;
 		const ir::Class &type = module.classes[object->klass];
 		if (type.name == ATOMIC_CLASS) {
-#if defined(__EMSCRIPTEN__) && !defined(__EMSCRIPTEN_PTHREADS__)
-			return false; // An independent Wasm instance cannot access this atomic memory.
-#else
 			if (!atomic_cell(object)) return false;
 			word(NEW_WORKER_OBJECT | where->second);
 			word(object->klass);
 			word(static_cast<uint32_t>(bytes.atomics.size()));
 			bytes.atomics.push_back(*atomic_cell(object));
 			return true;
-#endif
 		}
-		if (!worker_class(type)) return false;
+		if (!worker_class(module, object->klass)) return false;
 		word(NEW_WORKER_OBJECT | where->second);
 		word(object->klass);
+		if (type.table) return properties(entries_of(object), p_depth + 1);
 		if (type.element != ir::Kind::Void) {
 			const auto *vector = static_cast<const Vector *>(object);
 			word(vector->length);
@@ -67,11 +101,11 @@ struct Writer {
 				raw(vector->places, vector->length * place_size(vector));
 				return true;
 			}
-			if (type.element != ir::Kind::Bool && !ir::is_reference(type.element)) return false;
+			if (type.element != ir::Kind::Bool && type.element != ir::Kind::Any && !ir::is_reference(type.element)) return false;
 			for (uint32_t i = 0; i < vector->length; ++i) {
 				if (!value(type.element, place(vector, i), p_depth + 1)) return false;
 			}
-			return true;
+			return !type.array || properties(vector->properties, p_depth + 1);
 		}
 		for (uint32_t i = 0; i < type.fields.size(); ++i) {
 			if (!value(type.fields[i].kind, field(type, object, i), p_depth + 1)) return false;

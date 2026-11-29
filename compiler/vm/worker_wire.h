@@ -2,6 +2,8 @@
 #pragma once
 
 #include "worker_values.h"
+#include "any.h"
+#include "table.h"
 
 namespace kas3 {
 namespace vm {
@@ -9,7 +11,13 @@ namespace vm {
 constexpr uint32_t NEW_WORKER_OBJECT = 1u << 31;
 constexpr unsigned MAX_WORKER_DEPTH = 256;
 
-inline bool worker_class(const ir::Class &p_class) {
+constexpr uint32_t WORKER_ARRAY_HOLE = 0xff;
+
+inline bool worker_class(const ir::Module &p_module, uint32_t p_index) {
+	const auto &p_class = p_module.classes[p_index];
+	if (p_index == p_module.array_class || p_index == p_module.object_class) return true;
+	// A dynamically typed message may contain a compiler-generated frame or another native handle.
+	if (!p_class.fields.empty() && (p_class.fields[0].name == "$status" || p_class.fields[0].name == "$current")) return false;
 	return !p_class.built_in && !p_class.table && !p_class.array && !p_class.is_interface &&
 			p_class.native_base.empty() && p_class.name != "kumikae.concurrent.Worker" &&
 			p_class.element_bare == ir::Bare::None;

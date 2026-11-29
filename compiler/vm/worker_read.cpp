@@ -26,7 +26,56 @@ struct Reader {
 	}
 	bool word(uint32_t &r_word) { return raw(&r_word, sizeof(r_word)); }
 
+	bool any_value(Slot &r_owned, unsigned p_depth) {
+		uint32_t label;
+		if (!word(label)) return false;
+		if (label == WORKER_ARRAY_HOLE) { r_owned = any::hole(); return true; }
+		if (label > static_cast<uint32_t>(AnyTag::Wide)) return false;
+		const auto tag = static_cast<AnyTag>(label);
+		Slot payload{};
+		switch (tag) {
+			case AnyTag::Undefined: r_owned = any::undefined(); return true;
+			case AnyTag::Null: r_owned = any::null(); return true;
+			case AnyTag::Int: case AnyTag::Boolean:
+				if (!word(payload.u) || (tag == AnyTag::Boolean && payload.u > 1)) return false;
+				r_owned = tag == AnyTag::Boolean ? any::boolean(payload.u != 0) : any::integer(static_cast<int32_t>(payload.u));
+				return true;
+			case AnyTag::Number:
+				if (!raw(&payload.d, sizeof(double))) return false;
+				r_owned = any::number(payload.d);
+				return true;
+			case AnyTag::Wide: {
+				if (!raw(&payload.l, sizeof(int64_t))) return false;
+				auto *wide = new_wide(payload.l);
+				if (!wide) return false;
+				r_owned = any::wide(wide);
+				return true;
+			}
+			case AnyTag::String: case AnyTag::Object:
+				if (!value(tag == AnyTag::String ? ir::Kind::Str : ir::Kind::Obj, payload, ir::NONE, p_depth) || !payload.p) return false;
+				r_owned = tag == AnyTag::String ? any::string(static_cast<Str *>(payload.p)) : any::object(static_cast<Object *>(payload.p));
+				return true;
+			default: return false;
+		}
+	}
+
+	bool properties(Entries *p_entries, uint32_t p_count, unsigned p_depth) {
+		if (!p_entries || p_count > (bytes.size() - cursor) / (3 * sizeof(uint32_t))) return false;
+		for (uint32_t i = 0; i < p_count; ++i) {
+			uint32_t hidden;
+			Slot key{}, v{};
+			if (!word(hidden) || hidden > 1 || !any_value(key, p_depth)) return false;
+			if (any::tag(key) != AnyTag::String || p_entries->find_text(static_cast<Str *>(any::pointer(key))->view()) || !any_value(v, p_depth)) {
+				heap.drop(ir::Kind::Any, key);
+				return false;
+			}
+			p_entries->add(key, v, hidden != 0);
+		}
+		return true;
+	}
+
 	bool value(ir::Kind p_kind, Slot &r_owned, uint32_t p_class, unsigned p_depth) {
+		if (p_kind == ir::Kind::Any) return any_value(r_owned, p_depth);
 		if (worker_scalar(p_kind)) {
 			r_owned.bits = 0;
 			return raw(&r_owned, worker_scalar_size(p_kind)) && (p_kind != ir::Kind::Bool || r_owned.bits <= 1);
@@ -68,7 +117,15 @@ struct Reader {
 			if (object) objects.push_back(object);
 			return object;
 		}
-		if (!worker_class(type)) return nullptr;
+		if (!worker_class(heap.module, p_class)) return nullptr;
+		if (type.table) {
+			uint32_t count;
+			if (!word(count)) return nullptr;
+			auto *table = new_table(p_class, heap.list_for(p_class));
+			if (!table) return nullptr;
+			objects.push_back(table);
+			return properties(entries_of(table), count, p_depth + 1) ? table : nullptr;
+		}
 		if (type.element != ir::Kind::Void) return read_vector(type, p_class, p_depth);
 		Object *object = new_object(p_class, heap.object_slots(p_class), heap.list_for(p_class));
 		if (!object) return nullptr;
@@ -84,7 +141,7 @@ struct Reader {
 		uint32_t length, fixed;
 		if (!word(length) || !word(fixed) || fixed > 1 || length > MAX_VECTOR_LENGTH) return nullptr;
 		bool scalar = worker_scalar(p_type.element) && p_type.element != ir::Kind::Bool;
-		if (!scalar && p_type.element != ir::Kind::Bool && !ir::is_reference(p_type.element)) return nullptr;
+		if (!scalar && p_type.element != ir::Kind::Bool && p_type.element != ir::Kind::Any && !ir::is_reference(p_type.element)) return nullptr;
 		size_t width = scalar ? place_size(p_type.element == ir::Kind::U8, narrow_places(p_type)) :
 				p_type.element == ir::Kind::Bool ? 1 : sizeof(uint32_t);
 		if (length > (bytes.size() - cursor) / width) return nullptr;
@@ -94,6 +151,10 @@ struct Reader {
 		if (scalar) return raw(vector->places, length * width) ? vector : nullptr;
 		for (uint32_t i = 0; i < length; ++i) {
 			if (!value(p_type.element, slots_of(vector)[i], p_type.element_check, p_depth + 1)) return nullptr;
+		}
+		if (p_type.array) {
+			uint32_t count;
+			if (!word(count) || (count && !properties(properties_of(vector), count, p_depth + 1))) return nullptr;
 		}
 		return vector;
 	}

@@ -21,7 +21,7 @@ bool Typer::worker_payload(const Type *p_type) {
 		}
 		if (symbol->unit->is_declaration) {
 			bool scalar = false;
-			for (auto name : { "Boolean", "byte", "int", "uint", "Int64", "float", "Number", "String" }) {
+			for (auto name : { "Boolean", "byte", "int", "uint", "Int64", "float", "Number", "String", "Array", "Object" }) {
 				scalar |= symbol == compilation_.builtin(name);
 			}
 			if (!scalar && !(symbol->unit->is_builtin && symbol->name == "AtomicInt")) {

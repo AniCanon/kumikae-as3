@@ -123,7 +123,7 @@ bool instruction_valid(const Module &p_module, const Function &p_fn, const Instr
 		}
 		case Op::WorkerPost:
 			return p_fn.registers[p_in.a] == Kind::U32 && p_fn.registers[p_in.b] == Kind::Obj &&
-					p_fn.registers[p_in.c] != Kind::Void && p_fn.registers[p_in.c] != Kind::Any && !is_engine(p_fn.registers[p_in.c]);
+					p_fn.registers[p_in.c] != Kind::Void && !is_engine(p_fn.registers[p_in.c]);
 		case Op::WorkerClose: case Op::WorkerDrain:
 			return p_fn.registers[p_in.a] == Kind::Obj;
 		case Op::CallObjectCallback: case Op::CallTypedFunction: {
