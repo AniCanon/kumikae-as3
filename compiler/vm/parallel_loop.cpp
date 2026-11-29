@@ -3,10 +3,13 @@
 
 #include "interpreter.h"
 #include "thread_handle.h"
+#include "work_pool.h"
+#include "worker_memory.h"
 
 #include <algorithm>
 #include <atomic>
 #include <condition_variable>
+#include <deque>
 #include <mutex>
 #include <thread>
 
@@ -77,6 +80,22 @@ struct ParallelLoop::Team {
 	const ir::Module &module;
 	uint32_t timeout;
 	std::unique_ptr<Context> serial;
+	WorkPool *pool;
+	struct PoolContext {
+		WorkerMemory memory;
+		std::unique_ptr<Context> vm;
+		~PoolContext() { WorkerMemory::Scope scope(memory); vm.reset(); }
+	};
+	std::deque<PoolContext> contexts;
+	struct Group { Team &team; Range &range; };
+	static void run_group(void *p_data, uint32_t p_index) {
+		auto &group = *static_cast<Group *>(p_data);
+		auto &team = group.team;
+		auto &context = team.contexts[p_index];
+		WorkerMemory::Scope scope(context.memory);
+		if (!context.vm) context.vm = std::make_unique<Context>(team.module, team.timeout);
+		context.vm->run(group.range);
+	}
 #if !defined(__EMSCRIPTEN__)
 	std::mutex mutex;
 	std::condition_variable work, done;
@@ -121,17 +140,24 @@ struct ParallelLoop::Team {
 		for (auto &thread : threads) thread->join();
 	}
 #endif
-	Team(const ir::Module &p_module, uint32_t p_timeout) : module(p_module), timeout(p_timeout) {}
+	Team(const ir::Module &p_module, uint32_t p_timeout, WorkPool *p_pool) : module(p_module), timeout(p_timeout), pool(p_pool) {}
 };
 
-ParallelLoop::ParallelLoop(const ir::Module &p_module, uint32_t p_timeout) : team_(std::make_unique<Team>(p_module, p_timeout)) {}
+ParallelLoop::ParallelLoop(const ir::Module &p_module, uint32_t p_timeout, WorkPool *p_pool) : team_(std::make_unique<Team>(p_module, p_timeout, p_pool)) {}
 ParallelLoop::~ParallelLoop() = default;
 
 std::string ParallelLoop::run(uint32_t p_function, int32_t p_count, const ParallelCapture &p_environment) {
 	auto numbers = ParallelNumbers::prepare(team_->module, team_->module.functions[p_function], p_environment, p_count);
 	Range range{ p_environment, numbers, p_function, p_count, p_count, 0, false, {} };
+	if (team_->pool && team_->pool->capacity() && p_count > 1) {
+		const auto count = std::min(static_cast<uint32_t>(p_count), team_->pool->capacity());
+		if (team_->contexts.size() < count) team_->contexts.resize(count);
+		range.chunk = std::max(1, p_count / static_cast<int32_t>(count * 4));
+		Team::Group group{ *team_, range };
+		return team_->pool->group(Team::run_group, &group, count) ? range.error : "Could not schedule the parallel loop.";
+	}
 #if !defined(__EMSCRIPTEN__)
-	if (p_count > 1 && team_->threads.empty()) team_->start();
+	if (!team_->pool && p_count > 1 && team_->threads.empty()) team_->start();
 	if (!team_->threads.empty()) {
 		std::unique_lock<std::mutex> lock(team_->mutex);
 		team_->active = static_cast<unsigned>(team_->threads.size());
@@ -160,7 +186,7 @@ void Interpreter::parallel_each(int32_t p_count, Object *p_body) {
 		return;
 	}
 	if (p_count == 0) return;
-	if (!parallel_) parallel_ = std::make_unique<ParallelLoop>(worker_module(), time_limit());
+	if (!parallel_) parallel_ = std::make_unique<ParallelLoop>(worker_module(), time_limit(), host_.source.work_pool());
 	auto env = capture_environment(module_, static_cast<Object *>(own_field(p_body, ir::FUNCTION_FIRST).p));
 	const std::string error = parallel_->run(index, p_count, env);
 	if (!error.empty()) raise(module_.error_class, error);

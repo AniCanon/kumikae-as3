@@ -13,6 +13,7 @@ namespace kas3 {
 namespace vm {
 
 class Interpreter;
+class WorkPool;
 
 struct EngineSource {
 	virtual ~EngineSource() {}
@@ -54,6 +55,7 @@ struct EngineSource {
 	// Callable of that object and method (Godot's name for it), which holds no reference to the object and
 	// stops being valid when the object is freed.
 	[[nodiscard]] virtual void *bind_method(void *p_receiver, std::string_view p_method, std::string *r_error) = 0;
+	virtual WorkPool *work_pool() { return nullptr; }
 };
 
 } // namespace vm

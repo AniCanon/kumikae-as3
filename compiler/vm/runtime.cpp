@@ -2,6 +2,7 @@
 
 #include "number_text.h"
 #include "text_units.h"
+#include "worker_memory.h"
 
 #include <cmath>
 #include <cstdio>
@@ -24,6 +25,11 @@ thread_local size_t strings_alive = 0;
 thread_local size_t objects_alive = 0;
 thread_local uint32_t failing_allocations = 0;
 } // namespace
+
+void WorkerMemory::swap_current() {
+	std::swap(strings_alive, strings_);
+	std::swap(objects_alive, objects_);
+}
 
 void fail_allocations(uint32_t p_count) {
 	failing_allocations = p_count;

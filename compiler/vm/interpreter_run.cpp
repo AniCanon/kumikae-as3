@@ -1,6 +1,7 @@
 #include "interpreter_internal.h"
 #include "async_debug.h"
 #include "worker_transport.h"
+#include "work_pool.h"
 #include "worker_engine.h"
 #include "numeric_dispatch.h"
 
@@ -561,7 +562,8 @@ bool Interpreter::run(size_t p_depth, Slot *r_result) {
 				break;
 			}
 			case Op::TaskWorkers:
-				r[in.a].i = isolated_ ? 0 : static_cast<int32_t>(worker_capacity());
+				if (auto *pool = host_.source.work_pool(); pool && !isolated_) r[in.a].i = static_cast<int32_t>(pool->capacity());
+				else r[in.a].i = isolated_ ? 0 : static_cast<int32_t>(worker_capacity());
 				break;
 			case Op::TaskRun:
 				run_job(function, in);

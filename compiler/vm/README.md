@@ -174,3 +174,10 @@ Flash Player.
 An Error crossing an await keeps its AS3 identity. While the awaiting function or a synchronous helper handles it, `getStackTrace()` includes the original stack followed by the `awaited at` lines on that path. Two functions awaiting the same failed task see their own paths. Reading the Error outside those contexts returns its original stack. `Cancelled.getStackTrace()` formats the current observation site on request.
 
 The runtime records a suspended frame's line in its scheduler wait record. Generated code supplies that AS3 line through the await thunk. The frames and their wait reasons are formatted when a debugger requests the inventory.
+
+
+### Worker execution
+
+A host can lend its own pool to `Task.run` and `Parallel.each` through `EngineSource::work_pool()`. Each job lane owns an isolated interpreter. The pool can dispatch successive calls on different threads. Finished jobs publish to the owner's completion queue in completion order. The game thread reaps completed callbacks, settles their tasks and drives continuations. When the host has zero worker capacity, the owner executes one queued job per drain. A parallel group joins before `Parallel.each` returns.
+
+A persistent `Worker` has its own FIFO mailbox and executor for the lifetime of its handler. The standalone runtime uses its native threads and the single-thread Web template uses browser Workers for off-main jobs.

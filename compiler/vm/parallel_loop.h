@@ -6,9 +6,11 @@
 namespace kas3 {
 namespace vm {
 
+class WorkPool;
+
 class ParallelLoop {
 public:
-	ParallelLoop(const ir::Module &p_module, uint32_t p_timeout);
+	ParallelLoop(const ir::Module &p_module, uint32_t p_timeout, WorkPool *p_pool = nullptr);
 	~ParallelLoop();
 	std::string run(uint32_t p_function, int32_t p_count, const ParallelCapture &p_environment);
 

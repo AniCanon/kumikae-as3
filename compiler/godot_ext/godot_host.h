@@ -175,6 +175,7 @@ public:
 	bool unpack_worker_value(ir::Kind, const uint8_t *, size_t, void *&) override;
 	GodotHost();
 	~GodotHost() override;
+	vm::WorkPool *work_pool() override;
 	// A handle on an object that does not keep it alive, for a script's hold on what it is attached to: a
 	// script on a reference-counted object must not keep that object from being freed. Dropped like any
 	// other handle. Copies of it are ordinary handles.

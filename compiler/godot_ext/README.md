@@ -256,3 +256,7 @@ The pathfinding methods in `core/math/a_star.cpp` operate on a worker-created gr
 `ResourceSaver` can run custom saver or editor filesystem callbacks, and `ArrayMesh` construction and
 surface changes call the rendering server. Those operations stay on the owning thread. Pass packed
 vertex and index arrays back to the caller when building a mesh.
+
+### Godot's worker pool
+
+On native Godot builds, `Task.run` uses the engine's `WorkerThreadPool`. `Task.workers` reports Kumikae's lane budget, bounded by the engine's configured `threading/worker_pool/max_threads`. A setting of zero uses the cooperative fallback. `Parallel.each` schedules a native group on that pool and joins it before returning. Its index writes are visible immediately after the call. Persistent `Worker` handlers keep their own native threads.

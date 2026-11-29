@@ -1,0 +1,22 @@
+// An embedder lends threads for bounded jobs and joined parallel groups. The owner retains all callback data.
+#pragma once
+
+#include <cstdint>
+
+namespace kas3::vm {
+
+class WorkPool {
+public:
+	using Ticket = int64_t;
+	using Entry = void (*)(void *);
+	using GroupEntry = void (*)(void *, uint32_t);
+	static constexpr Ticket INVALID = -1;
+	virtual ~WorkPool() = default;
+	virtual unsigned capacity() const = 0;
+	virtual Ticket submit(Entry p_entry, void *p_data) = 0;
+	virtual bool complete(Ticket p_ticket) = 0;
+	virtual void join(Ticket p_ticket) = 0; // Reap an accepted job exactly once, including on shutdown.
+	virtual bool group(GroupEntry p_entry, void *p_data, uint32_t p_count) = 0; // All callbacks finish before return.
+};
+
+} // namespace kas3::vm

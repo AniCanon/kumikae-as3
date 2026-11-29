@@ -10,9 +10,10 @@
 namespace kas3 {
 namespace vm {
 
-Jobs::Jobs(Interpreter &p_owner) : owner_(p_owner), limit_(worker_capacity()) {}
+Jobs::Jobs(Interpreter &p_owner) : owner_(p_owner), pool_(p_owner.host_.source.work_pool()), limit_(pool_ ? pool_->capacity() : worker_capacity()) {}
 
 Jobs::~Jobs() {
+	for (auto &lane : lanes_) if (lane.transport) lane.transport->interrupt();
 	for (auto &lane : lanes_) {
 		lane.transport.reset(); // Stop before releasing tasks, callbacks or the shared module.
 		if (lane.task) owner_.release_object(lane.task);
@@ -57,7 +58,10 @@ void Jobs::send() {
 		auto lane = std::find_if(lanes_.begin(), lanes_.end(), [](const auto &each) { return !each.retiring && !each.task; });
 		if (lane == lanes_.end()) {
 			if (lanes_.size() >= limit_) return;
-			lanes_.push_back({ open_worker_transport(owner_.worker_module(), ir::NONE, owner_.time_limit()), nullptr });
+			std::unique_ptr<WorkerTransport> transport;
+			if (pool_) transport = std::make_unique<PooledJob>(*pool_, inbox_, owner_.worker_module(), owner_.time_limit());
+			else transport = open_worker_transport(owner_.worker_module(), ir::NONE, owner_.time_limit());
+			lanes_.push_back({ std::move(transport), nullptr });
 			lane = std::prev(lanes_.end());
 		}
 		if (lane->transport && !lane->transport->shares_atomic_cells() && !pending_.front().bytes.atomics.empty()) {
@@ -101,6 +105,19 @@ void Jobs::finish(Object *p_task, WorkerReply &p_reply) {
 	owner_.release_object(p_task);
 }
 
+void Jobs::drain_pool() {
+	while (PooledJob *job = inbox_.front()) {
+		WorkerReply reply;
+		if (!job->poll(reply)) break; // Published before the pool marked its callback finished. Try next frame.
+		inbox_.pop();
+		auto lane = std::find_if(lanes_.begin(), lanes_.end(), [&](const Lane &each) { return each.transport.get() == job; });
+		if (lane->task) {
+			Object *task = std::exchange(lane->task, nullptr);
+			finish(task, reply);
+		}
+	}
+}
+
 void Jobs::drain() {
 	if (!limit_) {
 		if (pending_.empty()) return;
@@ -123,11 +140,12 @@ void Jobs::drain() {
 			lane.task = nullptr;
 		}
 		WorkerReply reply;
-		if (lane.task && lane.transport->poll(reply)) {
+		if (!pool_ && lane.task && lane.transport->poll(reply)) {
 			finish(lane.task, reply);
 			lane.task = nullptr;
 		}
 	}
+	if (pool_) drain_pool();
 	lanes_.erase(std::remove_if(lanes_.begin(), lanes_.end(), [](const auto &lane) {
 		return lane.retiring && lane.transport->finished();
 	}), lanes_.end());

@@ -1,5 +1,6 @@
 #include "any.h"
 
+#include <atomic>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -17,7 +18,7 @@ namespace {
 // Android tags the top byte of an arm64 heap pointer. Save the tag once and use bit 3 to mark
 // pointers that need it restored. On wasm32 bit 3 belongs to the address and there is no top-byte tag.
 using any::HEAP_TAGGED;
-thread_local uint64_t heap_tag = 0;
+std::atomic<uint8_t> heap_tag{ 0 }; // A tagged value can move to another native worker.
 
 [[noreturn]] void unholdable(const char *p_why) {
 	std::fprintf(stderr, "kas3: this address can't be held in an untyped value: %s\n", p_why);
@@ -30,7 +31,7 @@ Slot tagged(const void *p_pointer, any::PointerTag p_tag) {
 		return any::null();
 	}
 	const uint64_t address = static_cast<uint64_t>(reinterpret_cast<uintptr_t>(p_pointer));
-	const uint64_t top = address >> 56;
+	const uint8_t top = static_cast<uint8_t>(address >> 56);
 	const uint64_t rest = address & ((uint64_t(1) << 56) - 1);
 	if ((rest >> 47) != 0) {
 		unholdable("it is above 2^47");
@@ -39,8 +40,9 @@ Slot tagged(const void *p_pointer, any::PointerTag p_tag) {
 		unholdable("it is not 16-aligned");
 	}
 	if (top != 0) {
-		heap_tag = heap_tag == 0 ? top : heap_tag;
-		if (top != heap_tag) {
+		uint8_t known = heap_tag.load(std::memory_order_relaxed);
+		if (known == 0) heap_tag.compare_exchange_strong(known, top, std::memory_order_relaxed);
+		if (known != 0 && top != known) {
 			unholdable("the platform tags each allocation differently (memory tagging)");
 		}
 	}
@@ -95,7 +97,7 @@ Slot wide(Wide *p_wide) {
 
 void *tagged_pointer(Slot p_value) {
 	const uint64_t address = p_value.bits & ~(TAG_MASK | HEAP_TAGGED);
-	return reinterpret_cast<void *>(static_cast<uintptr_t>(address | (heap_tag << 56)));
+	return reinterpret_cast<void *>(static_cast<uintptr_t>(address | (static_cast<uint64_t>(heap_tag.load(std::memory_order_relaxed)) << 56)));
 }
 Counted *counted(Slot p_value) {
 	const AnyTag kind = tag(p_value);

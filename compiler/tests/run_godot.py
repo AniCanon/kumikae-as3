@@ -1044,6 +1044,31 @@ test_web_export.check_export(godot)
 test_macos_export.check_export(godot, project, check)
 
 native = native_godot.Runner(godot, project, tests, os.path.abspath(sys.argv[2]) if len(sys.argv) > 2 else None, check, counted=True)
+with tempfile.TemporaryDirectory() as where:
+    fixture = native.project(where, os.path.join(tests, "godot_pool"))
+    libraries = [None]
+    if native.able("native job pool"):
+        library = native.library("job pool", fixture, ["PoolProbe.as"], where)
+        if library:
+            libraries.append(library)
+    settings = os.path.join(fixture, "project.godot")
+    with open(settings) as file:
+        configured = file.read()
+    for capacity in (1, 0):
+        with open(settings, "w") as file:
+            file.write(configured.replace("worker_pool/max_threads=1", "worker_pool/max_threads=%d" % capacity))
+        for library in libraries:
+            env = dict(os.environ)
+            env.pop("KAS3_PROGRAM_LIBRARY", None)
+            if library:
+                env["KAS3_PROGRAM_LIBRARY"] = library
+            result = subprocess.run([godot, "--headless", "--path", fixture, "--max-fps", "120", "--quit-after", "135"],
+                                    capture_output=True, text=True, timeout=30, env=env)
+            output = result.stdout + result.stderr
+            marker = "GODOT_POOL workers=%d queued=true result=42 parallel=14" % capacity
+            check("engine job pool with %d workers (%s)" % (capacity, "native" if library else "VM"),
+                  result.returncode == 0 and marker in output and "ERROR:" not in output and
+                  (not library or native_godot.USED in output), output[-1800:])
 native.probe()
 native.workloads()
 native.frames()

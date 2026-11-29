@@ -2,7 +2,7 @@
 #pragma once
 
 #include "runtime.h"
-#include "worker_session.h"
+#include "pooled_job.h"
 
 #include <deque>
 
@@ -16,9 +16,12 @@ class Jobs {
 	Interpreter &owner_;
 	std::deque<Request> pending_;
 	std::vector<Lane> lanes_;
+	WorkPool *pool_;
+	JobInbox inbox_;
 	size_t limit_;
 	std::unique_ptr<WorkerSession> fallback_;
 	void send();
+	void drain_pool();
 	void finish(Object *p_task, WorkerReply &p_reply);
 
 public:

@@ -29,6 +29,7 @@ struct Program;
 class Interpreter : private ConcurrencyState {
 	friend class TaskScheduler;
 	friend class TaskGroups;
+	friend class Jobs;
 	friend class AsyncDebug;
 	friend class Reload; // Moves a running program's objects onto a newer build.
 	friend class Json; // JSON.parse and JSON.stringify (vm/json_work.h).
