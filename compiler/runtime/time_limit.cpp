@@ -47,6 +47,11 @@ void TimeLimit::watch() {
 }
 
 bool TimeLimit::overdue() {
+	// A worker already polls at compiled loop backedges. It needs no watchdog thread of its own.
+	if (worker_) {
+		return !up && !context_.failing && ((shutdown_ && shutdown_->load(std::memory_order_relaxed)) ||
+				(limit_ && clock_.elapsed() - began_ > limit_));
+	}
 	// The thread may set both again while this runs: the call then looks once more, and finds the same.
 	context_.alarm.store(false, std::memory_order_relaxed);
 	context_.stack_floor.store(vm::stack_floor(), std::memory_order_relaxed);

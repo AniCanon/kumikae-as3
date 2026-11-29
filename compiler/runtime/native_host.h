@@ -19,6 +19,7 @@
 #include <memory>
 #include <string>
 #include <vector>
+#include <unordered_map>
 
 namespace kas3 {
 namespace rt {
@@ -72,6 +73,8 @@ struct Host final : vm::NativeCode {
 	const Program &program;
 	ir::Module module;
 	std::unique_ptr<ir::Module> worker_module;
+	std::unordered_map<uint32_t, bool> native_jobs; // Computed once for each submitted source function.
+	vm::WorkerCode worker_code(uint32_t p_function) override;
 	vm::Output &output;
 	vm::EngineHandles &handles;
 	std::unique_ptr<vm::Interpreter> interpreter;

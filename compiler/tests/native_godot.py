@@ -98,7 +98,7 @@ class Runner:
         subprocess.run([self.godot, *FIRST_SCAN, "--path", made], capture_output=True, text=True, timeout=300)
         return made
 
-    def library(self, label, project, scripts, where, other_layout=False):
+    def library(self, label, project, scripts, where, other_layout=False, mark_job=False):
         """The project's scripts as a program library, or None: what went wrong is a failed check. With
         other_layout, its table says it was built for another layout of the runtime than the one it was."""
         out = os.path.join(where, "native_other" if other_layout else "native")
@@ -106,6 +106,14 @@ class Runner:
         self.check("native: %s is written as C++" % label, written.returncode == 0, written.stderr[-600:])
         if written.returncode != 0:
             return None
+        if mark_job:
+            # Leave the embedded worker IR intact. A distinct result proves which body the worker executed.
+            source = os.path.join(out, "PoolProbe.cpp")
+            with open(source) as file:
+                body = file.read()
+            self.check("native worker probe has one marker", body.count(" = 42;") == 1)
+            with open(source, "w") as file:
+                file.write(body.replace(" = 42;", " = 142;"))
         if other_layout:
             table = os.path.join(out, "program.cpp")
             text = open(table).read()

@@ -1048,7 +1048,7 @@ with tempfile.TemporaryDirectory() as where:
     fixture = native.project(where, os.path.join(tests, "godot_pool"))
     libraries = [None]
     if native.able("native job pool"):
-        library = native.library("job pool", fixture, ["PoolProbe.as"], where)
+        library = native.library("job pool", fixture, ["PoolProbe.as"], where, mark_job=True)
         if library:
             libraries.append(library)
     settings = os.path.join(fixture, "project.godot")
@@ -1062,10 +1062,11 @@ with tempfile.TemporaryDirectory() as where:
             env.pop("KAS3_PROGRAM_LIBRARY", None)
             if library:
                 env["KAS3_PROGRAM_LIBRARY"] = library
-            result = subprocess.run([godot, "--headless", "--path", fixture, "--max-fps", "120", "--quit-after", "135"],
+            result = subprocess.run([godot, "--headless", "--path", fixture, "--max-fps", "120", "--quit-after", "135",
+                                     *(["--", "--native-job"] if library else [])],
                                     capture_output=True, text=True, timeout=30, env=env)
             output = result.stdout + result.stderr
-            marker = "GODOT_POOL workers=%d queued=true result=42 parallel=14" % capacity
+            marker = "GODOT_POOL workers=%d queued=true result=%d parallel=14" % (capacity, 142 if library else 42)
             check("engine job pool with %d workers (%s)" % (capacity, "native" if library else "VM"),
                   result.returncode == 0 and marker in output and "ERROR:" not in output and
                   (not library or native_godot.USED in output), output[-1800:])

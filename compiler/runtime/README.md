@@ -192,3 +192,8 @@ loses a fast path fails a test and not only a timing.
 ## Tests
 
 The `native` group, in the normal build and the sanitizer build, and `test_runtime`.
+
+
+### Generated worker jobs
+
+A native `Task.run` request can carry the immutable program library to a worker in the same process. The worker lazily creates its own runtime context, heap, globals and restricted engine adapter. Arithmetic, indexed vector loops, atomics and checked direct calls run as generated code. The runtime checks each reachable direct call and static initializer before selecting the generated path. A job needing dynamic dispatch, a closure call or an engine operation runs in the lane's isolated interpreter. Both paths return through the same transfer and completion queue. Compiled loop backedges poll for cancellation and timeouts on the worker itself.

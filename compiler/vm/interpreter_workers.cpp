@@ -16,7 +16,7 @@ bool Interpreter::start_isolated(const std::atomic<bool> *p_shutdown) {
 
 bool Interpreter::worker_global(uint32_t p_index) {
 	const auto &global = module_.globals[p_index];
-	if (global.is_const && (!ir::is_held(global.kind) || global.kind == ir::Kind::Str)) return true;
+	if (global.worker_constant()) return true;
 	raise(module_.error_class, "Worker code can only access plain static constants: " + global.name);
 	return false;
 }
@@ -72,6 +72,7 @@ void Interpreter::run_job(const ir::Function &p_function, const ir::Instruction 
 		return;
 	}
 #if !defined(__EMSCRIPTEN__) || defined(__EMSCRIPTEN_PTHREADS__)
+	if (native_) bytes.code = native_->worker_code(p_in.b);
 	bytes.result = heap_.constructions ? WorkerBytes::Result::Containers : WorkerBytes::Result::Plain;
 #endif
 	if (!jobs_) jobs_ = std::make_unique<Jobs>(*this);

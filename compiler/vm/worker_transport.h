@@ -4,6 +4,7 @@
 #include "ir_module.h"
 #include "atomic_cell.h"
 #include "worker_graph.h"
+#include "worker_code.h"
 
 #include <memory>
 
@@ -17,6 +18,7 @@ struct WorkerBytes : std::vector<uint8_t> {
 	enum class Result { Copy, Containers, Plain };
 	Result result = Result::Copy;
 	std::vector<std::shared_ptr<void>> resources; // Native, exclusively owned Godot results.
+	WorkerCode code; // A borrowed program is valid until the owner has interrupted and joined its jobs.
 	std::vector<AtomicCell> atomics; // Only same-process transports can carry these shared cells.
 };
 
