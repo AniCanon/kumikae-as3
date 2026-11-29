@@ -45,6 +45,7 @@ void finish_step(Function &r_step, const Function &p_source, const Yields &p_yie
 	code.emit(Op::Return, result);
 	for (uint32_t i = 0; i < p_source.code.size(); ++i) {
 		const Op op = p_source.code[i].op;
+		if (op == Op::TaskChild) r_step.code[i + 1].a = 0; // The stream owns children across pulls.
 		if (op == Op::ReturnVoid && !pending[i]) {
 			r_step.code[i + 1] = { Op::Jump, done, 0, 0, p_source.code[i].position };
 		} else if (op == Op::Arguments || op == Op::ArgMissing) {

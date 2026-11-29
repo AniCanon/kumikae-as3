@@ -96,7 +96,8 @@ Function advance(Module &p_module, uint32_t p_stream, uint32_t p_step) {
 Function close(Module &p_module, uint32_t p_stream, uint32_t p_step, Awaits &r_points) {
 	Function f = method(p_module, p_stream, p_step, true);
 	Code c{ f, f.position };
-	c.emit(Op::StreamEnd, 0);
+	Handler exiting;
+	exiting.start = c.pc();
 	const auto active = pending(c);
 	c.emit(Op::TaskCancel, active.pull);
 	Handler cancellation;
@@ -114,7 +115,14 @@ Function close(Module &p_module, uint32_t p_stream, uint32_t p_step, Awaits &r_p
 	f.code[active.absent].b = f.code[active.settled].b = c.pc();
 	const uint32_t cleanup = step(c, p_step, true);
 	await_child(c, cleanup, r_points);
+	exiting.end = c.pc();
+	c.emit(Op::StreamEnd, 0);
 	c.emit(Op::ReturnVoid);
+	exiting.target = c.pc();
+	exiting.reg = c.reg(Kind::Any);
+	f.handlers.push_back(exiting);
+	c.emit(Op::StreamEnd, 0);
+	c.emit(Op::Throw, exiting.reg);
 	return f;
 }
 

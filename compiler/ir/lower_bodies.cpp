@@ -16,6 +16,7 @@ void Bodies::begin(uint32_t p_function, Unit &p_unit, Symbol *p_class) {
 	l_.constructor_ = false;
 	l_.generator_ = nullptr;
 	l_.async_ = nullptr;
+	l_.scoped_calls_.clear();
 	l_.awaits_.clear();
 	l_.yields_.clear();
 	l_.result_type_ = nullptr;
@@ -121,6 +122,7 @@ bool Bodies::signature(FunctionDecl *p_function) {
 	l_.result_type_ = result ? l_.compilation_.type_of(result) : l_.compilation_.any_type();
 	if (p_function->is_async) {
 		l_.async_ = p_function;
+		if (p_function->body) Tasks(l_).scope(p_function);
 	}
 	parameters(p_function);
 	if (p_function->is_generator) {

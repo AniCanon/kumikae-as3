@@ -45,7 +45,7 @@ void Interpreter::stream_op(const ir::Function &, const ir::Instruction &p_in) {
 	auto &buffers = task_scheduler().streams();
 	switch (p_in.op) {
 		case Op::StreamOwn: buffers.own(stream, static_cast<Object *>(r[p_in.b].p)); return;
-		case Op::StreamEnd: buffers.disown(stream); return;
+		case Op::StreamEnd: tasks_->end_scope(stream); buffers.disown(stream); return;
 		case Op::StreamResults:
 			if (!buffers.results(stream, static_cast<Vector *>(r[p_in.b].p))) raise(module_.type_error_class, "Invalid task result stream.");
 			return;

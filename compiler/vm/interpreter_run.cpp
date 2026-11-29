@@ -536,6 +536,9 @@ bool Interpreter::run(size_t p_depth, Slot *r_result) {
 			case Op::Arguments:
 				arguments_array(in);
 				break;
+			case Op::TaskChild: case Op::TaskEscape:
+				scope_op(function, in);
+				break;
 			case Op::StreamResults: case Op::StreamSignal: case Op::StreamPull: case Op::StreamClose: case Op::StreamOwn: case Op::StreamEnd:
 				stream_op(function, in);
 				break;

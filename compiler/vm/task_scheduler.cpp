@@ -11,6 +11,7 @@ namespace vm {
 using namespace ir::async_protocol;
 
 TaskScheduler::~TaskScheduler() {
+	for (const auto &entry : parents_) vm_.release_object(entry.first);
 	for (Object *signal : signals_) {
 		vm_.host_.source.drop_signal_wait(signal);
 		vm_.release_object(signal);
@@ -59,6 +60,8 @@ void TaskScheduler::settle(Object *p_task, bool p_failed, Slot p_value) {
 		own_field(p_task, COMPLETION_ORDER).bits = ++completed_order_;
 	}
 	if (p_failed) remember_failure(p_task, p_value);
+	escape(p_task);
+	end_scope(p_task);
 	cancelled_.erase(p_task);
 	forget_owner(p_task);
 	if (signals_.erase(p_task)) vm_.release_object(p_task);

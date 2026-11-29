@@ -74,6 +74,7 @@ class Lowerer {
 	Symbol *class_ = nullptr;
 	FunctionDecl *generator_ = nullptr;
 	FunctionDecl *async_ = nullptr;
+	std::unordered_set<const Expr *> scoped_calls_;
 	std::vector<std::pair<uint32_t, uint32_t>> awaits_; // Pending return and the TaskRead where it resumes.
 	std::vector<std::pair<uint32_t, uint32_t>> yields_; // The suspension instruction and where the body resumes.
 	bool constructor_ = false;

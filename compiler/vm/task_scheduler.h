@@ -23,6 +23,8 @@ class TaskScheduler {
 	TaskGroups groups_;
 	StreamBuffers streams_;
 	uint64_t completed_order_ = 0;
+	std::unordered_map<Object *, std::unordered_set<Object *>> children_;
+	std::unordered_map<Object *, Object *> parents_; // A local task is owned by exactly one scope until it escapes.
 	std::unordered_map<Object *, std::unordered_set<Object *>> owned_;
 	std::unordered_map<Object *, Object *> owners_;
 	using Waiters = std::list<Object *>;
@@ -57,6 +59,9 @@ public:
 	void delay(Object *p_task, double p_seconds);
 	void own(Object *p_frame, Object *p_owner);
 	void owner_freed(Object *p_owner);
+	void child(Object *p_scope, Object *p_task);
+	void escape(Object *p_task);
+	void end_scope(Object *p_scope);
 	void signal(Object *p_task);
 	StreamBuffers &streams() { return streams_; }
 	TaskGroups &groups() { return groups_; }

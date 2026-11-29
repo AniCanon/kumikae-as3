@@ -36,7 +36,9 @@ void body(Code &code, const Function &p_original, const Awaits &p_awaits, const 
 		const Instruction original = p_original.code[i];
 		const Op op = original.op;
 		code.position = original.position;
-		if (op == Op::TaskWait || op == Op::TaskRead) {
+		if (op == Op::TaskChild && original.a == original.b) {
+			code.fn.code[i + 1].a = 0; // The running task owns a locally started child.
+		} else if (op == Op::TaskWait || op == Op::TaskRead) {
 			code.fn.code[i + 1].b = 0;
 		} else if (op == Op::Arguments || op == Op::ArgMissing) {
 			code.fn.code[i + 1] = { Op::Jump, i + 2, 0, 0, code.position };

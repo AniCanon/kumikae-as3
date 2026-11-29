@@ -44,6 +44,7 @@ uint32_t Lowerer::expression(Expr *p_expression, Kind p_want) {
 		return is_floating(p_want) ? convert(out, p_want, p_expression->offset) : out;
 	}
 	uint32_t value = Expressions(*this).evaluate(p_expression, p_want);
+	if (async_ && scoped_calls_.count(p_expression)) emit(Op::TaskChild, p_expression->offset, value, value);
 	if (gives_nothing(p_expression)) {
 		// A call that gives nothing, used as a value: undefined, as in AS3.
 		value = reg(Kind::Any);

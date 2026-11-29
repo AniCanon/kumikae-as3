@@ -47,6 +47,14 @@ bool Reload::tasks() {
 	for (const auto &[original, owner] : old.owners_) {
 		if (Object *frame = borrow(original); frame && own_field(frame, STATUS).i == PENDING) fresh.own(frame, borrow(owner));
 	}
+	for (const auto &[original, parent] : old.parents_) {
+		auto *child = borrow(original);
+		auto *scope = borrow(parent);
+		if (!child || !scope || own_field(child, STATUS).i != PENDING) continue;
+		const auto &type = to_.module_.classes[scope->klass];
+		if (type.name.find("$stream:") == 0 || own_field(scope, STATUS).i == PENDING) fresh.child(scope, child);
+		else fresh.cancel(child); // An edited async body became a settled Cancelled task.
+	}
 	auto &groups = fresh.groups_;
 	for (const auto &[original, group] : old.groups_.groups_) {
 		Object *task = object(original);

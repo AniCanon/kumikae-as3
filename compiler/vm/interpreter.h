@@ -60,6 +60,7 @@ private:
 	TaskScheduler &task_scheduler();
 	Slot cancelled_value();
 	void stream_op(const ir::Function &p_function, const ir::Instruction &p_in);
+	void scope_op(const ir::Function &p_fn, const ir::Instruction &p_in);
 	void task_op(const ir::Function &p_function, const ir::Instruction &p_in);
 	uint64_t random_state_ = 0; // Seeded the first time this interpreter runs Math.random().
 	NamedSites named_sites_;
