@@ -1,5 +1,6 @@
 #include "interpreter_internal.h"
 #include "worker_transport.h"
+#include "worker_engine.h"
 #include "numeric_dispatch.h"
 
 #include <algorithm>
@@ -548,6 +549,11 @@ bool Interpreter::run(size_t p_depth, Slot *r_result) {
 			case Op::ParallelEach:
 				parallel_each(r[in.a].i, static_cast<Object *>(r[in.b].p));
 				break;
+			case Op::WorkerSupports: {
+				const auto *name = static_cast<const Str *>(r[in.b].p);
+				r[in.a].bits = name && supports_worker_type(name->view());
+				break;
+			}
 			case Op::TaskWorkers:
 				r[in.a].i = isolated_ ? 0 : static_cast<int32_t>(worker_capacity());
 				break;

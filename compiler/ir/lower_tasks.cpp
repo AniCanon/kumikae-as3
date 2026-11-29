@@ -64,6 +64,13 @@ std::optional<uint32_t> Tasks::call(Call *p_call) {
 		return Streams(l_).signal(member->object, p_call->arguments.count ? p_call->arguments[0] : nullptr, p_call->type, at);
 	}
 	const Symbol *owner = l_.callee_symbol(member->object);
+	if (member->name == "supportsWorkerType" && owner && owner->unit && owner->unit->is_builtin &&
+			owner->name == "Task" && p_call->arguments.count == 1) {
+		const uint32_t name = l_.expression(p_call->arguments[0], Kind::Str);
+		const uint32_t out = l_.reg(Kind::Bool);
+		l_.emit(Op::WorkerSupports, at, out, name);
+		return out;
+	}
 	if (member->name == "results" && owner && owner->unit && owner->unit->is_builtin && owner->name == "Task" &&
 			p_call->arguments.count == 1 && p_call->type->kind == Type::Stream) {
 		const uint32_t tasks = l_.expression(p_call->arguments[0], Kind::Obj);

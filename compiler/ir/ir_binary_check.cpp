@@ -68,6 +68,7 @@ bool job_instruction_valid(const Module &p_module, const Function &p_fn, const I
 			return args.size() == 2 && args[0] < p_fn.registers.size() && args[1] < p_fn.registers.size() &&
 					p_fn.registers[args[0]] == Kind::I32 && p_fn.registers[args[1]] == Kind::I32;
 		}
+		case Op::WorkerSupports: return p_fn.registers[p_in.a] == Kind::Bool && p_fn.registers[p_in.b] == Kind::Str;
 		case Op::TaskWorkers: return p_fn.registers[p_in.a] == Kind::I32;
 		case Op::TaskRun: {
 			const auto &fn = p_module.functions[p_in.b];
@@ -113,7 +114,7 @@ bool instruction_valid(const Module &p_module, const Function &p_fn, const Instr
 		case Op::TaskComplete: case Op::TaskCancel:
 			return p_fn.registers[p_in.a] == Kind::Obj;
 		case Op::ParallelEach: case Op::AtomicNew: case Op::AtomicStore: case Op::AtomicLoad: case Op::AtomicAdd: case Op::AtomicCompare:
-		case Op::TaskRun: case Op::TaskWorkers:
+		case Op::TaskRun: case Op::TaskWorkers: case Op::WorkerSupports:
 			return job_instruction_valid(p_module, p_fn, p_in);
 		case Op::WorkerOpen: {
 			const auto &args = p_fn.argument_lists[p_in.c];
@@ -123,7 +124,7 @@ bool instruction_valid(const Module &p_module, const Function &p_fn, const Instr
 		}
 		case Op::WorkerPost:
 			return p_fn.registers[p_in.a] == Kind::U32 && p_fn.registers[p_in.b] == Kind::Obj &&
-					p_fn.registers[p_in.c] != Kind::Void && !is_engine(p_fn.registers[p_in.c]);
+					p_fn.registers[p_in.c] != Kind::Void;
 		case Op::WorkerClose: case Op::WorkerDrain:
 			return p_fn.registers[p_in.a] == Kind::Obj;
 		case Op::CallObjectCallback: case Op::CallTypedFunction: {
