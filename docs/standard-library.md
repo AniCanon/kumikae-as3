@@ -136,7 +136,7 @@ handlers execute in the isolated interpreter. The desktop Godot calls available 
 listed below.
 
 On a same-memory native target, a job can take the storage of a large numeric vector at its last
-use. The caller must own every reference to that vector and have no later access. Keeping a
+use. Each numeric argument is checked independently. The caller must own every reference to that vector and have no later access. Keeping a
 reference in a field or using the vector after submission preserves a separate caller copy.
 A job can also return its exclusively owned AS3 object graph directly to the caller, preserving
 references between its objects. A graph with other owners is copied. Independent browser workers

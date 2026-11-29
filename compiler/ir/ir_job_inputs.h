@@ -5,16 +5,12 @@
 
 namespace kas3::ir {
 
-// Consider the first declared numeric-vector argument. Everything else retains ordinary snapshot semantics.
-inline uint32_t numeric_job_argument(const Module &p_module, uint32_t p_job, size_t p_given) {
-	if (p_job >= p_module.functions.size()) return NONE;
+inline bool numeric_job_argument(const Module &p_module, uint32_t p_job, size_t p_index) {
+	if (p_job >= p_module.functions.size()) return false;
 	const auto &params = p_module.functions[p_job].parameter_classes;
-	for (size_t i = 0; i < p_given && i < params.size(); ++i) {
-		if (params[i] >= p_module.classes.size()) continue;
-		const auto &type = p_module.classes[params[i]];
-		if (type.element != Kind::Void && !is_held(type.element) && !type.fixed_array()) return static_cast<uint32_t>(i);
-	}
-	return NONE;
+	if (p_index >= params.size() || params[p_index] >= p_module.classes.size()) return false;
+	const auto &type = p_module.classes[params[p_index]];
+	return type.element != Kind::Void && !is_held(type.element) && !type.fixed_array();
 }
 
 // Include writes and unreachable branches conservatively. A handler or a jump back across the submission

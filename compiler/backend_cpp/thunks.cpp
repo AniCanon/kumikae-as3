@@ -32,7 +32,7 @@ uint32_t changed_in_place(const ir::Function &p_function, const ir::Instruction 
 	}
 }
 
-ThunkUse ThunkTable::use(const ir::Function &p_function, const ir::Instruction &p_in, uint32_t p_line) {
+ThunkUse ThunkTable::use(const ir::Function &p_function, const ir::Instruction &p_in, uint32_t p_line, const std::vector<uint32_t> &p_move_args) {
 	Thunk thunk;
 	ThunkUse use;
 	thunk.op = p_in.op;
@@ -97,6 +97,11 @@ ThunkUse ThunkTable::use(const ir::Function &p_function, const ir::Instruction &
 	thunk.a = mapped[0];
 	thunk.b = mapped[1];
 	thunk.c = mapped[2];
+	if (!p_move_args.empty()) {
+		// Native-only TaskRunTake has a second list of eligible argument positions.
+		thunk.c = static_cast<uint32_t>(thunk.list.size());
+		thunk.list.insert(thunk.list.end(), p_move_args.begin(), p_move_args.end());
+	}
 	use.thunk = number_of(thunk);
 	return use;
 }

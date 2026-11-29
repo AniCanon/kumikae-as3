@@ -3,6 +3,7 @@
 
 #include "fields.h"
 #include <cstdlib>
+#include <utility>
 
 namespace kas3::vm {
 
@@ -16,6 +17,8 @@ public:
 		p_source->places = nullptr;
 		p_source->length = p_source->capacity = 0;
 	}
+	JobVector(JobVector &&p_from) noexcept : places_(std::exchange(p_from.places_, nullptr)), klass_(p_from.klass_),
+			length_(p_from.length_), capacity_(p_from.capacity_), id_(p_from.id_) {}
 	JobVector(const JobVector &) = delete;
 	JobVector &operator=(const JobVector &) = delete;
 	~JobVector() { std::free(places_); }

@@ -1,6 +1,7 @@
 // Snapshot the entire message before a successful post returns to AS3.
 #include "worker_wire.h"
 
+#include <algorithm>
 #include <cstring>
 
 namespace kas3 {
@@ -42,8 +43,8 @@ struct Writer {
 	enum class Use { Message, JobInput, JobResult };
 	Use use = Use::Message;
 	std::unique_ptr<Resources> resources = nullptr;
-	Vector *last_use = nullptr;
-	uint32_t moved_id = 0;
+	const std::vector<Vector *> *last_use = nullptr;
+	std::vector<std::pair<Vector *, uint32_t>> moved{};
 
 	void raw(const void *p_data, size_t p_size) {
 		if (p_size) {
@@ -151,11 +152,14 @@ struct Writer {
 		if (type.table) return properties(entries_of(object), p_depth + 1);
 		if (type.element != ir::Kind::Void) {
 			const auto *vector = static_cast<const Vector *>(object);
-			if (vector == last_use && vector->places && !vector->inline_places && type.element_bare == ir::Bare::None && worker_scalar(type.element)) {
-				moved_id = where->second;
-				word(0); // The packet carries the original places separately.
-				word(vector->fixed);
-				return true;
+			if (last_use && vector->places && !vector->inline_places && type.element_bare == ir::Bare::None && worker_scalar(type.element)) {
+				const auto candidate = std::find(last_use->begin(), last_use->end(), vector);
+				if (candidate != last_use->end()) {
+					moved.emplace_back(*candidate, where->second);
+					word(0); // The packet carries the original places separately.
+					word(vector->fixed);
+					return true;
+				}
 			}
 			word(vector->length);
 			word(vector->fixed);
@@ -182,20 +186,20 @@ bool write_worker_value(const ir::Module &p_module, ir::Kind p_kind, Slot p_valu
 	r_bytes.clear();
 	r_bytes.scalar = {};
 	r_bytes.atomics.clear();
-	r_bytes.input.reset();
+	r_bytes.inputs.reset();
 	r_bytes.resources.clear();
 	Writer writer{ p_module, r_bytes, p_handles, {}, p_job_result ? Writer::Use::JobResult : Writer::Use::Message };
 	return writer.value(p_kind, p_value, 0) && (!writer.resources || writer.resources->finish(*p_handles, r_bytes));
 }
 
-bool write_job_arguments(const ir::Module &p_module, uint32_t p_function, const Slot *p_values, size_t p_count, WorkerBytes &r_bytes, EngineHandles *p_handles, Vector *p_last_use, const uint32_t *p_order) {
+bool write_job_arguments(const ir::Module &p_module, uint32_t p_function, const Slot *p_values, size_t p_count, WorkerBytes &r_bytes, EngineHandles *p_handles, const std::vector<Vector *> &p_last_use, const uint32_t *p_order) {
 	if (p_function >= p_module.functions.size()) return false;
 	const auto &job = p_module.functions[p_function];
 	if (!job.is_static || job.rest || p_count < job.required || p_count > job.parameters || p_count > job.registers.size()) return false;
 	r_bytes.clear();
 	r_bytes.atomics.clear();
 	r_bytes.resources.clear();
-	r_bytes.input.reset();
+	r_bytes.inputs.reset();
 	r_bytes.scalar = {};
 	if (r_bytes.result != WorkerBytes::Result::Copy && p_count <= 1 && (!p_count || worker_scalar(job.registers[0]))) {
 		r_bytes.scalar.job = p_function;
@@ -208,13 +212,17 @@ bool write_job_arguments(const ir::Module &p_module, uint32_t p_function, const 
 	}
 	r_bytes.reserve(2 * sizeof(uint32_t) + p_count * sizeof(Slot));
 	Writer writer{ p_module, r_bytes, p_handles, {}, Writer::Use::JobInput };
-	writer.last_use = p_last_use;
+	writer.last_use = p_last_use.empty() ? nullptr : &p_last_use;
 	writer.word(p_function);
 	writer.word(static_cast<uint32_t>(p_count));
 	for (size_t i = 0; i < p_count; ++i) {
 		if (!writer.value(job.registers[i], p_values[p_order ? p_order[i] : i], 0)) return false;
 	}
-	if (writer.moved_id) r_bytes.input = std::make_unique<JobVector>(p_last_use, writer.moved_id);
+	if (!writer.moved.empty()) {
+		r_bytes.inputs = std::make_unique<std::vector<JobVector>>();
+		r_bytes.inputs->reserve(writer.moved.size());
+		for (const auto &[vector, id] : writer.moved) r_bytes.inputs->emplace_back(vector, id);
+	}
 	return true;
 }
 

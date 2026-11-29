@@ -50,7 +50,7 @@ class ThunkTable {
 
 public:
 	// The thunk for an instruction of a function, made if there is none like it yet.
-	ThunkUse use(const ir::Function &p_function, const ir::Instruction &p_in, uint32_t p_line = 0);
+	ThunkUse use(const ir::Function &p_function, const ir::Instruction &p_in, uint32_t p_line = 0, const std::vector<uint32_t> &p_move_args = {});
 	// The thunk that makes a function's own value: bound to an object handed in, or to nothing.
 	uint32_t function_value(uint32_t p_function, bool p_bound);
 	// The thunk that makes an untyped value a value of the kind, as a store does: a catch's variable.

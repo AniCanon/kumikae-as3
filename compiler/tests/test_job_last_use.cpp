@@ -54,6 +54,9 @@ int main() {
 	source.add("Input.as", "package { public class Input {"
 			" private static var escaped:Vector.<Number>;"
 			" public static function echo(data:Vector.<Number>):Vector.<Number> { return data; }"
+			" public static function second(a:Vector.<Number>, b:Vector.<Number>):Vector.<Number> { return b; }"
+			" public static function moveSecond():Task.<Vector.<Number>> { var shared:Vector.<Number>=new Vector.<Number>(4096);"
+			" var data:Vector.<Number>=new Vector.<Number>(4096); escaped=shared; trace('observe'); return Task.run(second, shared, data); }"
 			" public static function move():Task.<Vector.<Number>> { var data:Vector.<Number>=new Vector.<Number>(4096);"
 			" trace('observe'); return Task.run(echo, data); }"
 			" public static function keep():Task.<Vector.<Number>> { var data:Vector.<Number>=new Vector.<Number>(4096);"
@@ -69,6 +72,7 @@ int main() {
 	host.owner = &owner;
 	CHECK(owner.start());
 	check_job(host, module, "Input/move", true);
+	check_job(host, module, "Input/moveSecond", true);
 	check_job(host, module, "Input/keep", false);
 	check_job(host, module, "Input/alias", false);
 	return check::finish();

@@ -220,18 +220,25 @@ std::string FunctionWriter::job_thunk(const Instruction &p_in, uint32_t p_defaul
 	const auto fallback = std::to_string(p_default);
 	if (p_in.op != Op::TaskRun) return fallback;
 	const auto &list = function_.argument_lists[p_in.c];
-	const uint32_t arg = ir::numeric_job_argument(module_, p_in.b, list.size());
-	if (arg == NONE || kind(list[arg]) != Kind::Obj || !owns(list[arg])) return fallback;
+	std::vector<uint32_t> eligible;
+	for (uint32_t i = 0; i < list.size(); ++i) {
+		if (ir::numeric_job_argument(module_, p_in.b, i) && kind(list[i]) == Kind::Obj && owns(list[i])) eligible.push_back(i);
+	}
+	if (eligible.empty()) return fallback;
 	const auto used = ir::after_job(function_, pc_);
-	if (used.empty() || used[list[arg]]) return fallback;
+	if (used.empty()) return fallback;
 	for (uint32_t i = 0; i < used.size(); ++i) {
 		// A later borrowed alias could refer to the same object without contributing a reference.
 		if (used[i] && (kind(i) == Kind::Obj || kind(i) == Kind::Any) && !owns(i)) return fallback;
 	}
+	eligible.erase(std::remove_if(eligible.begin(), eligible.end(), [&](uint32_t i) { return used[list[i]]; }), eligible.end());
+	if (eligible.empty()) return fallback;
 	auto take = p_in;
 	take.op = Op::TaskRunTake;
-	const auto name = reg(list[arg]);
-	return name + " && " + name + "->references == 1 ? " + std::to_string(thunks_.use(function_, take).thunk) + " : " + fallback;
+	const auto target = std::to_string(thunks_.use(function_, take, 0, eligible).thunk);
+	if (eligible.size() != 1) return target; // Each vector has its own runtime ownership check.
+	const auto name = reg(list[eligible.front()]);
+	return name + " && " + name + "->references == 1 ? " + target + " : " + fallback;
 }
 
 void FunctionWriter::raw_thunk(const Instruction &p_in) {

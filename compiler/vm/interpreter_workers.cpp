@@ -6,6 +6,8 @@
 #include "task_scheduler.h"
 #include "async_protocol.h"
 
+#include <algorithm>
+
 namespace kas3 {
 namespace vm {
 
@@ -54,21 +56,34 @@ bool Interpreter::wants_job_result(Object *p_task) const {
 #if !defined(__EMSCRIPTEN__) || defined(__EMSCRIPTEN_PTHREADS__)
 namespace {
 
-Vector *last_vector_input(const ir::Module &p_module, const ir::Function &p_function, size_t p_pc, const Slot *p_regs, bool p_native) {
+std::vector<Vector *> last_vector_inputs(const ir::Module &p_module, const ir::Function &p_function,
+		size_t p_pc, const Slot *p_regs, bool p_native) {
 	const auto &in = p_function.code[p_pc];
-	const auto &list = p_function.argument_lists[in.c];
-	const auto arg = ir::numeric_job_argument(p_module, in.b, list.size());
-	if (arg == ir::NONE || p_function.registers[list[arg]] != ir::Kind::Obj) return nullptr;
-	auto *vector = static_cast<Vector *>(p_regs[list[arg]].p);
-	if (!vector || vector->klass != p_module.functions[in.b].parameter_classes[arg] || vector->length < 1024 || vector->inline_places) return nullptr;
-	if (p_native) return in.op == ir::Op::TaskRunTake ? vector : nullptr;
-	const auto used = ir::after_job(p_function, p_pc);
-	if (used.empty() || used[list[arg]]) return nullptr;
-	int64_t dead = 0;
-	for (size_t n = 0; n < used.size(); ++n) {
-		if (!used[n] && p_function.registers[n] == ir::Kind::Obj && p_regs[n].p == vector) ++dead;
+	if (p_native && (in.op != ir::Op::TaskRunTake || p_function.argument_lists.size() < 2)) return {};
+	const auto &args = p_function.argument_lists[in.c];
+	std::vector<Vector *> take;
+	std::vector<bool> used;
+	for (size_t i = 0; i < args.size(); ++i) {
+		const auto reg = args[i];
+		if (!ir::numeric_job_argument(p_module, in.b, i) || p_function.registers[reg] != ir::Kind::Obj) continue;
+		auto *vector = static_cast<Vector *>(p_regs[reg].p);
+		if (!vector || vector->klass != p_module.functions[in.b].parameter_classes[i] || vector->length < 1024 || vector->inline_places) continue;
+		if (p_native) {
+			const auto &eligible = p_function.argument_lists[1];
+			if (std::find(eligible.begin(), eligible.end(), i) == eligible.end()) continue;
+		} else {
+			if (used.empty()) used = ir::after_job(p_function, p_pc);
+			if (used.empty()) return {};
+			if (used[reg]) continue;
+		}
+		// A native thunk retains each supplied register while the generated caller still owns one reference.
+		int64_t dead = p_native ? 1 : 0;
+		for (size_t n = 0; n < p_function.registers.size(); ++n) {
+			if ((p_native || !used[n]) && p_function.registers[n] == ir::Kind::Obj && p_regs[n].p == vector) ++dead;
+		}
+		if (dead == vector->references) take.push_back(vector);
 	}
-	return dead == vector->references ? vector : nullptr;
+	return take;
 }
 
 } // namespace
@@ -88,10 +103,10 @@ void Interpreter::run_job(const ir::Function &p_function, const ir::Instruction 
 	}
 	const auto &args = p_function.argument_lists[p_in.c];
 	WorkerBytes bytes;
-	Vector *last_use = nullptr;
+	std::vector<Vector *> last_use;
 #if !defined(__EMSCRIPTEN__) || defined(__EMSCRIPTEN_PTHREADS__)
 	bytes.result = heap_.constructions ? WorkerBytes::Result::Containers : WorkerBytes::Result::Plain;
-	if (!hook_) last_use = last_vector_input(worker_module(), p_function, frames_.back().pc - 1, regs, native_ != nullptr);
+	if (!hook_) last_use = last_vector_inputs(worker_module(), p_function, frames_.back().pc - 1, regs, native_ != nullptr);
 #endif
 	if (!write_job_arguments(module_, p_in.b, regs, args.size(), bytes, &heap_.handles, last_use, args.data())) {
 		raise(module_.type_error_class, "Cannot copy the arguments to Task.run.");

@@ -22,7 +22,7 @@ struct WorkerBytes : std::vector<uint8_t> {
 	Result result = Result::Copy;
 	std::vector<std::shared_ptr<void>> resources; // Native, exclusively owned Godot results.
 	WorkerCode code; // A borrowed program is valid until the owner has interrupted and joined its jobs.
-	std::unique_ptr<JobVector> input; // Single-use numeric storage, only on same-memory job transports.
+	std::unique_ptr<std::vector<JobVector>> inputs; // Single-use numeric storage, only on same-memory job transports.
 	std::vector<AtomicCell> atomics; // Only same-process transports can carry these shared cells.
 };
 
