@@ -1,0 +1,21 @@
+// Task classes and the await expression shared by interpreted and generated async functions.
+#pragma once
+
+#include "lowerer.h"
+
+namespace kas3 {
+namespace ir {
+
+class Tasks {
+	Lowerer &l_;
+
+public:
+	explicit Tasks(Lowerer &p_lowerer) : l_(p_lowerer) {}
+	uint32_t base(const Type *p_task);
+	std::optional<uint32_t> call(Call *p_call);
+	uint32_t await(Expr *p_operand, const Type *p_result, uint32_t p_position);
+	void finish(FunctionDecl *p_decl);
+};
+
+} // namespace ir
+} // namespace kas3

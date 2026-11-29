@@ -1,0 +1,104 @@
+#include "lower_task_frames.h"
+#include "async_protocol.h"
+#include "lower_frame_code.h"
+
+namespace kas3 {
+namespace ir {
+
+namespace {
+
+using frames::Code;
+using Awaits = std::vector<std::pair<uint32_t, uint32_t>>;
+constexpr uint32_t STATE = async_protocol::ERROR + 1;
+constexpr uint32_t SAVED = STATE + 1;
+
+// The await expression stays in its original try. Both a synchronous result and a resumed one run the
+// same TaskRead, so a failed child or an explicit cancellation throws exactly where the source awaited.
+void body(Code &code, const Function &p_original, const Awaits &p_awaits, const SequenceSpills &p_spills) {
+	const uint32_t state = code.reg(Kind::I32);
+	const uint32_t test = code.reg(Kind::I32);
+	const uint32_t more = code.reg(Kind::Bool);
+	const uint32_t done = code.emit(Op::ReturnVoid);
+	std::vector<bool> suspended(p_original.code.size());
+	for (uint32_t i = 0; i < p_awaits.size(); ++i) {
+		const auto at = p_awaits[i].first;
+		code.position = p_original.code[at].position;
+		suspended[at] = true;
+		code.fn.code[at + 1] = { Op::Jump, code.pc(), 0, 0, code.position };
+		for (uint32_t r : p_spills.yields[i]) {
+			code.emit(Op::SetField, 0, p_spills.field[r], r + frames::OFFSET);
+		}
+		code.emit(Op::ConstI32, state, i + 1);
+		code.emit(Op::SetField, 0, STATE, state);
+		code.emit(Op::ReturnVoid);
+	}
+	for (uint32_t i = 0; i < p_original.code.size(); ++i) {
+		const Instruction original = p_original.code[i];
+		const Op op = original.op;
+		code.position = original.position;
+		if (op == Op::TaskWait || op == Op::TaskRead) {
+			code.fn.code[i + 1].b = 0;
+		} else if (op == Op::Arguments || op == Op::ArgMissing) {
+			code.fn.code[i + 1] = { Op::Jump, i + 2, 0, 0, code.position };
+		} else if (!suspended[i] && (op == Op::Return || op == Op::ReturnVoid)) {
+			code.fn.code[i + 1] = { Op::Jump, code.pc(), 0, 0, code.position };
+			code.emit(Op::TaskComplete, 0, op == Op::Return ? original.a + frames::OFFSET : NONE);
+			code.emit(Op::ReturnVoid);
+		}
+	}
+	code.position = p_original.position;
+	Handler unhandled;
+	unhandled.start = 1;
+	unhandled.end = static_cast<uint32_t>(p_original.code.size() + 1);
+	unhandled.target = code.pc();
+	unhandled.reg = code.reg(Kind::Any);
+	code.fn.handlers.push_back(unhandled); // User catches/finally blocks are checked first.
+	code.emit(Op::TaskFail, 0, unhandled.reg);
+	code.emit(Op::ReturnVoid);
+	code.fn.code[0].a = code.pc();
+	code.emit(Op::GetField, state, 0, STATE);
+	const uint32_t fresh = frames::none_again(code, state, test, more, NONE);
+	code.emit(Op::Jump, done); // An already settled or currently running task cannot resume.
+	code.fn.code[fresh].b = code.pc();
+	code.emit(Op::ConstI32, test, NONE);
+	code.emit(Op::SetField, 0, STATE, test);
+	frames::restore(code, p_original, p_spills);
+	const uint32_t initial = frames::none_again(code, state, test, more, 0);
+	code.emit(Op::Jump, 1);
+	code.fn.code[initial].b = code.pc();
+	for (uint32_t i = 0; i < p_awaits.size(); ++i) {
+		const uint32_t next = frames::none_again(code, state, test, more, i + 1);
+		code.emit(Op::Jump, p_awaits[i].second + 1);
+		code.fn.code[next].b = code.pc();
+	}
+	code.emit(Op::Jump, done);
+}
+
+} // namespace
+
+void make_task_frame(Module &p_module, uint32_t p_function, uint32_t p_base, const Awaits &p_awaits, std::string_view p_source) {
+	Function original = std::move(p_module.functions[p_function]);
+	const auto spills = sequence_spills(original, p_awaits, SAVED);
+	Class frame = frames::layout(p_module, original, p_base, spills, p_source, "$task:");
+	const uint32_t index = static_cast<uint32_t>(p_module.classes.size());
+	const uint32_t target = static_cast<uint32_t>(p_module.functions.size());
+	Function resume;
+	resume.name = frame.name + "/resume";
+	resume.file = original.file;
+	resume.position = original.position;
+	resume.written_in = original.owner != NONE ? original.owner : original.written_in;
+	// Keep the lexical class for dynamic member access. The method slot supplies the frame as r0.
+	resume.parameters = resume.required = 1;
+	resume.parameter_classes = { index };
+	resume.registers = { Kind::Obj, Kind::Bool };
+	frames::copy_body(resume, original);
+	Code code{ resume, original.position };
+	body(code, original, p_awaits, spills);
+	frame.methods = { target };
+	p_module.functions.push_back(std::move(resume));
+	p_module.functions[p_function] = frames::factory(original, index, spills, target);
+	p_module.classes.push_back(std::move(frame));
+}
+
+} // namespace ir
+} // namespace kas3
