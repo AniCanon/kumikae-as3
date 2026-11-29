@@ -298,6 +298,9 @@ Object *Reload::object(Object *p_old) {
 	if (changed_task && own_field(fresh, ir::async_protocol::STATUS).i == ir::async_protocol::PENDING) {
 		own_field(fresh, ir::async_protocol::STATUS).i = ir::async_protocol::FAILED;
 		to_.set_field(fresh, ir::async_protocol::ERROR, to_.cancelled_value());
+		if (new_class.fields.size() > ir::async_protocol::COMPLETION_ORDER) {
+			own_field(fresh, ir::async_protocol::COMPLETION_ORDER).bits = next_completion_order();
+		}
 		changed_tasks_.push_back(old_class.name.substr(6, old_class.name.rfind('#') - 6));
 	}
 	if (callback) {

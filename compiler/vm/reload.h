@@ -54,6 +54,7 @@ class Reload {
 	uint32_t matching_closure(const ir::Function &p_before) const;
 	std::optional<uint32_t> callback_target(Object *p_old) const;
 	Object *lost(uint32_t p_old_class);
+	uint64_t next_completion_order();
 	// A static field or package variable of the old program, and whether a class of it has had its static
 	// fields given their values: where the old program's code is native (vm/native_code.h), native code
 	// keeps both.

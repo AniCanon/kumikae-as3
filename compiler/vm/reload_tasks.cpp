@@ -3,17 +3,25 @@
 #include "async_protocol.h"
 #include "task_scheduler.h"
 
+#include <algorithm>
+
 namespace kas3 {
 namespace vm {
 
 using namespace ir::async_protocol;
+
+uint64_t Reload::next_completion_order() {
+	auto &order = to_.task_scheduler().completed_order_;
+	if (from_.tasks_) order = std::max(order, from_.tasks_->completed_order_);
+	return ++order;
+}
 
 bool Reload::tasks() {
 	if (!from_.tasks_) return true;
 	const TaskScheduler &old = *from_.tasks_;
 	auto &fresh = to_.task_scheduler();
 	fresh.time_ = old.time_;
-	fresh.completed_order_ = old.completed_order_;
+	fresh.completed_order_ = std::max(fresh.completed_order_, old.completed_order_);
 	to_.last_task_tick_ = from_.last_task_tick_;
 	// moved_ owns a reference for the duration of the reload. Queues take separate references.
 	auto borrow = [&](Object *original) -> Object * {

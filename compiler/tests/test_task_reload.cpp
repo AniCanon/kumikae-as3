@@ -111,6 +111,7 @@ void reload_iterators(bool p_edited) {
 		CHECK_EQ(more.b, !p_edited);
 		if (more.b) CHECK_EQ(vm::own_field(seq, 0).i, 4);
 		CHECK_EQ(vm::own_field(pull, ir::async_protocol::STATUS).i, p_edited ? ir::async_protocol::FAILED : ir::async_protocol::FULFILLED);
+		CHECK(vm::own_field(pull, ir::async_protocol::COMPLETION_ORDER).bits > 0);
 	}
 	if (pull) fresh.release_object(pull);
 	if (seq) fresh.release_object(seq);
