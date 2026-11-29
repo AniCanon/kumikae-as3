@@ -16,13 +16,13 @@ namespace vm {
 
 // One register, field or global. What it holds is known from the IR, not from the slot.
 union Slot {
+	uint64_t bits; // First so Slot{} clears the whole word, including the high half of a pointer.
 	int32_t i;
 	uint32_t u;
 	double d;
 	int64_t l;
 	bool b;
 	void *p;
-	uint64_t bits;
 };
 
 // Everything counted starts with this. Counts are plain: one thread. Every change to a count goes through
