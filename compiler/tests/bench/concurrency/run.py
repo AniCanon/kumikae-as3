@@ -23,7 +23,7 @@ spec.loader.exec_module(common)
 
 CASES = {"AwaitDone": 199990000, "AwaitSignal": 2000, "AwaitChain": 8000, "EmptyFrame": 0,
          "PendingAwaits": 0, "Generator": 199990000, "StreamItems": 199990000, "SignalStream": 2000,
-         "Jobs": 500500, "JobResult": 1999999, "ParallelSaxpy": 2999998}
+         "Jobs": 500500, "JobInput": 1000009, "JobResult": 1999999, "ParallelSaxpy": 2999998}
 
 
 def sample(program, mode, case, count, warmup, library):

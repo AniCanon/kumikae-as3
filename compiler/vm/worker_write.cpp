@@ -42,6 +42,8 @@ struct Writer {
 	enum class Use { Message, JobInput, JobResult };
 	Use use = Use::Message;
 	std::unique_ptr<Resources> resources = nullptr;
+	Vector *last_use = nullptr;
+	uint32_t moved_id = 0;
 
 	void raw(const void *p_data, size_t p_size) {
 		if (p_size) {
@@ -149,6 +151,12 @@ struct Writer {
 		if (type.table) return properties(entries_of(object), p_depth + 1);
 		if (type.element != ir::Kind::Void) {
 			const auto *vector = static_cast<const Vector *>(object);
+			if (vector == last_use && vector->places && !vector->inline_places && type.element_bare == ir::Bare::None && worker_scalar(type.element)) {
+				moved_id = where->second;
+				word(0); // The packet carries the original places separately.
+				word(vector->fixed);
+				return true;
+			}
 			word(vector->length);
 			word(vector->fixed);
 			if (type.element_bare != ir::Bare::None || (worker_scalar(type.element) && type.element != ir::Kind::Bool)) {
@@ -173,24 +181,28 @@ struct Writer {
 bool write_worker_value(const ir::Module &p_module, ir::Kind p_kind, Slot p_value, WorkerBytes &r_bytes, EngineHandles *p_handles, bool p_job_result) {
 	r_bytes.clear();
 	r_bytes.atomics.clear();
+	r_bytes.input.reset();
 	r_bytes.resources.clear();
 	Writer writer{ p_module, r_bytes, p_handles, {}, p_job_result ? Writer::Use::JobResult : Writer::Use::Message };
 	return writer.value(p_kind, p_value, 0) && (!writer.resources || writer.resources->finish(*p_handles, r_bytes));
 }
 
-bool write_job_arguments(const ir::Module &p_module, uint32_t p_function, const Slot *p_values, size_t p_count, WorkerBytes &r_bytes, EngineHandles *p_handles) {
+bool write_job_arguments(const ir::Module &p_module, uint32_t p_function, const Slot *p_values, size_t p_count, WorkerBytes &r_bytes, EngineHandles *p_handles, Vector *p_last_use) {
 	if (p_function >= p_module.functions.size()) return false;
 	const auto &job = p_module.functions[p_function];
 	if (!job.is_static || job.rest || p_count < job.required || p_count > job.parameters) return false;
 	r_bytes.clear();
 	r_bytes.atomics.clear();
 	r_bytes.resources.clear();
+	r_bytes.input.reset();
 	Writer writer{ p_module, r_bytes, p_handles, {}, Writer::Use::JobInput };
+	writer.last_use = p_last_use;
 	writer.word(p_function);
 	writer.word(static_cast<uint32_t>(p_count));
 	for (size_t i = 0; i < p_count; ++i) {
 		if (!writer.value(job.registers[i], p_values[i], 0)) return false;
 	}
+	if (writer.moved_id) r_bytes.input = std::make_unique<JobVector>(p_last_use, writer.moved_id);
 	return true;
 }
 

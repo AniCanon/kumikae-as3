@@ -107,7 +107,7 @@ A thrown error reaches `onFailure` with its request ID and AS3 stack. The next m
 ### Run a one-off job
 
 Pass a named synchronous static AS3 method or package function to `Task.run`. Its arguments are
-copied before the call returns. Await the resulting `Task.<T>` to get its declared return type,
+snapshotted before the call returns. Await the resulting `Task.<T>` to get its declared return type,
 or catch its error on the owner. A `void` job returns a bare `Task`.
 
 ```actionscript
@@ -128,6 +128,13 @@ workers and queues additional jobs. A host with zero worker lanes runs queued jo
 it polls. Call `job.cancel()` to request cancellation. Awaiting a cancelled job raises `Cancelled`.
 Workers have private AS3 state and can read plain static constants. Scene nodes stay on the main
 thread. The desktop Godot calls available to workers are listed below.
+
+On a same-memory native target, a job can take the storage of a large numeric vector at its last
+use. The caller must own every reference to that vector and have no later access. Keeping a
+reference in a field or using the vector after submission preserves a separate caller copy.
+A job can also return its exclusively owned AS3 object graph directly to the caller, preserving
+references between its objects. Independent browser workers serialize the snapshot across Wasm
+memories. These transfers are automatic.
 
 ### Share work across indices
 

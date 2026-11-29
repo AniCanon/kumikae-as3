@@ -174,6 +174,9 @@ struct Reader {
 		auto *vector = new_vector_of(p_type, p_class, length, fixed != 0, heap.list_for(p_class));
 		if (!vector) return nullptr;
 		objects.push_back(vector);
+		if (job_inputs && bytes.input && bytes.input->id() == objects.size()) {
+			return length == 0 && worker_scalar(p_type.element) && bytes.input->adopt(vector) ? vector : nullptr;
+		}
 		if (packed) return raw(vector->places, length * width) ? vector : nullptr;
 		for (uint32_t i = 0; i < length; ++i) {
 			if (!value(p_type.element, slots_of(vector)[i], p_type.element_check, p_depth + 1, p_type.element_type)) return nullptr;

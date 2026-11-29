@@ -85,7 +85,7 @@ bool job_instruction_valid(const Module &p_module, const Function &p_fn, const I
 }
 
 bool instruction_valid(const Module &p_module, const Function &p_fn, const Instruction &p_in) {
-	if (p_in.op == Op::Native) {
+	if (p_in.op == Op::Native || p_in.op == Op::TaskRunTake) {
 		return false;
 	}
 	const char *shape = op_shape(p_in.op);

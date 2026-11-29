@@ -2,6 +2,7 @@
 #include "workers.h"
 #include "jobs.h"
 #include "worker_values.h"
+#include "ir_job_inputs.h"
 #include "task_scheduler.h"
 #include "async_protocol.h"
 
@@ -50,6 +51,29 @@ bool Interpreter::wants_job_result(Object *p_task) const {
 			(!tasks_ || !tasks_->cancellation_requested(p_task));
 }
 
+#if !defined(__EMSCRIPTEN__) || defined(__EMSCRIPTEN_PTHREADS__)
+namespace {
+
+Vector *last_vector_input(const ir::Module &p_module, const ir::Function &p_function, size_t p_pc, const Slot *p_regs, bool p_native) {
+	const auto &in = p_function.code[p_pc];
+	const auto &list = p_function.argument_lists[in.c];
+	const auto arg = ir::numeric_job_argument(p_module, in.b, list.size());
+	if (arg == ir::NONE || p_function.registers[list[arg]] != ir::Kind::Obj) return nullptr;
+	auto *vector = static_cast<Vector *>(p_regs[list[arg]].p);
+	if (!vector || vector->klass != p_module.functions[in.b].parameter_classes[arg] || vector->length < 1024 || vector->inline_places) return nullptr;
+	if (p_native) return in.op == ir::Op::TaskRunTake ? vector : nullptr;
+	const auto used = ir::after_job(p_function, p_pc);
+	if (used.empty() || used[list[arg]]) return nullptr;
+	int64_t dead = 0;
+	for (size_t n = 0; n < used.size(); ++n) {
+		if (!used[n] && p_function.registers[n] == ir::Kind::Obj && p_regs[n].p == vector) ++dead;
+	}
+	return dead == vector->references ? vector : nullptr;
+}
+
+} // namespace
+#endif
+
 void Interpreter::run_job(const ir::Function &p_function, const ir::Instruction &p_in) {
 	if (isolated_) {
 		raise(module_.error_class, "A worker cannot start another job.");
@@ -67,7 +91,11 @@ void Interpreter::run_job(const ir::Function &p_function, const ir::Instruction 
 	values.reserve(args.size());
 	for (auto reg : args) values.push_back(regs[reg]);
 	WorkerBytes bytes;
-	if (!write_job_arguments(module_, p_in.b, values.data(), values.size(), bytes, &heap_.handles)) {
+	Vector *last_use = nullptr;
+#if !defined(__EMSCRIPTEN__) || defined(__EMSCRIPTEN_PTHREADS__)
+	if (!hook_) last_use = last_vector_input(worker_module(), p_function, frames_.back().pc - 1, regs, native_ != nullptr);
+#endif
+	if (!write_job_arguments(module_, p_in.b, values.data(), values.size(), bytes, &heap_.handles, last_use)) {
 		raise(module_.type_error_class, "Cannot copy the arguments to Task.run.");
 		return;
 	}

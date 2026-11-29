@@ -1,6 +1,6 @@
 # Godot concurrency benchmarks
 
-The ten AS3/C# pairs run in the same macOS release export on the same Godot .NET template. The third column loads the AS3 program compiled to native C++. The runner checks the checksum in every timed iteration and checks that Godot loaded native code when requested.
+The AS3/C# pairs run in the same macOS release export on the same Godot .NET template. The third column loads the AS3 program compiled to native C++. The runner checks the checksum in every timed iteration and checks that Godot loaded native code when requested.
 
 Build the desktop GDExtension and `kas3c`, install Godot .NET 4.7 with its matching macOS export templates, and use the local NuGet packages listed in the language benchmark. Run from the repository root.
 
@@ -22,6 +22,7 @@ Each process warms up three iterations and measures nine. The runner prints thei
 | StreamItems | Sum 20,000 integers from an async stream that can supply every item immediately. |
 | SignalStream | Set up 2,000 long-lived readers. Emit once and count deliveries to all readers in each iteration. C# awaits the next Godot signal on each trip through its loop. |
 | Jobs | Dispatch 1,000 isolated `Task.run` calls, each computing `n + 1`, then await all results. C# uses `Task.Run` and `WhenAll`. |
+| JobInput | Submit a private million-double vector, read its endpoints on a worker and verify the delivered sum. |
 | JobResult | Produce a million doubles on a worker, receive the result and verify its length and endpoint values. |
 | ParallelSaxpy | Perform a parallel element-wise `y[i] = 2*x[i] + y[i]` over a million doubles. Input preparation happens outside the timed interval. |
 
@@ -75,7 +76,7 @@ The JobResult worker initializes a million doubles with `data[i] = i`. The origi
 time interpreting the body and increment for each element. The runtime now recognizes numeric loops
 that fill their own index with that index or a repeated scalar. It processes a block within the
 interpreter's existing statement budget so it can still service cancellation and time limits.
-The benchmark still copies the eight-million-byte result between heaps and verifies the length
+That build copies the eight-million-byte result between heaps and verifies the length
 and endpoint values after delivery.
 
 On the same Apple M5 Pro and Godot .NET 4.7.2 setup, four fresh process pairs alternated the
@@ -92,6 +93,22 @@ process medians in microseconds. The C# workload ran once per pair.
 The two AS3 rows use the same isolated worker interpreter. The result describes this initialization
 loop plus delivery on one machine. To repeat the workload for a build, run the command above with
 `--cases JobResult --runs 4 --warmup 3 --samples 9`.
+
+## Native job ownership transfer
+
+On an Apple M5 Pro, four pairs of fresh Godot .NET 4.7.2 release processes ran JobResult under
+`174071f6` and `a7708a00`. Process order alternated. Each reported the median of nine verified
+iterations after three warmups. Transferring the completed eight-million-byte vector reduced the
+median of the four process medians from 1,052 to 774 µs for an interpreted caller and from 1,080.5
+to 766.5 µs for a generated native caller. Both used the isolated worker interpreter in these builds.
+The timing includes vector allocation, initialization, execution and delivery through the main frame.
+
+A separate JobInput comparison used the same export, AS3 program and extension sources, with native
+input handoff enabled or forced to copy. The worker read two endpoints of a newly allocated, mostly
+untouched million-double vector. With the same four-pair, three-warmup and nine-sample protocol,
+end-to-end time fell from 350.5 to 52.5 µs with an interpreted caller and from 317 to 46 µs with a
+generated caller. C#'s reference median was 220.5 µs. This measures sparse input submission through
+delivery. Repeat with `--cases JobInput`.
 
 ## Frame timing on Web
 

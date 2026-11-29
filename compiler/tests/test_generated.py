@@ -195,6 +195,15 @@ with tempfile.TemporaryDirectory() as where:
               re.search(r"if \(KAS3_UNLIKELY\(c->remembers\)\) \{ const Slot t\[\] = \{[^}]*\}; if \(!remembered_here\(c, r0, \d+, t, 5\)\) "
                         r"\{ constructing\(c, \d+, t, 5\); \} \}", particle), particle[-3000:])
 
+with tempfile.TemporaryDirectory() as where:
+    written = subprocess.run([kas3c, "cpp", "job_input_ownership.as", "-o", where], capture_output=True,
+                             text=True, cwd=os.path.join(tests, "run"))
+    check("job_input_ownership.as is written as C++", written.returncode == 0, written.stderr)
+    if written.returncode == 0:
+        made = functions(where, "job_input_ownership.cpp")
+        submit = made.get("job_input_ownership_submit", "")
+        check("last-use job submission checks the owning vector's reference count", "->references == 1 ?" in submit, submit)
+
 for failure in failures:
     print("FAIL " + failure[:2500])
 print("generated: %s" % ("OK" if not failures else "%d failed" % len(failures)))

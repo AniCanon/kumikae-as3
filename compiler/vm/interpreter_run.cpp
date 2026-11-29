@@ -565,7 +565,7 @@ bool Interpreter::run(size_t p_depth, Slot *r_result) {
 				if (auto *pool = host_.source.work_pool(); pool && !isolated_) r[in.a].i = static_cast<int32_t>(pool->capacity());
 				else r[in.a].i = isolated_ ? 0 : static_cast<int32_t>(worker_capacity());
 				break;
-			case Op::TaskRun:
+			case Op::TaskRun: case Op::TaskRunTake:
 				run_job(function, in);
 				break;
 			case Op::WorkerOpen: case Op::WorkerPost: case Op::WorkerDrain: case Op::WorkerClose:
