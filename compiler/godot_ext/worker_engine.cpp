@@ -2,6 +2,7 @@
 #include "godot_worker_engine.h"
 
 #include "godot_host.h"
+#include "any.h"
 
 #include <godot_cpp/classes/image.hpp>
 
@@ -14,6 +15,19 @@ class WorkerHost final : public vm::NoEngine {
 	static bool denied(std::string_view p_name, std::string *r_error) {
 		*r_error = "Godot '" + std::string(p_name) + "' is unavailable in an isolated worker.";
 		return false;
+	}
+	// The normal host converts arbitrary script objects through the main project's type tables.
+	// Only the worker's primitive values and owned math handles may enter that conversion.
+	static bool plain_arguments(const vm::Argument *args, size_t count, std::string *error) {
+		for (size_t i = 0; i < count; ++i) {
+			const auto kind = args[i].kind;
+			if (kind == ir::Kind::Obj || kind == ir::Kind::Ref || (kind == ir::Kind::Any &&
+					(vm::any::tag(args[i].slot) == vm::AnyTag::Object || vm::any::tag(args[i].slot) == vm::AnyTag::Godot))) {
+				*error = "A Godot worker argument must be a primitive or a private math value.";
+				return false;
+			}
+		}
+		return true;
 	}
 	bool component(void *p_receiver, std::string_view p_name) {
 		return (local_.is_class(p_receiver, "Vector2") && (p_name == "x" || p_name == "y")) ||
@@ -39,7 +53,9 @@ public:
 		return local_.unpack_worker_value(kind, data, size, out);
 	}
 	void *construct(std::string_view name, const vm::Argument *args, size_t count, std::string *error) override {
-		if (name == "Vector2" || name == "Color") return local_.construct(name, args, count, error);
+		if (name == "Vector2" || name == "Color") {
+			return plain_arguments(args, count, error) ? local_.construct(name, args, count, error) : nullptr;
+		}
 		denied(name, error);
 		return nullptr;
 	}
@@ -47,10 +63,12 @@ public:
 		return component(receiver, name) ? local_.get(receiver, name, wanted, out, error) : denied(name, error);
 	}
 	bool set(void *receiver, std::string_view name, const vm::Argument &value, std::string *error) override {
+		if (!plain_arguments(&value, 1, error)) return false;
 		return component(receiver, name) ? local_.set(receiver, name, value, error) : denied(name, error);
 	}
 	bool call(void *receiver, std::string_view name, const vm::Argument *args, size_t count,
 			const vm::Wanted &wanted, vm::Slot *out, std::string *error) override {
+		if (!plain_arguments(args, count, error)) return false;
 		bool allowed = local_.is_class(receiver, "Vector2") && name == "length";
 		if (local_.is_class(receiver, "Image")) {
 			for (auto method : { "fill", "set_pixel", "get_pixel", "get_width", "get_height" }) allowed |= name == method;
@@ -59,6 +77,7 @@ public:
 	}
 	bool call_static(std::string_view type, std::string_view method, const vm::Argument *args, size_t count,
 			const vm::Wanted &wanted, vm::Slot *out, std::string *error) override {
+		if (!plain_arguments(args, count, error)) return false;
 		if (type != "Image" || method.substr(0, method.find(' ')) != "create_empty" || count != 4 ||
 				args[2].slot.bits || args[3].slot.i != godot::Image::FORMAT_RGBA8) return denied(method, error);
 		return local_.call_static(type, method, args, count, wanted, out, error);
