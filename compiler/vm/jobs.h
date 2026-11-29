@@ -11,17 +11,16 @@ namespace vm {
 
 class Interpreter;
 class Jobs {
+	friend class PooledJobs;
 	struct Request { Object *task; WorkerBytes bytes; };
 	struct Lane { std::unique_ptr<WorkerTransport> transport; Object *task = nullptr; bool retiring = false; };
 	Interpreter &owner_;
 	std::deque<Request> pending_;
 	std::vector<Lane> lanes_;
-	WorkPool *pool_;
-	JobInbox inbox_;
+	std::unique_ptr<PooledJobs> pooled_;
 	size_t limit_;
 	std::unique_ptr<WorkerSession> fallback_;
 	void send();
-	void drain_pool();
 	void finish(Object *p_task, WorkerReply &p_reply);
 
 public:
@@ -33,6 +32,7 @@ public:
 	size_t running() const;
 	bool contains(Object *p_task) const;
 	void cancel_all();
+	void cancel(Object *p_task) { if (pooled_) pooled_->cancel(p_task); }
 };
 
 } // namespace vm

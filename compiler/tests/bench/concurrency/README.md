@@ -70,6 +70,10 @@ medians fell from **3,508 to 92 µs** in generated AS3 and from **5,115.5 to 3,3
 interpreter. C# measured 515.5 and 510.5 µs in the corresponding exports. Each run checked the sum
 of 199,990,000.
 
+## Short jobs on the Godot worker pool
+
+On the same macOS Godot 4.7.2 .NET release template, the 1,000-job case took a median of 6,065 µs in generated AS3 when each lane waited for the game thread to dispatch its next job. Letting active lanes claim queued jobs and reaping host tickets once per drain brought that median to 617 µs. Interpreted AS3 took 703 µs and C# took 455 µs in the latter run. Each figure is the median of three process medians, with three warmups and nine checked samples per process. A CPU sample of the earlier submission path showed repeated engine task submissions and thread wakeups while the AS3 caller was still filling the queue.
+
 ## Worker vector initialization
 
 The JobResult worker initializes a million doubles with `data[i] = i`. The original worker spent its

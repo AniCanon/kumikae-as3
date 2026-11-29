@@ -1,49 +1,70 @@
+// Each pooled lane owns one isolated VM. Requests remain in the game thread's map until their result is drained.
 #pragma once
 
-#include "worker_session.h"
 #include "work_pool.h"
 #include "worker_memory.h"
+#include "worker_session.h"
+
+#include <deque>
+#include <mutex>
+#include <unordered_map>
 
 namespace kas3::vm {
 
-class PooledJob;
-
-// At most one published result per lane. Only producers push and only the game thread takes a snapshot.
-class JobInbox {
-	std::atomic<PooledJob *> posted_{ nullptr };
-	PooledJob *ready_ = nullptr;
-
-public:
-	void post(PooledJob *p_job);
-	PooledJob *front();
-	void pop();
-};
-
-class PooledJob final : public WorkerTransport {
-	friend class JobInbox;
+class Jobs;
+class PooledJobs {
+	struct Lane;
+	struct Request {
+		Object *task;
+		WorkerBytes input;
+		WorkerReply reply;
+		uint64_t order;
+		Lane *lane = nullptr; // Protected by mutex_, together with cancellation and selection of the next request.
+		bool cancelled = false;
+		Request *next = nullptr; // Links finished results after the worker has stopped using the request.
+		Request(Object *p_task, WorkerBytes p_input, uint64_t p_order) : task(p_task), input(std::move(p_input)), order(p_order) {}
+	};
+	struct Lane {
+		PooledJobs &jobs;
+		WorkerMemory memory;
+		std::unique_ptr<WorkerSession> session;
+		std::atomic<bool> stopped{ false };
+		std::atomic<bool> active{ false };
+		Request *current = nullptr;
+		WorkPool::Ticket ticket = WorkPool::INVALID; // The game thread submits and reaps.
+		explicit Lane(PooledJobs &p_jobs) : jobs(p_jobs) {}
+		~Lane();
+	};
+	Jobs &owner_;
 	WorkPool &pool_;
-	JobInbox &inbox_;
 	const ir::Module &module_;
 	uint32_t timeout_;
-	WorkPool::Ticket ticket_ = WorkPool::INVALID;
-	std::atomic<bool> stopped_{ false };
-	WorkerMemory memory_;
-	std::unique_ptr<WorkerSession> session_;
-	uint32_t id_ = 0;
-	WorkerBytes input_;
-	WorkerReply reply_;
-	PooledJob *next_ = nullptr;
+	std::chrono::milliseconds slice_;
+	uint64_t order_ = 0;
+	std::deque<Lane> lanes_;
+	std::unordered_map<Object *, Request> requests_;
+	std::mutex mutex_;
+	std::atomic<Request *> submitted_{ nullptr };
+	Request *waiting_ = nullptr; // The consumers share this FIFO under mutex_.
+	size_t vacant_ = 0; // The game thread reaps and refills host tickets once per drain.
+	std::atomic<Request *> completed_{ nullptr };
+	bool closing_ = false;
 	static void execute(void *p_context);
+	void assign_locked(Lane &p_lane);
+	static void publish(std::atomic<Request *> &p_queue, Request *p_request);
+	static Request *take(std::atomic<Request *> &p_queue);
+	void pump(bool p_reap);
 
 public:
-	PooledJob(WorkPool &p_pool, JobInbox &p_inbox, const ir::Module &p_module, uint32_t p_timeout) :
-			pool_(p_pool), inbox_(p_inbox), module_(p_module), timeout_(p_timeout) {}
-	~PooledJob() override;
-	bool post(uint32_t p_id, WorkerBytes p_value) override;
-	bool poll(WorkerReply &r_reply) override;
-	void interrupt() override { stopped_.store(true, std::memory_order_relaxed); }
-	void close() override { interrupt(); }
-	bool finished() override { return ticket_ == WorkPool::INVALID; }
+	PooledJobs(Jobs &p_owner, WorkPool &p_pool, const ir::Module &p_module, uint32_t p_timeout);
+	~PooledJobs();
+	void post(Object *p_task, WorkerBytes p_input);
+	void cancel(Object *p_task);
+	void cancel_all();
+	void drain();
+	bool busy() const { return !requests_.empty(); }
+	bool contains(Object *p_task) const { return requests_.count(p_task) != 0; }
+	size_t running() const;
 };
 
 } // namespace kas3::vm

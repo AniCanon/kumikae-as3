@@ -10,9 +10,14 @@
 namespace kas3 {
 namespace vm {
 
-Jobs::Jobs(Interpreter &p_owner) : owner_(p_owner), pool_(p_owner.host_.source.work_pool()), limit_(pool_ ? pool_->capacity() : worker_capacity()) {}
+Jobs::Jobs(Interpreter &p_owner) : owner_(p_owner) {
+	auto *pool = owner_.host_.source.work_pool();
+	limit_ = pool ? pool->capacity() : worker_capacity();
+	if (pool && limit_) pooled_ = std::make_unique<PooledJobs>(*this, *pool, owner_.worker_module(), owner_.time_limit());
+}
 
 Jobs::~Jobs() {
+	pooled_.reset();
 	for (auto &lane : lanes_) if (lane.transport) lane.transport->interrupt();
 	for (auto &lane : lanes_) {
 		lane.transport.reset(); // Stop before releasing tasks, callbacks or the shared module.
@@ -22,6 +27,7 @@ Jobs::~Jobs() {
 }
 
 void Jobs::cancel_all() {
+	if (pooled_) return pooled_->cancel_all();
 	for (const auto &lane : lanes_) {
 		if (lane.task) owner_.cancel_task(lane.task);
 	}
@@ -29,20 +35,24 @@ void Jobs::cancel_all() {
 }
 
 size_t Jobs::running() const {
+	if (pooled_) return pooled_->running();
 	return std::count_if(lanes_.begin(), lanes_.end(), [](const Lane &lane) { return lane.task != nullptr; });
 }
 
 bool Jobs::contains(Object *p_task) const {
+	if (pooled_) return pooled_->contains(p_task);
 	return std::any_of(lanes_.begin(), lanes_.end(), [&](const Lane &lane) { return lane.task == p_task; }) ||
 			std::any_of(pending_.begin(), pending_.end(), [&](const Request &request) { return request.task == p_task; });
 }
 
 bool Jobs::busy() const {
+	if (pooled_) return pooled_->busy();
 	return !pending_.empty() || std::any_of(lanes_.begin(), lanes_.end(), [](const auto &lane) { return lane.task; });
 }
 
 void Jobs::post(Object *p_task, WorkerBytes p_value) {
 	retain(p_task);
+	if (pooled_) return pooled_->post(p_task, std::move(p_value));
 	pending_.push_back({ p_task, std::move(p_value) });
 	if (limit_) send();
 }
@@ -58,9 +68,7 @@ void Jobs::send() {
 		auto lane = std::find_if(lanes_.begin(), lanes_.end(), [](const auto &each) { return !each.retiring && !each.task; });
 		if (lane == lanes_.end()) {
 			if (lanes_.size() >= limit_) return;
-			std::unique_ptr<WorkerTransport> transport;
-			if (pool_) transport = std::make_unique<PooledJob>(*pool_, inbox_, owner_.worker_module(), owner_.time_limit());
-			else transport = open_worker_transport(owner_.worker_module(), ir::NONE, owner_.time_limit());
+			auto transport = open_worker_transport(owner_.worker_module(), ir::NONE, owner_.time_limit());
 			lanes_.push_back({ std::move(transport), nullptr });
 			lane = std::prev(lanes_.end());
 		}
@@ -104,20 +112,8 @@ void Jobs::finish(Object *p_task, WorkerReply &p_reply) {
 	owner_.release_object(p_task);
 }
 
-void Jobs::drain_pool() {
-	while (PooledJob *job = inbox_.front()) {
-		WorkerReply reply;
-		if (!job->poll(reply)) break; // Published before the pool marked its callback finished. Try next frame.
-		inbox_.pop();
-		auto lane = std::find_if(lanes_.begin(), lanes_.end(), [&](const Lane &each) { return each.transport.get() == job; });
-		if (lane->task) {
-			Object *task = std::exchange(lane->task, nullptr);
-			finish(task, reply);
-		}
-	}
-}
-
 void Jobs::drain() {
+	if (pooled_) return pooled_->drain();
 	if (!limit_) {
 		if (pending_.empty()) return;
 		Request request = std::move(pending_.front());
@@ -139,12 +135,11 @@ void Jobs::drain() {
 			lane.task = nullptr;
 		}
 		WorkerReply reply;
-		if (!pool_ && lane.task && lane.transport->poll(reply)) {
+		if (lane.task && lane.transport->poll(reply)) {
 			finish(lane.task, reply);
 			lane.task = nullptr;
 		}
 	}
-	if (pool_) drain_pool();
 	lanes_.erase(std::remove_if(lanes_.begin(), lanes_.end(), [](const auto &lane) {
 		return lane.retiring && lane.transport->finished();
 	}), lanes_.end());

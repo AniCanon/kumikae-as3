@@ -26,6 +26,7 @@ struct Pool : vm::NoEngine, vm::Output, vm::WorkPool {
 	bool shutting_down = false;
 	vm::WorkPool *work_pool() override { return this; }
 	unsigned capacity() const override { return 2; }
+	std::chrono::milliseconds slice() const override { return std::chrono::hours(1); }
 	Ticket submit(Entry p_entry, void *p_data) override {
 		tasks.push_back({ p_entry, p_data });
 		return static_cast<Ticket>(tasks.size() - 1);
@@ -53,11 +54,17 @@ static void check_pool() {
 	Compilation source;
 	source.add("Game.as", R"(package {
 		import kumikae.concurrent.Parallel;
+		import kumikae.concurrent.AtomicInt;
 		public class Game {
 			private static function number(i:int):int { return i; }
+			private static function mark(gate:AtomicInt):int { return gate.add(1); }
 			private async function read():void {
-				var input:Vector.<Task.<int>> = new <Task.<int>>[Task.run(number, 1), Task.run(number, 2)];
+				var input:Vector.<Task.<int>> = new <Task.<int>>[Task.run(number, 1), Task.run(number, 2), Task.run(number, 3), Task.run(number, 4)];
+				var gate:AtomicInt = new AtomicInt();
+				var skipped:Task.<int> = Task.run(mark, gate);
+				skipped.cancel();
 				for each await (var result:int in Task.results(input)) trace(result);
+				trace(gate.load());
 			}
 			public function Game() {
 				trace(Task.workers);
@@ -83,13 +90,16 @@ static void check_pool() {
 	on_pool_thread(pool.tasks[1].run, pool.tasks[1].data);
 	vm.drain_workers(); // The job published its notification while the host still owns its callback.
 	CHECK(!pool.tasks[1].joined);
-	CHECK_EQ(pool.output.size(), size_t(2));
+	vm.drain_tasks();
+	CHECK(pool.output == std::vector<std::string>({ "2", "8", "2", "3", "4" }));
 	pool.tasks[1].complete = true;
 	pool.run(0);
-	CHECK_EQ(pool.output.size(), size_t(2));
+	CHECK_EQ(pool.output.size(), size_t(5));
 	vm.drain_workers();
 	vm.drain_tasks();
-	CHECK(pool.output == std::vector<std::string>({ "2", "8", "2", "1" }));
+	CHECK(pool.output == std::vector<std::string>({ "2", "8", "2", "3", "4", "1", "0" }));
+	CHECK_EQ(pool.tasks.size(), size_t(2)); // A lane claimed the backlog without waiting for another game frame.
+	pool.shutting_down = true;
 	CHECK(pool.tasks[0].joined && pool.tasks[1].joined);
 	Pool stopping;
 	vm::Interpreter reloading(module, stopping);

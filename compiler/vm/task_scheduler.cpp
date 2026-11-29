@@ -3,6 +3,7 @@
 #include "async_protocol.h"
 #include "async_debug.h"
 #include "interpreter.h"
+#include "jobs.h"
 
 #include <algorithm>
 
@@ -100,6 +101,7 @@ bool TaskScheduler::take_cancellation(Object *p_task) {
 
 void TaskScheduler::cancel(Object *p_task) {
 	if (own_field(p_task, STATUS).i == PENDING && cancelled_.insert(p_task).second) {
+		if (vm_.jobs_) vm_.jobs_->cancel(p_task);
 		// A pending task has no completion order yet. The same slot supports an inline cancellation test.
 		if (vm_.module().classes[p_task->klass].fields.size() > COMPLETION_ORDER) own_field(p_task, COMPLETION_ORDER).bits = 1;
 		retain(p_task);

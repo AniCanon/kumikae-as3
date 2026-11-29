@@ -1,6 +1,7 @@
 // An embedder lends threads for bounded jobs and joined parallel groups. The owner retains all callback data.
 #pragma once
 
+#include <chrono>
 #include <cstdint>
 
 namespace kas3::vm {
@@ -13,6 +14,8 @@ public:
 	static constexpr Ticket INVALID = -1;
 	virtual ~WorkPool() = default;
 	virtual unsigned capacity() const = 0;
+	// Return a borrowed pool thread to the engine between jobs once this slice has elapsed.
+	virtual std::chrono::milliseconds slice() const { return std::chrono::milliseconds(4); }
 	virtual Ticket submit(Entry p_entry, void *p_data) = 0;
 	virtual bool complete(Ticket p_ticket) = 0;
 	virtual void join(Ticket p_ticket) = 0; // Reap an accepted job exactly once, including on shutdown.
