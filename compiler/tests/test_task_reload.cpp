@@ -22,7 +22,7 @@ ir::Module build(int p_value) {
 	source.add("Scene.as", "package { public class Scene {"
 			" public function Scene() { watch(); }"
 			" private async function watch():void { try { trace(await fetch()); } catch (c:Cancelled) { trace('cancelled'); } }"
-			" private async function fetch():int { await Task.delay(1); return " + std::to_string(p_value) + "; }"
+			" public async function fetch():int { await Task.delay(1); return " + std::to_string(p_value) + "; }"
 			"} }");
 	source.check();
 	ir::Module result;
@@ -51,10 +51,28 @@ void reload(int p_new_value) {
 	if (!host.lines.empty()) CHECK_EQ(host.lines.back(), std::string(p_new_value == 5 ? "5" : "cancelled"));
 }
 
+void timer_after_idle() {
+	Host host;
+	auto module = build(5);
+	vm::Interpreter vm(module, host);
+	auto *scene = vm.construct(module.entry_class);
+	host.time = 1000;
+	vm.drain_tasks();
+	CHECK_EQ(host.lines.size(), size_t(1));
+	host.time = 60000;
+	vm::Slot result{};
+	CHECK(vm.call_method(scene, "fetch", nullptr, 0, &result));
+	vm.drain_tasks();
+	CHECK(vm.next_task_delay() > 0.99);
+	vm.release_object(static_cast<vm::Object *>(result.p));
+	vm.release_object(scene);
+}
+
 } // namespace
 
 int main() {
 	reload(5);
 	reload(6);
+	timer_after_idle();
 	return check::finish();
 }

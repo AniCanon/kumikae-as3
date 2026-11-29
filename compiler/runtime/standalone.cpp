@@ -35,7 +35,7 @@ void run_here(void *p_run) {
 		Host host(*r_run->program, embedder);
 		host.context.stack_floor.store(vm::stack_floor(), std::memory_order_relaxed);
 		ran = host.run();
-		if (ran) host.interpreter->finish_standalone_tasks();
+		if (ran) host.interpreter->finish_standalone_tasks(fixed != nullptr);
 	}
 	std::fflush(stdout);
 	if (std::getenv("KAS3_REPORT_LEAKS") && (vm::live_objects() || vm::live_strings())) {

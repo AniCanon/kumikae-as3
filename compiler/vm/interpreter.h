@@ -393,10 +393,10 @@ public:
 	void set_parallel_index(int32_t p_index) { parallel_index_ = p_index; }
 	void cancel_owned_tasks(Object *p_owner);
 	void cancel_task(Object *p_task);
-	bool has_scheduler() const { return tasks_ != nullptr; }
+	bool has_scheduled_work() const { return next_task_delay() >= 0; }
 	void drain_tasks(double p_time_scale = 1.0);
 	double next_task_delay() const;
-	void finish_standalone_tasks();
+	void finish_standalone_tasks(bool p_advance_time = false);
 	void settle_task(Object *p_task, bool p_failed, Slot p_value);
 	void resume_tasks();
 	void emit_stream(Object *p_stream, Slot p_value);

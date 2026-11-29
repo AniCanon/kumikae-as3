@@ -38,9 +38,13 @@ void Interpreter::settle_task(Object *p_task, bool p_failed, Slot p_value) {
 	task_scheduler().settle(p_task, p_failed, p_value);
 }
 
-void Interpreter::finish_standalone_tasks() {
+void Interpreter::finish_standalone_tasks(bool p_advance_time) {
 	for (;;) {
 		double delay = next_task_delay();
+		if (p_advance_time && delay >= 0 && !has_jobs()) {
+			tasks_->drain(delay);
+			continue;
+		}
 		if (has_jobs()) delay = delay < 0 ? 0.001 : std::min(delay, 0.001);
 		if (delay < 0) break;
 		if (delay > 0) std::this_thread::sleep_for(std::chrono::duration<double>(delay));
@@ -139,7 +143,10 @@ void Interpreter::task_op(const ir::Function &p_function, const ir::Instruction 
 			break;
 		case Op::TaskDelay:
 			if (!std::isfinite(r[p_in.b].d)) raise(module_.range_error_class, "Task.delay requires a finite duration.");
-			else tasks_->delay(task, r[p_in.b].d);
+			else {
+				if (!tasks_->has_timers()) last_task_tick_ = host_.clock.elapsed();
+				tasks_->delay(task, r[p_in.b].d);
+			}
 			break;
 		default:
 			tasks_->cancel(task);

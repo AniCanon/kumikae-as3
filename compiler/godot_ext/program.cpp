@@ -278,7 +278,7 @@ void Project::collect_step() {
 	if (program && program->valid_) {
 		program->host().drain_signal_waits();
 		program->interpreter().drain_workers();
-		if (program->interpreter().has_scheduler()) program->interpreter().drain_tasks(Engine::get_singleton()->get_time_scale());
+		if (program->interpreter().has_scheduled_work()) program->interpreter().drain_tasks(Engine::get_singleton()->get_time_scale());
 		program->interpreter().collect_step(COLLECTOR_WORK);
 	}
 	play::poll();

@@ -70,6 +70,7 @@ public:
 	bool take_cancellation(Object *p_task) { return cancelled_.erase(p_task) != 0; }
 	void drain(double p_seconds);
 	void resume();
+	bool has_timers() const { return !timers_.empty(); }
 	double next_delay() const;
 };
 
