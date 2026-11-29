@@ -96,8 +96,11 @@ state of the project changes.
 2. **Hot reload for native code.**
 3. **Godot's larger values inline:** `Vector3`, `Color` and the rest in vectors, fields and parameters.
 4. **Concurrency.** The checker accepts synchronous sequence generators. Their next step is lazy
-   execution and cleanup on early loop exit in both the interpreter and native code. Async functions,
-   streams and isolated workers follow. [Sequence syntax](language.md#checking-sequence-generators).
+   execution and cleanup on early loop exit in both the interpreter and native code. Measure
+   allocations per yielded element and keep the AS3 source position when a generator suspends.
+   Async functions, streams and isolated workers follow. For workers, measure main-thread frame gaps
+   and time through delivery of the result. A worker failure should identify the request and keep
+   the AS3 stack from the worker. [Sequence syntax](language.md#checking-sequence-generators).
 5. **A restart action in the IDE,** to go with hot reload.
 6. **Debugger:** breakpoints and stepping from Rider, in the editor and on a device.
 7. **Windows and Linux.** Neither has been built or run.
