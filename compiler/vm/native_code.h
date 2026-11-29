@@ -63,6 +63,7 @@ struct NativeCode {
 	virtual Object *async_context() const { return nullptr; }
 	virtual void append_debug_stack(std::string &) const {}
 	virtual AsyncFailure take_async_failure(Slot) { return {}; }
+	virtual void await_failure(AsyncFailure) {}
 	// The static fields and package variables native code keeps are emptied: Interpreter::clear_globals().
 	virtual void clear_globals() = 0;
 	// Where native code keeps a static field or package variable (by its number in the module): what the

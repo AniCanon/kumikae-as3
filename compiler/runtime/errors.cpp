@@ -5,6 +5,8 @@
 
 #include "stack.h"
 
+#include <algorithm>
+
 namespace kas3 {
 namespace rt {
 
@@ -154,6 +156,9 @@ void rethrow(Context *c, Slot p_any, uint32_t p_register, bool *r_traced) {
 		if (host.kept[i].reg == p_register) {
 			host.trace = std::move(host.kept[i].trace);
 			host.trace_lines = host.kept[i].lines;
+			host.thrown_function = host.kept[i].origin;
+			host.thrown_line = host.kept[i].line;
+			host.await_site = std::move(host.kept[i].await_site);
 			host.kept.erase(host.kept.begin() + static_cast<std::ptrdiff_t>(i));
 			*r_traced = true; // The function's line, where the error was thrown, is in.
 			return;
@@ -184,9 +189,14 @@ bool catches(Context *c, uint32_t p_type) {
 
 Slot caught(Context *c, uint32_t p_function, uint32_t p_line, uint32_t p_register, uint8_t p_mode, bool *r_traced) {
 	Host &host = *c->host;
+	auto awaited = std::exchange(host.await_site, {});
+	const bool traced_here = *r_traced || awaited.has_value();
+	const bool known = host.trace_lines && host.thrown_function != NONE;
+	const uint32_t origin = known ? host.thrown_function : p_function;
+	const uint32_t line = known ? host.thrown_line : p_line;
 	if (p_mode == 1) {
-		KeptTrace kept{ c->depth, p_register, host.trace, host.trace_lines };
-		if (!*r_traced) {
+		KeptTrace kept{ c->depth, p_register, host.trace, host.trace_lines, origin, line, std::move(awaited) };
+		if (!traced_here) {
 			traced(host, p_function, p_line, &kept.trace, &kept.lines);
 		}
 		// A finally that catches again replaces what it kept: one left behind is never taken by another.
@@ -206,11 +216,10 @@ Slot caught(Context *c, uint32_t p_function, uint32_t p_line, uint32_t p_registe
 		const bool cancelled = vm::any::tag(thrown) == vm::AnyTag::Object &&
 				host.module.classes[static_cast<Object *>(vm::any::pointer(thrown))->klass].name == "Cancelled";
 		if (!cancelled) {
-			const uint32_t origin = host.trace_lines && host.thrown_function != NONE ? host.thrown_function : p_function;
-			const uint32_t line = origin == p_function ? p_line : host.thrown_line;
 			const auto &fn = host.module.functions[origin];
-			host.caught_async = { host.trace, std::string(ir::source_function(fn.name)) + "()", fn.file < host.module.files.size() ? host.module.files[fn.file] : "?", static_cast<int32_t>(line) };
-			if (!*r_traced) host.caught_async.trace += site_line(host, p_function, p_line) + "\n";
+			if (awaited) host.caught_async = { host.trace, std::move(awaited->function), std::move(awaited->file), awaited->line };
+			else host.caught_async = { host.trace, std::string(ir::source_function(fn.name)) + "()", fn.file < host.module.files.size() ? host.module.files[fn.file] : "?", static_cast<int32_t>(line) };
+			if (!traced_here) host.caught_async.trace += site_line(host, p_function, p_line) + "\n";
 			host.caught_value = thrown;
 		}
 	}
@@ -238,6 +247,12 @@ void forget_kept(Context *c) {
 	while (!kept.empty() && kept.back().depth > c->depth) {
 		kept.pop_back();
 	}
+}
+
+void Host::await_failure(vm::AsyncFailure p_report) {
+	trace = std::move(p_report.trace);
+	trace_lines = static_cast<size_t>(std::count(trace.begin(), trace.end(), '\n'));
+	await_site = vm::Site{ std::move(p_report.function), std::move(p_report.file), p_report.line };
 }
 
 vm::AsyncFailure Host::take_async_failure(Slot p_error) {

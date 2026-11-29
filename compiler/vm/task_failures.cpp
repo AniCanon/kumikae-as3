@@ -15,6 +15,7 @@ void TaskFailures::record(Object *p_task, Object *p_error, AsyncFailure p_report
 }
 
 void TaskFailures::released(Object *p_object) {
+	causes.erase(p_object);
 	auto failed = pending.extract(p_object);
 	if (failed) {
 		const auto &report = failed.mapped();

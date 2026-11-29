@@ -48,8 +48,32 @@ static void stream_throw_site() {
 	CHECK_EQ(log.source, std::string("Producer.as"));
 }
 
+static void awaited_stream_throw_site() {
+	Compilation source;
+	std::string text;
+	CHECK(read_file(std::string(KAS3_TESTS_DIR) + "/run/Primitive.as", &text));
+	source.add("Primitive.as", text);
+	source.check();
+	ir::Module module;
+	CHECK(ir::lower(source, &module));
+	Log log;
+	{
+		vm::Interpreter vm(module, log);
+		CHECK(vm.run_program());
+		vm.finish_standalone_tasks();
+	}
+	CHECK_EQ(log.errors.size(), size_t(1));
+	CHECK_EQ(log.source, std::string("Primitive.as"));
+	CHECK_EQ(log.line, 6);
+	if (!log.errors.empty()) {
+		CHECK(log.errors[0].find("at Primitive/values()[Primitive.as:6]") != std::string::npos);
+		CHECK(log.errors[0].find("awaited at Primitive/consume()[Primitive.as:9]") != std::string::npos);
+	}
+}
+
 int main() {
 	stream_throw_site();
+	awaited_stream_throw_site();
 	Compilation source;
 	source.add("Trap.as", R"(package {
 		public class Trap {

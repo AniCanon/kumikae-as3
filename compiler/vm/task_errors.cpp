@@ -12,6 +12,10 @@ void TaskScheduler::remember_failure(Object *p_task, Slot p_value) {
 	const bool source_error = error && vm_.is_class(error, vm_.module_.error_class);
 	const auto *inherited = source_error ? failures->trace(p_task, error) : nullptr;
 	AsyncFailure report = vm_.native_ ? vm_.native_->take_async_failure(p_value) : std::exchange(caught_failure, {});
+	if (!source_error) {
+		auto [saved, inserted] = failures->causes.try_emplace(p_task, report);
+		if (!inserted) report = saved->second; // Task.all and Task.results carry the failing child's origin.
+	}
 	if (inherited) {
 		report = *inherited;
 	} else {
@@ -32,7 +36,13 @@ void TaskScheduler::remember_failure(Object *p_task, Slot p_value) {
 
 void TaskScheduler::inherit_failure(Object *p_target, Object *p_child, Slot p_error) {
 	auto &failures = vm_.heap_.task_failures;
-	if (!failures || any::tag(p_error) != AnyTag::Object) return;
+	if (!failures) return;
+	if (auto source = failures->causes.find(p_child); source != failures->causes.end()) {
+		AsyncFailure copy = source->second;
+		failures->causes.insert_or_assign(p_target, std::move(copy));
+		return;
+	}
+	if (any::tag(p_error) != AnyTag::Object) return;
 	auto *error = static_cast<Object *>(any::pointer(p_error));
 	if (const auto *source = failures->trace(p_child, error)) {
 		AsyncFailure copy = *source;

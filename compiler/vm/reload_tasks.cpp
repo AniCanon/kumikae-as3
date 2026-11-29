@@ -153,6 +153,13 @@ void Reload::commit_task_waits() {
 				target->record(reader->second, found->second, text);
 			}
 		}
+		for (const auto &[frame, cause] : failures->causes) {
+			auto moved = moved_.find(frame);
+			if (moved == moved_.end()) continue;
+			auto &target = to_.heap_.task_failures;
+			if (!target) target = std::make_unique<TaskFailures>(to_.host_.output);
+			target->causes.emplace(moved->second, cause);
+		}
 		for (auto it = failures->pending.begin(); it != failures->pending.end();) {
 			auto moved = moved_.find(it->first);
 			if (moved == moved_.end()) { ++it; continue; }

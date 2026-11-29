@@ -130,7 +130,7 @@ bool Host::run_native(uint32_t p_function, uint32_t p_what, uint32_t p_register,
 // script, through the interpreter): the error is the interpreter's to carry out and report there. Inside
 // a thunk it stays the context's, which the thunk's caller is waiting to find.
 void Host::set_aside() {
-	waiting.push_back(Waiting{ context.pending, std::move(trace), trace_lines, thrown_function, thrown_line });
+	waiting.push_back(Waiting{ context.pending, std::move(trace), trace_lines, thrown_function, thrown_line, std::exchange(await_site, {}) });
 	context.pending = empty();
 	context.failing = false;
 	trace.clear();
@@ -146,6 +146,7 @@ void Host::restore() {
 	trace_lines = last.lines;
 	thrown_function = last.thrown_function;
 	thrown_line = last.thrown_line;
+	await_site = std::move(last.await_site);
 	waiting.pop_back();
 }
 
@@ -158,7 +159,11 @@ bool Host::hand_over(vm::NativeError *r_error) {
 	r_error->error = context.pending;
 	r_error->trace = std::move(trace);
 	r_error->lines = trace_lines;
-	if (thrown_function != NONE) {
+	if (await_site) {
+		r_error->function = await_site->function;
+		r_error->file = await_site->file;
+		r_error->line = await_site->line;
+	} else if (thrown_function != NONE) {
 		const ir::Function &function = module.functions[thrown_function];
 		r_error->function = function.name + "()";
 		r_error->file = function.file < module.files.size() ? module.files[function.file] : "?";
@@ -169,6 +174,7 @@ bool Host::hand_over(vm::NativeError *r_error) {
 	trace.clear();
 	trace_lines = 0;
 	thrown_function = NONE;
+	await_site.reset();
 	if (of_later_call) {
 		restore(); // The error that was on its way out before this call is again.
 	}

@@ -7,6 +7,8 @@
 #include "stream_protocol.h"
 #include "task_scheduler.h"
 
+#include <algorithm>
+
 namespace kas3::vm {
 
 uint32_t AsyncDebug::line() const {
@@ -36,10 +38,28 @@ Object *AsyncDebug::context() const {
 }
 
 void AsyncDebug::propagate(Object *p_parent, Object *p_child, Slot p_error) {
+	auto &failures = vm_.heap_.task_failures;
+	if (failures) {
+		const auto original = failures->causes.find(p_child);
+		if (original != failures->causes.end()) {
+			// Use the actual exception flow. A catch may throw an equal string or number later from a
+			// different source, while an implicit finally rethrow must keep this exact failure.
+			AsyncFailure report = original->second;
+			report.trace += "\tawaited at " + site(p_parent, line()) + "\n";
+			if (vm_.native_) {
+				vm_.native_->await_failure(std::move(report));
+			} else {
+				vm_.thrown_at_ = { std::move(report.function), std::move(report.file), report.line };
+				vm_.trace_ = std::move(report.trace);
+				vm_.trace_lines_ = static_cast<size_t>(std::count(vm_.trace_.begin(), vm_.trace_.end(), '\n'));
+				vm_.frames_.back().traced = true;
+			}
+			return;
+		}
+	}
 	if (any::tag(p_error) != AnyTag::Object) return;
 	auto *error = static_cast<Object *>(any::pointer(p_error));
 	if (!vm_.is_class(error, vm_.module_.error_class)) return;
-	auto &failures = vm_.heap_.task_failures;
 	if (!failures) failures = std::make_unique<TaskFailures>(vm_.host_.output);
 	const auto *inherited = failures->trace(p_child, error);
 	auto *original = static_cast<Str *>(own_field(error, ir::ERROR_STACK).p);

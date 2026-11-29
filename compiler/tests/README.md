@@ -37,7 +37,7 @@ benchmarks, and Godot integration and frame benchmark projects. Add `--show` to 
 | `test_*.cpp`, with `check.h` | One part of the compiler each, in C++ | One group for each file |
 | `golden/ok`, `golden/errors` | The parser: a `.as` file, and the tree (`.ast`) or the errors (`.diag`) it must give | `golden` |
 | `golden/names`, `golden/types` | Name resolution and types: a `.as` file, and the exact output of `kas3c check` with `--dump-names` or `--dump-types` | `golden` |
-| `run/` | Whole programs on the interpreter: a `.as` file with its expected output (`.out`), its expected errors (`.err`), and its IR (`.ir`) where the IR is pinned | `programs` |
+| `run/` | Whole programs on the interpreter: a `.as` file with its expected output (`.out`), its expected errors (`.err`), an optional exit code (`.status`, for a diagnostic that lets the program finish), and its IR (`.ir`) where the IR is pinned | `programs` |
 | `run/refused/` | One program for each construct the interpreter doesn't run yet, with the error it must give | `programs` |
 | `run/stopped/` | Programs that never end. Each runs with a time limit of a tenth of a second and must be stopped by Error #1502, on the interpreter and as native code | `programs`, `native` |
 | `run_native.py` | The programs of `run/` as native code: written by `kas3c cpp`, built with the system's C++ compiler, and held to the same `.out` and `.err` | `native` |

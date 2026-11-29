@@ -57,6 +57,8 @@ import shutil
 import subprocess
 import sys
 
+from program_status import expected_status
+
 # What generated code is built with (the design's flags), and as strictly as our own.
 FLAGS = ["-std=c++17", "-O2", "-fno-exceptions", "-fno-rtti", "-ffp-contract=off", "-fno-unroll-loops", "-Wall", "-Wextra",
          "-Werror"]
@@ -176,8 +178,7 @@ def one(name):
     errors = said + ran.stderr
     if errors != expected(base + ".err"):
         problems.append("--- errors expected\n%s--- errors\n%s" % (expected(base + ".err"), errors))
-    fails = any(": warning: " not in line for line in expected(base + ".err").splitlines())
-    if ran.returncode != (1 if fails else 0):
+    if ran.returncode != expected_status(base):
         problems.append("exit %d" % ran.returncode)
     return ("failed", "\n".join(problems)) if problems else ("passed", "")
 
@@ -234,8 +235,7 @@ def remembered(name):
         problems.append("--- output expected\n%s--- output\n%s" % (expected(base + ".out"), ran.stdout))
     if said + ran.stderr != expected(base + ".err"):
         problems.append("--- errors expected\n%s--- errors\n%s" % (expected(base + ".err"), said + ran.stderr))
-    fails = any(": warning: " not in line for line in expected(base + ".err").splitlines())
-    if ran.returncode != (1 if fails else 0):
+    if ran.returncode != expected_status(base):
         problems.append("exit %d" % ran.returncode)
     # That it was remembered at all: the host says how many constructions it was told of.
     counted = subprocess.run([os.path.join(out, "program")], capture_output=True, text=True, cwd=folder, timeout=120,

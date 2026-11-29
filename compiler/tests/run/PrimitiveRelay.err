@@ -1,0 +1,5 @@
+same
+	at PrimitiveRelay/fail()[PrimitiveRelay.as:11]
+	awaited at PrimitiveRelay/relay()[PrimitiveRelay.as:17]
+same
+	at PrimitiveRelay/replace()[PrimitiveRelay.as:22]

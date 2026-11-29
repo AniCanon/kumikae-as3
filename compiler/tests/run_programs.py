@@ -31,6 +31,8 @@ import os
 import subprocess
 import sys
 
+from program_status import expected_status
+
 kas3c = os.path.abspath(sys.argv[1])
 tests = os.path.abspath(sys.argv[2])
 update = "--update" in sys.argv[3:]
@@ -79,11 +81,9 @@ for name in names:
     base = os.path.join(folder, name)
     files = open(base + ".args").read().split() if os.path.exists(base + ".args") else [name + ".as"]
     result = run("run", files, folder)
-    # Standard error with only warnings on it is a program that ran.
-    fails = os.path.exists(base + ".err") and any(": warning: " not in line for line in open(base + ".err").read().splitlines())
     compare(name + " output", result.stdout, base + ".out")
     compare(name + " errors", result.stderr, base + ".err", "")
-    check(name + " status", result.returncode == (1 if fails else 0), "exit %d" % result.returncode)
+    check(name + " status", result.returncode == expected_status(base), "exit %d" % result.returncode)
     if os.path.exists(base + ".ir"):
         compare(name + " ir", run("ir", files, folder).stdout, base + ".ir")
     # With what objects are constructed with remembered, as a game being edited has it (vm/constructions.h),
