@@ -29,7 +29,9 @@ namespace regex {
 struct Program;
 }
 class Workers;
+class TaskScheduler;
 class Interpreter {
+	friend class TaskScheduler;
 	friend class Reload; // Moves a running program's objects onto a newer build.
 	friend class Json; // JSON.parse and JSON.stringify (vm/json_work.h).
 	friend class InterpreterLibrary;
@@ -61,6 +63,11 @@ private:
 	const ir::Module &module_;
 	Host host_;
 	std::unique_ptr<Workers> workers_;
+	std::unique_ptr<TaskScheduler> tasks_;
+	double last_task_tick_ = 0;
+	TaskScheduler &task_scheduler();
+	Slot cancelled_value();
+	void task_op(const ir::Function &p_function, const ir::Instruction &p_in);
 	const ir::Module *worker_module_ = nullptr;
 	uint64_t random_state_ = 0; // Seeded the first time this interpreter runs Math.random().
 	NamedSites named_sites_;
@@ -393,6 +400,11 @@ public:
 	// Runs the static initializers, the first time it is called.
 	bool start();
 	void drain_workers();
+	bool has_scheduler() const { return tasks_ != nullptr; }
+	void drain_tasks(double p_time_scale = 1.0);
+	double next_task_delay() const;
+	void finish_standalone_tasks();
+	void settle_task(Object *p_task, bool p_failed, Slot p_value);
 	void set_worker_module(const ir::Module *p_module) { worker_module_ = p_module; }
 	const ir::Module &worker_module() const { return worker_module_ ? *worker_module_ : module_; }
 	// A new object of the class, its constructor run with no arguments. One reference, the caller's: give

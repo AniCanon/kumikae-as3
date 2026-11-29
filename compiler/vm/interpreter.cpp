@@ -1,5 +1,6 @@
 #include "interpreter_internal.h"
 #include "workers.h"
+#include "task_scheduler.h"
 
 #include <algorithm>
 #include <cstdlib>
@@ -56,6 +57,7 @@ void Interpreter::prepare_engine() {
 
 Interpreter::~Interpreter() {
 	workers_.reset();
+	tasks_.reset();
 	while (!frames_.empty()) {
 		pop();
 	}

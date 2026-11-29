@@ -260,6 +260,7 @@ static void run_module(void *p_run) {
 			interpreter.remember_constructions();
 		}
 		ok = interpreter.run_program();
+		if (ok) interpreter.finish_standalone_tasks();
 	}
 }
 

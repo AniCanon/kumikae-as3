@@ -60,6 +60,16 @@ bool instruction_valid(const Module &p_module, const Function &p_fn, const Instr
 		return false;
 	}
 	switch (p_in.op) {
+		case Op::TaskWait:
+			return p_fn.registers[p_in.a] == Kind::Bool && p_fn.registers[p_in.b] == Kind::Obj && p_fn.registers[p_in.c] == Kind::Obj;
+		case Op::TaskRead:
+			return p_fn.registers[p_in.b] == Kind::Obj && p_fn.registers[p_in.c] == Kind::Obj;
+		case Op::TaskFail:
+			return p_fn.registers[p_in.a] == Kind::Obj && p_fn.registers[p_in.b] == Kind::Any;
+		case Op::TaskDelay:
+			return p_fn.registers[p_in.a] == Kind::Obj && p_fn.registers[p_in.b] == Kind::F64;
+		case Op::TaskComplete: case Op::TaskCancel:
+			return p_fn.registers[p_in.a] == Kind::Obj;
 		case Op::WorkerOpen: {
 			const auto &args = p_fn.argument_lists[p_in.c];
 			return p_fn.registers[p_in.a] == Kind::Obj && args.size() == 2 &&

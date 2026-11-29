@@ -1,0 +1,50 @@
+// One interpreter's suspended functions. Every queued object owns a reference until it leaves the queue.
+#pragma once
+
+#include "runtime.h"
+
+#include <deque>
+#include <list>
+#include <map>
+#include <unordered_map>
+#include <unordered_set>
+
+namespace kas3 {
+namespace vm {
+
+class Interpreter;
+
+class TaskScheduler {
+	Interpreter &vm_;
+	using Waiters = std::list<Object *>;
+	struct Wait {
+		Object *child;
+		Waiters::iterator position;
+	};
+	std::unordered_map<Object *, Waiters> waiters_;
+	std::unordered_map<Object *, Wait> waiting_;
+	std::multimap<double, Object *> timers_;
+	std::unordered_map<Object *, decltype(timers_)::iterator> alarms_;
+	std::deque<Object *> ready_;
+	std::deque<Object *> cancellations_;
+	std::unordered_set<Object *> cancelled_;
+	bool draining_ = false;
+	double time_ = 0;
+
+	void remove_timer(Object *p_task);
+	void cancel_now(Object *p_task);
+
+public:
+	explicit TaskScheduler(Interpreter &p_vm) : vm_(p_vm) {}
+	~TaskScheduler();
+	bool wait(Object *p_parent, Object *p_child);
+	void settle(Object *p_task, bool p_failed, Slot p_value);
+	void delay(Object *p_task, double p_seconds);
+	void cancel(Object *p_task);
+	bool take_cancellation(Object *p_task) { return cancelled_.erase(p_task) != 0; }
+	void drain(double p_seconds);
+	double next_delay() const;
+};
+
+} // namespace vm
+} // namespace kas3

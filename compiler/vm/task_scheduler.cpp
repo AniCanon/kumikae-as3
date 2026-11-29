@@ -1,0 +1,123 @@
+#include "task_scheduler.h"
+
+#include "async_protocol.h"
+#include "interpreter.h"
+
+#include <algorithm>
+
+namespace kas3 {
+namespace vm {
+
+using namespace ir::async_protocol;
+
+TaskScheduler::~TaskScheduler() {
+	for (const auto &[parent, wait] : waiting_) {
+		vm_.release_object(parent);
+		vm_.release_object(wait.child);
+	}
+	for (const auto &[time, task] : timers_) vm_.release_object(task);
+	for (Object *task : cancellations_) vm_.release_object(task);
+	for (Object *task : ready_) vm_.release_object(task);
+}
+
+bool TaskScheduler::wait(Object *p_parent, Object *p_child) {
+	if (own_field(p_child, STATUS).i != PENDING || cancelled_.count(p_parent)) return true;
+	auto &list = waiters_[p_child];
+	waiting_.emplace(p_parent, Wait{ p_child, list.insert(list.end(), p_parent) });
+	retain(p_child);
+	retain(p_parent);
+	return false;
+}
+
+void TaskScheduler::remove_timer(Object *p_task) {
+	auto it = alarms_.find(p_task);
+	if (it == alarms_.end()) return;
+	timers_.erase(it->second);
+	alarms_.erase(it);
+	vm_.release_object(p_task);
+}
+
+void TaskScheduler::settle(Object *p_task, bool p_failed, Slot p_value) {
+	if (own_field(p_task, STATUS).i != PENDING) return;
+	const uint32_t slot = p_failed ? ERROR : RESULT;
+	const auto kind = vm_.module().classes[p_task->klass].fields[slot].kind;
+	vm_.set_field(p_task, slot, vm_.heap().share(kind, p_value));
+	own_field(p_task, STATUS).i = p_failed ? FAILED : FULFILLED;
+	auto it = waiters_.find(p_task);
+	if (it == waiters_.end()) return;
+	for (Object *parent : it->second) {
+		waiting_.erase(parent);
+		ready_.push_back(parent); // Transfer the waiting list's reference to the ready queue.
+		vm_.release_object(p_task);
+	}
+	waiters_.erase(it);
+}
+
+void TaskScheduler::delay(Object *p_task, double p_seconds) {
+	retain(p_task);
+	alarms_[p_task] = timers_.emplace(time_ + std::max(0.0, p_seconds), p_task);
+}
+
+void TaskScheduler::cancel(Object *p_task) {
+	if (own_field(p_task, STATUS).i == PENDING && cancelled_.insert(p_task).second) {
+		retain(p_task);
+		cancellations_.push_back(p_task);
+	}
+}
+
+void TaskScheduler::cancel_now(Object *p_task) {
+	if (own_field(p_task, STATUS).i != PENDING) {
+		cancelled_.erase(p_task);
+		return;
+	}
+	auto waiting = waiting_.find(p_task);
+	if (waiting != waiting_.end()) {
+		auto list = waiters_.find(waiting->second.child);
+		list->second.erase(waiting->second.position);
+		if (list->second.empty()) waiters_.erase(list);
+		vm_.release_object(waiting->second.child);
+		waiting_.erase(waiting);
+		ready_.push_back(p_task); // TaskRead in the resumed frame delivers Cancelled and runs finally.
+	} else if (alarms_.count(p_task)) {
+		remove_timer(p_task);
+		Slot exception = vm_.cancelled_value();
+		settle(p_task, true, exception);
+		vm_.discard(ir::Kind::Any, exception);
+		cancelled_.erase(p_task);
+	}
+}
+
+void TaskScheduler::drain(double p_seconds) {
+	if (draining_) return;
+	draining_ = true;
+	time_ += std::max(0.0, p_seconds);
+	while (!cancellations_.empty()) {
+		Object *task = cancellations_.front();
+		cancellations_.pop_front();
+		cancel_now(task);
+		vm_.release_object(task);
+	}
+	while (!timers_.empty() && timers_.begin()->first <= time_) {
+		Object *task = timers_.begin()->second;
+		settle(task, false, {});
+		remove_timer(task);
+	}
+	while (!ready_.empty()) {
+		Slot frame;
+		frame.p = ready_.front();
+		ready_.pop_front();
+		auto *task = static_cast<Object *>(frame.p);
+		const auto &methods = vm_.module().classes[task->klass].methods;
+		if (RESUME < methods.size()) vm_.call_function(methods[RESUME], &frame, 1, nullptr);
+		vm_.release_object(task);
+	}
+	draining_ = false;
+}
+
+double TaskScheduler::next_delay() const {
+	if (!ready_.empty() || !cancellations_.empty()) return 0;
+	return timers_.empty() ? -1 : std::max(0.0, timers_.begin()->first - time_);
+}
+
+} // namespace vm
+} // namespace kas3

@@ -1,0 +1,114 @@
+#include "interpreter.h"
+
+#include "async_protocol.h"
+#include "task_scheduler.h"
+
+#include <cmath>
+#include <chrono>
+#include <thread>
+
+namespace kas3 {
+namespace vm {
+
+using namespace ir::async_protocol;
+
+Slot Interpreter::cancelled_value() {
+	for (uint32_t i = 0; i < module_.classes.size(); ++i) {
+		if (module_.classes[i].name == "kumikae.concurrent.Cancelled") {
+			if (Object *token = object_new(library_, i)) return any::object(token);
+			break;
+		}
+	}
+	return any::undefined();
+}
+
+TaskScheduler &Interpreter::task_scheduler() {
+	if (!tasks_) {
+		tasks_ = std::make_unique<TaskScheduler>(*this);
+		last_task_tick_ = host_.clock.elapsed();
+	}
+	return *tasks_;
+}
+
+void Interpreter::settle_task(Object *p_task, bool p_failed, Slot p_value) {
+	task_scheduler().settle(p_task, p_failed, p_value);
+}
+
+void Interpreter::finish_standalone_tasks() {
+	for (double delay = next_task_delay(); delay >= 0; delay = next_task_delay()) {
+		if (delay > 0) std::this_thread::sleep_for(std::chrono::duration<double>(delay));
+		drain_tasks();
+	}
+}
+
+void Interpreter::drain_tasks(double p_time_scale) {
+	if (!tasks_) return;
+	const double now = host_.clock.elapsed();
+	const double seconds = (now - last_task_tick_) * 0.001 * p_time_scale;
+	last_task_tick_ = now;
+	tasks_->drain(seconds);
+}
+
+double Interpreter::next_task_delay() const {
+	return tasks_ ? tasks_->next_delay() : -1;
+}
+
+void Interpreter::task_op(const ir::Function &p_function, const ir::Instruction &p_in) {
+	using ir::Kind;
+	using ir::Op;
+	Slot *r = stack_.data() + frames_.back().base;
+	const bool reads = p_in.op == Op::TaskRead || p_in.op == Op::TaskWait;
+	auto task_at = [&](uint32_t index) -> Object * {
+		auto *object = static_cast<Object *>(r[index].p);
+		if (object && p_function.registers[index] == Kind::Obj) {
+			const auto &fields = module_.classes[object->klass].fields;
+			if (fields.size() > ERROR && fields[STATUS].kind == Kind::I32 && fields[ERROR].kind == Kind::Any) return object;
+		}
+		raise(module_.type_error_class, "Expected a Task.");
+		return nullptr;
+	};
+	Object *task = task_at(reads ? p_in.b : p_in.a);
+	Object *child = task && reads ? task_at(p_in.c) : nullptr;
+	if (!task || (reads && !child)) return;
+	task_scheduler();
+	switch (p_in.op) {
+		case Op::TaskWait:
+			r[p_in.a].bits = 0;
+			r[p_in.a].b = tasks_->wait(task, child);
+			break;
+		case Op::TaskRead:
+			if (tasks_->take_cancellation(task)) {
+				pending_ = cancelled_value();
+				failing_ = true;
+			} else if (own_field(child, STATUS).i == FAILED) {
+				pending_ = share(Kind::Any, own_field(child, ERROR));
+				failing_ = true;
+			} else if (own_field(child, STATUS).i != FULFILLED) {
+				raise(module_.error_class, "The awaited task has not completed.");
+			} else if (p_in.a != ir::NONE) {
+				const auto kind = p_function.registers[p_in.a];
+				if (kind != module_.classes[child->klass].fields[RESULT].kind) raise(module_.type_error_class, "Unexpected task result type.");
+				else put(kind, r[p_in.a], share(kind, own_field(child, RESULT)));
+			}
+			break;
+		case Op::TaskComplete:
+			if (p_in.b != ir::NONE && p_function.registers[p_in.b] != module_.classes[task->klass].fields[RESULT].kind) {
+				raise(module_.type_error_class, "Unexpected task result type.");
+				break;
+			}
+			tasks_->settle(task, false, p_in.b == ir::NONE ? Slot{} : r[p_in.b]);
+			break;
+		case Op::TaskFail:
+			tasks_->settle(task, true, r[p_in.b]);
+			break;
+		case Op::TaskDelay:
+			if (!std::isfinite(r[p_in.b].d)) raise(module_.range_error_class, "Task.delay requires a finite duration.");
+			else tasks_->delay(task, r[p_in.b].d);
+			break;
+		default:
+			tasks_->cancel(task);
+	}
+}
+
+} // namespace vm
+} // namespace kas3
