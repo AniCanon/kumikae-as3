@@ -1,4 +1,5 @@
 #include "lower_tasks.h"
+#include "lower_calls.h"
 #include "async_protocol.h"
 #include "lower_sequences.h"
 #include "lower_streams.h"
@@ -98,6 +99,19 @@ uint32_t Tasks::await(Expr *p_operand, const Type *p_result, uint32_t p_position
 		l_.refuse(p_position, "awaiting this value");
 		return l_.default_value(Kind::Any, p_position);
 	}
+	if (p_operand->kind == NodeKind::Call) {
+		auto *call = static_cast<Call *>(p_operand);
+		Symbol *symbol = l_.callee_symbol(call->callee);
+		if (symbol && symbol->node && symbol->node->kind == NodeKind::FunctionDecl) {
+			auto found = l_.ready_bodies_.find(static_cast<FunctionDecl *>(symbol->node));
+			if (found != l_.ready_bodies_.end()) {
+				const uint32_t result = Calls(l_).script_call(call, symbol, found->second, p_result);
+				// The transform replaces b with the active frame. A childless read only checks cancellation.
+				l_.emit(Op::TaskRead, p_position, NONE, result, NONE);
+				return result;
+			}
+		}
+	}
 	const uint32_t child = l_.reg(Kind::Obj);
 	if (signal) {
 		l_.vector_class(l_.compilation_.instance_type(l_.array_)); // Multiple emitted arguments arrive as an Array.
@@ -129,6 +143,11 @@ void Tasks::finish(FunctionDecl *p_decl) {
 	if (l_.result_type_->kind == Type::Stream) {
 		Streams(l_).finish(p_decl);
 		return;
+	}
+	if (auto it = l_.ready_bodies_.find(p_decl); it != l_.ready_bodies_.end()) {
+		auto &body = l_.module_.functions[it->second];
+		body = l_.fn();
+		body.name += "$immediate";
 	}
 	const uint32_t klass = base(l_.compilation_.task_type(l_.result_type_));
 	const std::string_view source = l_.unit_->source.text();

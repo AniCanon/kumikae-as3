@@ -252,7 +252,7 @@ uint32_t Calls::trace_call(Call *p_call) {
 }
 
 // A function or method of the program itself.
-uint32_t Calls::script_call(Call *p_call, Symbol *p_symbol, uint32_t p_function) {
+uint32_t Calls::script_call(Call *p_call, Symbol *p_symbol, uint32_t p_function, const Type *p_immediate) {
 	Expr *callee = p_call->callee;
 	uint32_t position = p_call->offset;
 	FunctionDecl *decl = static_cast<FunctionDecl *>(p_symbol->node);
@@ -282,7 +282,9 @@ uint32_t Calls::script_call(Call *p_call, Symbol *p_symbol, uint32_t p_function)
 		l_.emit(Op::NullCheck, position, list[0]); // After the arguments.
 	}
 	Kind kind = Kind::Void;
-	uint32_t out = call_result(p_symbol, position, &kind);
+	uint32_t out;
+	if (p_immediate && l_.kind_of(p_immediate, &kind)) out = l_.reg(kind);
+	else out = call_result(p_symbol, position, &kind);
 	if (direct) {
 		l_.emit(Op::Call, position, out, p_function, l_.arguments(std::move(list)));
 	} else {

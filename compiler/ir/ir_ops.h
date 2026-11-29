@@ -208,7 +208,7 @@ inline bool is_held(Kind p_kind) {
 	/* Post copies the request and returns a uint ID. Drain delivers ready callbacks on the owner. */ \
 	X(WorkerPost, "RRR") X(WorkerDrain, "R--") X(WorkerClose, "R--") \
 	/* A continuation registers only when its child is still pending. Read rethrows at the await. */ \
-	X(TaskWait, "RRR") X(TaskRead, "rRR") X(TaskComplete, "Rr-") X(TaskFail, "RR-") X(TaskDelay, "RR-") X(TaskCancel, "R--") \
+	X(TaskWait, "RRR") X(TaskRead, "rRr") X(TaskComplete, "Rr-") X(TaskFail, "RR-") X(TaskDelay, "RR-") X(TaskCancel, "R--") \
 	/* Register a one-shot Godot Signal and attach a frame to its Godot owner. */ \
 	X(TaskSignal, "RR-") X(TaskOwn, "RR-") \
 	/* Join a typed vector of tasks, preserving either input order or first completion. */ \

@@ -108,7 +108,8 @@ bool instruction_valid(const Module &p_module, const Function &p_fn, const Instr
 		case Op::TaskWait:
 			return p_fn.registers[p_in.a] == Kind::Bool && p_fn.registers[p_in.b] == Kind::Obj && p_fn.registers[p_in.c] == Kind::Obj;
 		case Op::TaskRead:
-			return p_fn.registers[p_in.b] == Kind::Obj && p_fn.registers[p_in.c] == Kind::Obj;
+			return p_fn.registers[p_in.b] == Kind::Obj &&
+					(p_in.c == NONE ? p_in.a == NONE : p_fn.registers[p_in.c] == Kind::Obj);
 		case Op::TaskFail:
 			return p_fn.registers[p_in.a] == Kind::Obj && p_fn.registers[p_in.b] == Kind::Any;
 		case Op::TaskDelay:

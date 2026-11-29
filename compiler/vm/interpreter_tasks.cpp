@@ -84,8 +84,16 @@ void Interpreter::task_op(const ir::Function &p_function, const ir::Instruction 
 		return nullptr;
 	};
 	Object *task = task_at(reads ? p_in.b : p_in.a);
-	Object *child = task && reads ? task_at(p_in.c) : nullptr;
-	if (!task || (reads && !child)) return;
+	const bool has_child = reads && p_in.c != ir::NONE;
+	Object *child = task && has_child ? task_at(p_in.c) : nullptr;
+	if (!task || (has_child && !child)) return;
+	if (p_in.op == Op::TaskRead && !child) {
+		if (tasks_ && tasks_->take_cancellation(task)) {
+			pending_ = cancelled_value();
+			failing_ = true;
+		}
+		return;
+	}
 	task_scheduler();
 	switch (p_in.op) {
 		case Op::TaskWait:

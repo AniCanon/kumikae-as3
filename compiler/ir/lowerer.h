@@ -53,6 +53,7 @@ class Lowerer {
 	std::unordered_map<const Type *, uint32_t> task_classes_;
 	std::unordered_map<const Type *, uint32_t> sequence_classes_;
 	std::unordered_map<const Type *, uint32_t> vector_classes_; // The class made for each Vector.<T> met.
+	std::unordered_map<const FunctionDecl *, uint32_t> ready_bodies_;
 	std::unordered_map<const FunctionDecl *, uint32_t> functions_; // Every function of the program, by declaration.
 	std::unordered_map<const Symbol *, uint32_t> fields_; // Instance fields: the slot.
 	std::unordered_map<const Symbol *, uint32_t> globals_; // Static fields and package variables.
