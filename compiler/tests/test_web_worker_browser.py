@@ -1,6 +1,7 @@
 """Export the real worker mailbox scene and check its callbacks in a headless Chromium browser."""
 import argparse
 import functools
+import json
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 import queue
@@ -12,20 +13,22 @@ import threading
 from test_web_export import check_process
 
 
-def export(godot, project, destination, side_module, worker_js, debug=False):
+def export(godot, project, destination, side_module, worker_js, debug=False, scripts=None, scene="worker_mailbox.tscn"):
     fixture = Path(__file__).parent / "godot_project"
     (project / ".godot").mkdir(parents=True)
     (project / ".godot/extension_list.cfg").write_text("res://kas3.gdextension\n")
     (project / "bin/web").mkdir(parents=True)
-    for name in ("WorkerDelivery.as", "worker_mailbox.gd", "worker_mailbox.tscn", "kas3.gdextension"):
-        shutil.copy2(fixture / name, project)
+    if scripts is None:
+        scripts = [fixture / name for name in ("WorkerDelivery.as", "worker_mailbox.gd", scene)]
+    for path in [*scripts, fixture / "kas3.gdextension"]:
+        shutil.copy2(path, project)
     for path in (fixture / "bin").iterdir():
         if path.is_file():
             shutil.copy2(path, project / "bin")
     shutil.copy2(side_module, project / "bin/web/libkas3_godot.wasm")
     shutil.copy2(worker_js, project / "bin/web/kas3_worker.js")
     (project / "project.godot").write_text(
-        'config_version=5\n[application]\nconfig/name="Worker mailbox"\nrun/main_scene="res://worker_mailbox.tscn"\n'
+        f'config_version=5\n[application]\nconfig/name="Worker test"\nrun/main_scene="res://{scene}"\n'
         '[rendering]\nrenderer/rendering_method="gl_compatibility"\n')
     (project / "export_presets.cfg").write_text(
         '[preset.0]\nname="Web"\nplatform="Web"\nexport_filter="all_resources"\ninclude_filter="*.as"\nexclude_filter=""\n'
@@ -35,7 +38,7 @@ def export(godot, project, destination, side_module, worker_js, debug=False):
         check_process(done)
 
 
-def browser_check(chrome, destination, profile):
+def browser_report(chrome, destination, profile, marker):
     result = queue.Queue()
 
     class ResultServer(SimpleHTTPRequestHandler):
@@ -56,8 +59,8 @@ def browser_check(chrome, destination, profile):
     observer = """<script>const log = console.log; console.log = (...args) => {
         log(...args);
         const line = args.join(' ');
-        if (line.includes('WORKER_MAILBOX')) fetch('/result', {method:'POST', body:line});
-    };</script>"""
+        if (line.includes(MARKER)) fetch('/result', {method:'POST', body:line});
+    };</script>""".replace("MARKER", json.dumps(marker))
     page.write_text(page.read_text().replace("<head>", "<head>" + observer, 1))
     handler = functools.partial(ResultServer, directory=str(destination))
     with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server:
@@ -68,9 +71,7 @@ def browser_check(chrome, destination, profile):
                                     f"http://127.0.0.1:{server.server_port}/index.html"],
                                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         try:
-            line = result.get(timeout=90)
-            print(line)
-            assert "WORKER_MAILBOX ok=true" in line and "image=false shared=false transfer=true" in line, line
+            return result.get(timeout=90)
         finally:
             process.terminate()
             try:
@@ -94,4 +95,6 @@ if __name__ == "__main__":
         root = Path(temp)
         (root / "export").mkdir()
         export(args.godot, root / "game", root / "export", args.side_module, args.worker_js, args.debug)
-        browser_check(args.chrome, root / "export", root / "profile")
+        line = browser_report(args.chrome, root / "export", root / "profile", "WORKER_MAILBOX")
+        print(line)
+        assert "WORKER_MAILBOX ok=true" in line and "image=false shared=false transfer=true" in line, line

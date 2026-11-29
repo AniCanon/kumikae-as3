@@ -3756,9 +3756,10 @@ static void test_counted_loop_steps() {
 		vm::Slot regs[12]{};
 		regs[0].i = INT32_MAX;
 		regs[1].i = INT32_MIN + 1;
-		CHECK_EQ(step->advance(regs), 5u);
+		uint32_t countdown = 100;
+		CHECK_EQ(step->advance(regs, module, false, countdown), 5u);
 		CHECK_EQ(regs[0].i, INT32_MIN);
-		CHECK_EQ(step->advance(regs), 12u);
+		CHECK_EQ(step->advance(regs, module, false, countdown), 12u);
 	}
 	for (const auto &[pc, reader] : { std::pair<int, int>{ 1, 7 }, { 8, 4 }, { 9, 5 }, { 10, 3 } }) {
 		module.functions[0] = fn;
