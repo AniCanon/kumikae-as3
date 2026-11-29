@@ -11,15 +11,15 @@ func _ready() -> void:
 
 func _process(_delta: float) -> void:
 	frame += 1
-	if probe.failures == 1 and probe.replies == 1:
+	if probe.failures == 1 and probe.replies == 1 and probe.jobResult == 42:
 		quiet_frames += 1
 	if quiet_frames < 3 and frame < 600:
 		return
 	var trace: String = probe.errorTrace if probe.errorTrace != null else ""
 	var located := trace.contains("MailboxHandler/failRequest()") and trace.contains("MailboxHandler/onMessage()") and trace.contains("WorkerDelivery.as:")
-	var ok := bool(delivered_later and probe.firstID == 1 and probe.failedID == 1 and probe.secondID == 2 and probe.replyID == 2 and probe.failures == 1 and probe.replies == 1 and probe.copied and probe.closed and located)
-	print("WORKER_MAILBOX ok=%s failed_id=%d reply_id=%d failures=%d replies=%d copy=%s closed=%s source=%s" %
-			[ok, probe.failedID, probe.replyID, probe.failures, probe.replies, probe.copied, probe.closed, located])
+	var ok := bool(delivered_later and probe.firstID == 1 and probe.failedID == 1 and probe.secondID == 2 and probe.replyID == 2 and probe.failures == 1 and probe.replies == 1 and probe.copied and probe.closed and located and probe.jobError and probe.jobResult == 42)
+	print("WORKER_MAILBOX ok=%s failed_id=%d reply_id=%d failures=%d replies=%d copy=%s closed=%s source=%s job=%d" %
+			[ok, probe.failedID, probe.replyID, probe.failures, probe.replies, probe.copied, probe.closed, located, probe.jobResult])
 	if not ok:
 		print(trace)
 	get_tree().quit(0 if ok else 1)

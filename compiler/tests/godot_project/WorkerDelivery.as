@@ -14,10 +14,24 @@ package {
 		public var errorTrace:String;
 		public var copied:Boolean;
 		public var closed:Boolean;
+		public var jobResult:int;
+		public var jobError:Boolean;
+
+		private static function sum(a:int, b:int):int {
+			if (a < 0) throw new Error("job fixture failure");
+			return a + b;
+		}
+
+		private async function checkJobs():void {
+			try { await Task.run(sum, -1, 1); }
+			catch (e:Error) { jobError = e.message.indexOf("job fixture failure") >= 0; }
+			jobResult = await Task.run(sum, 17, 25);
+		}
 
 		public function startWork():void {
 			worker = new Worker.<WorkerPacket,WorkerPacket>(MailboxHandler, receive, fail);
 			firstID = worker.post(new WorkerPacket(-1));
+			checkJobs();
 		}
 
 		private function fail(id:uint, trace:String):void {

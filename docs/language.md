@@ -93,9 +93,9 @@ reaches the construct, with an error that says `is not supported by the interpre
 
 ## Additions to AS3
 
-### Checking sequence generators
+### Sequence generators
 
-`kas3c check` accepts synchronous generators. Write `Sequence.<T>` as the return type and
+Write `Sequence.<T>` as the return type of a synchronous generator and
 `yield` each value of type `T`. The type is available without an import.
 
 ```actionscript
@@ -115,8 +115,90 @@ A function becomes a generator when its own body contains a `yield`. In a genera
 `return;` ends the sequence. An ordinary function can forward an existing sequence with
 `return neighbours(cell);`. An interface can declare a method that returns `Sequence.<int>`.
 
-Execution still needs resumable frames. The interpreter and native compiler currently report
-`sequence generators require resumable frames` when they encounter a generator.
+Calling a generator creates the sequence. Its body first runs when the loop asks for a value.
+Leaving the loop through `break`, `return` or an exception runs the generator's pending `finally` blocks.
+The interpreter and generated C++ execute the same lowered control flow.
+
+### Async functions and streams
+
+An async function starts on the calling thread and returns a `Task` when it suspends or completes.
+Declare the result you want at the await site. An `async function score():int` gives its caller a
+`Task.<int>`. Tasks, streams and sequences are available without an import.
+
+```actionscript
+private async function score():int {
+    await Task.delay(0.25);
+    return 10;
+}
+
+private async function play():void {
+    try { trace(await score()); }
+    finally { trace("turn finished"); }
+}
+
+private async function waves():Stream.<int> {
+    yield 1;
+    await Task.delay(0.5);
+    yield 2;
+}
+
+private async function spawnWaves():void {
+    for each await (var wave:int in waves()) spawn(wave);
+}
+```
+
+`Task.delay(seconds)` uses game time. A task can have several awaiters. A failed child throws at
+the caller's `await`. Calling `task.cancel()` delivers `Cancelled` at a suspension point on the
+next drain. Catch `Cancelled` explicitly to handle it, or use `finally` for cleanup.
+
+| Operation | Result |
+| --- | --- |
+| `Task.run(work, ...args)` | A task for a synchronous named static or package function. The runtime copies the arguments into an isolated worker. |
+| `Task.all(tasks)` | Results in input order. The first observed failure cancels remaining work. |
+| `Task.any(tasks)` | The index of the first task to finish. Other tasks keep running. |
+
+### Persistent typed workers
+
+Import `kumikae.concurrent.Worker` when a game needs a dedicated message handler that retains state.
+Define the message contract as an ordinary AS3 interface. The runtime constructs the handler once and
+calls its `onMessage` method for each request in order.
+
+```actionscript
+package {
+    import kumikae.concurrent.Worker;
+
+    public class Scores {
+        private var worker:Worker.<int,int>;
+
+        public function start():void {
+            worker = new Worker.<int,int>(Counter, onReply, onFailure);
+            worker.post(3);   // request 1, reply 3
+            worker.post(5);   // request 2, reply 8
+        }
+
+        private function onReply(id:uint, total:int):void { trace(id, total); }
+        private function onFailure(id:uint, stack:String):void { trace(id, stack); }
+        public function finish():void { worker.close(); }
+    }
+}
+
+interface ICounter { function onMessage(amount:int):int; }
+class Counter implements ICounter {
+    private var total:int;
+    public function onMessage(amount:int):int { total += amount; return total; }
+}
+```
+
+`post` returns the request ID immediately. Messages and replies cross heaps as snapshots. Repeated
+references within one snapshot retain their identity. A thrown handler error goes to the failure
+callback with that ID and the AS3 stack. The next request can still use the same handler.
+`close()` rejects new posts and lets accepted requests finish. Godot delivers callbacks on the
+owner thread during the game frame. A standalone host can call `drain()` to deliver ready replies.
+
+The desktop extension hosts the worker on a native thread. A Web export with GDExtension support
+and thread support turned off uses a dedicated browser Worker with its own Wasm instance. The
+exporter packs the matching `bin/web/kas3_worker.js` when the game's compiled program uses workers.
+This path runs without cross-origin isolation.
 
 ### Fixed-length typed arrays
 

@@ -95,12 +95,9 @@ state of the project changes.
 1. **Run signed native builds on iOS and Android hardware, and extend native export to Windows and Linux.**
 2. **Hot reload for native code.**
 3. **Godot's larger values inline:** `Vector3`, `Color` and the rest in vectors, fields and parameters.
-4. **Concurrency.** The checker accepts synchronous sequence generators. Their next step is lazy
-   execution and cleanup on early loop exit in both the interpreter and native code. Measure
-   allocations per yielded element and keep the AS3 source position when a generator suspends.
-   Async functions, streams and isolated workers follow. For workers, measure main-thread frame gaps
-   and time through delivery of the result. A worker failure should identify the request and keep
-   the AS3 stack from the worker. [Sequence syntax](language.md#checking-sequence-generators).
+4. **Concurrency performance.** Measure frame gaps, request-to-callback latency, job throughput
+   and allocations against equivalent C# workloads. Separate first-worker startup from steady-state
+   message delivery. [Concurrency APIs](language.md#persistent-typed-workers).
 5. **A restart action in the IDE,** to go with hot reload.
 6. **Debugger.** Set breakpoints and step from Rider, in the editor and on a device. For a suspended
    call, inspect its locals and step to the line reached after `yield` or `await`. When a worker

@@ -88,7 +88,10 @@ void TaskScheduler::cancel_now(Object *p_task) {
 	if (waiting != waiting_.end()) {
 		auto list = waiters_.find(waiting->second.child);
 		list->second.erase(waiting->second.position);
-		if (list->second.empty()) waiters_.erase(list);
+		if (list->second.empty()) {
+			waiters_.erase(list);
+			if (signals_.count(waiting->second.child)) cancel(waiting->second.child);
+		}
 		vm_.release_object(waiting->second.child);
 		waiting_.erase(waiting);
 		ready_.push_back(p_task); // TaskRead in the resumed frame delivers Cancelled and runs finally.
