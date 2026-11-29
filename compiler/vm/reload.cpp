@@ -485,6 +485,25 @@ bool Reload::keep_containers(const ir::Module &p_old, const std::vector<uint8_t>
 	for (uint32_t i = 0; i < r_new->classes.size(); ++i) {
 		named.emplace(r_new->classes[i].name, i);
 	}
+	// A source edit can remove the last declaration returning a given Task type. Values of it
+	// still held by live code keep the result/error layout; none resumes the removed frame body.
+	bool added_task = false;
+	for (uint32_t i = 0; i < p_live.size(); ++i) {
+		const ir::Class &before = p_old.classes[i];
+		if (!p_live[i] || before.base != ir::NONE || before.fields.size() <= ir::async_protocol::ERROR ||
+				before.fields[0].name != "$status" || named.count(before.name)) continue;
+		ir::Class base;
+		base.name = before.name;
+		base.fields = before.fields;
+		for (auto &field : base.fields) {
+			if (field.klass == ir::NONE) continue;
+			const auto target = named.find(p_old.classes[field.klass].name);
+			field.klass = target == named.end() ? ir::NONE : target->second;
+		}
+		named.emplace(base.name, static_cast<uint32_t>(r_new->classes.size()));
+		r_new->classes.push_back(std::move(base));
+		added_task = true;
+	}
 	std::vector<uint8_t> needed(p_old.classes.size());
 	std::vector<uint32_t> pending;
 	for (uint32_t i = 0; i < p_live.size() && i < needed.size(); ++i) {
@@ -527,7 +546,7 @@ bool Reload::keep_containers(const ir::Module &p_old, const std::vector<uint8_t>
 			}
 		}
 	} while (named.size() != previous);
-	return named.size() != initial;
+	return added_task || named.size() != initial;
 }
 
 uint32_t Reload::function(uint32_t p_old) const {
