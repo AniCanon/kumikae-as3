@@ -1,4 +1,4 @@
-package app.anicanon.kumikae.as3.language
+package app.anicanon.kumikae.as3.language.lsp4ij
 
 import com.intellij.codeInsight.intention.IntentionAction
 import com.intellij.lang.annotation.AnnotationHolder

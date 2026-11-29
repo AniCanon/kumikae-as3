@@ -1,4 +1,4 @@
-package app.anicanon.kumikae.as3.language
+package app.anicanon.kumikae.as3.language.lsp4ij
 
 import com.intellij.openapi.application.ReadAction
 import com.intellij.openapi.editor.Document

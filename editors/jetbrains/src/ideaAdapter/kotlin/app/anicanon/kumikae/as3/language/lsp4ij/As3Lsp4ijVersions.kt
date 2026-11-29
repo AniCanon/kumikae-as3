@@ -1,5 +1,6 @@
-package app.anicanon.kumikae.as3.language
+package app.anicanon.kumikae.as3.language.lsp4ij
 
+import com.intellij.openapi.components.Service
 import com.redhat.devtools.lsp4ij.client.features.LSPClientFeatures
 import com.redhat.devtools.lsp4ij.server.DefaultLauncherBuilder
 import org.eclipse.lsp4j.DidChangeTextDocumentParams
@@ -15,6 +16,7 @@ import java.util.concurrent.ConcurrentHashMap
  * The version of each open document last sent to the server, read from the messages themselves: LSP4IJ
  * keeps its own count to itself. A publication for another version is not for the text LSP4IJ has.
  */
+@Service(Service.Level.PROJECT)
 internal class SentVersions {
     private val sent = ConcurrentHashMap<String, Int>()
 

@@ -18,14 +18,15 @@ rules hold across all three:
 
 | Path | Holds |
 |---|---|
-| `src/main/kotlin/.../language/` | The language clients, the local lexer, and typing help |
+| `src/main/kotlin/.../language/` | The native Rider client, shared server configuration, local lexer, and typing help |
+| `src/ideaAdapter/` | The IntelliJ IDEA client and its optional LSP4IJ module descriptor |
 | `src/main/kotlin/.../project/` | The project wizard, file templates, game targets, and the Game view |
 | `src/main/kotlin/.../run/` | Run configurations and destinations for Godot desktop, iOS and Android |
 | `src/main/kotlin/.../testing/` | The AS3 Tests run configuration, gutter actions and result tree |
 | `src/main/kotlin/.../settings/`, `.../scene/` | The `project.godot`, artwork gallery, GDScript overview and scene editors |
 | `src/main/kotlin/.../panel/` | The Devices tool window (device catalog, iOS and Android views) |
 | `src/main/kotlin/.../ui/` | The Compose host and the shared composables |
-| `src/main/resources/META-INF/` | `plugin.xml` and the optional descriptors for Rider and IntelliJ IDEA |
+| `src/main/resources/META-INF/` | `plugin.xml` and the optional descriptor for Rider |
 | `core/` | The Simulator service. Plain Kotlin with no IDE imports. Also the standalone `kumikae-simulator` program |
 | `native/SimulatorBridge/` | The Swift helper that reads Simulator and Android emulator displays and sends iOS input |
 | `simulator.py`, `tests/` | The command-line client and its tests |
@@ -50,11 +51,11 @@ Both IDEs talk to the same `kas3c lsp`. The descriptors keep the two clients apa
 |---|---|---|
 | `plugin.xml` | Always | The file type, typing help, project tools and the Simulator panel |
 | `as3-rider.xml` | In Rider | Rider's own LSP client (`As3LspSupportProvider`) |
-| `as3-lsp4ij.xml`, `as3-idea-lsp4ij.xml` | With LSP4IJ installed, the second only in IntelliJ IDEA | The LSP4IJ server, parameter help and outline |
+| `kumikae.as3.lsp4ij.xml` | In IntelliJ IDEA with LSP4IJ installed | The LSP4IJ server, parameter help and outline |
 
-The main descriptor declares LSP4IJ as optional so Marketplace can resolve it during verification.
-Rider never loads an LSP4IJ class, even when that plugin is installed, and IntelliJ IDEA never loads a
-class of Rider's client. An IntelliJ IDEA project without LSP4IJ gets one notification when an AS3 file
+The IDEA adapter declares its LSP4IJ dependency in an optional content module. Its own class loader
+uses the protocol types supplied by LSP4IJ. Rider uses the types shipped with the IDE, including when
+LSP4IJ is installed for another language. An IntelliJ IDEA project without LSP4IJ gets one notification when an AS3 file
 opens. The listener that shows it imports no client class, so a missing dependency can't break typing
 help.
 

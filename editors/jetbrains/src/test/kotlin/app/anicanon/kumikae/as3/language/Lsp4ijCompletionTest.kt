@@ -1,5 +1,7 @@
 package app.anicanon.kumikae.as3.language
 
+import app.anicanon.kumikae.as3.language.lsp4ij.As3Lsp4ijFactory
+import app.anicanon.kumikae.as3.language.lsp4ij.selectCompletionEdit
 import org.eclipse.lsp4j.ClientCapabilities
 import org.eclipse.lsp4j.InitializeParams
 import org.eclipse.lsp4j.InsertReplaceEdit

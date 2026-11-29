@@ -1,5 +1,8 @@
 package app.anicanon.kumikae.as3.language
 
+import app.anicanon.kumikae.as3.language.lsp4ij.As3Lsp4ijDiagnostics
+import app.anicanon.kumikae.as3.language.lsp4ij.SentVersions
+import app.anicanon.kumikae.as3.language.lsp4ij.diagnosticRangeFits
 import com.intellij.lang.annotation.AnnotationBuilder
 import com.intellij.lang.annotation.AnnotationHolder
 import com.intellij.openapi.editor.impl.DocumentImpl

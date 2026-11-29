@@ -118,6 +118,20 @@ intellijPlatformTesting.runIde.register("runRiderWithoutLsp4ij") {
     plugins { disablePlugin("com.redhat.devtools.lsp4ij") }
 }
 
+// LSP4IJ supplies its own LSP4J classes. Keep the IDEA adapter out of the native Rider client's loader.
+val ideaAdapter = sourceSets.create("ideaAdapter") {
+    compileClasspath += sourceSets.main.get().compileClasspath
+}
+kotlin.target.compilations.named(ideaAdapter.name) { associateWith(kotlin.target.compilations.getByName("main")) }
+kotlin.target.compilations.named("test") { associateWith(kotlin.target.compilations.getByName(ideaAdapter.name)) }
+val ideaAdapterJar = tasks.register<Jar>("ideaAdapterJar") {
+    archiveFileName = "kumikae.as3.lsp4ij.jar"
+    from(ideaAdapter.output)
+}
+tasks.withType<PrepareSandboxTask>().configureEach {
+    from(ideaAdapterJar) { into("${intellijPlatform.projectName.get()}/lib/modules") }
+}
+
 tasks.test { useJUnitPlatform() }
 
 // Opt-in UI probe is a second plugin, never part of the distributable plugin ZIP.

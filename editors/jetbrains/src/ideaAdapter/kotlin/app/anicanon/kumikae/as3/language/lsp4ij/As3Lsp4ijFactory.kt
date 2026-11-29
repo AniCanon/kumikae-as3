@@ -1,5 +1,8 @@
-package app.anicanon.kumikae.as3.language
+package app.anicanon.kumikae.as3.language.lsp4ij
 
+import app.anicanon.kumikae.as3.language.As3ProjectLanguageService
+import app.anicanon.kumikae.as3.language.serverCommandLine
+import app.anicanon.kumikae.as3.language.serverOptions
 import com.intellij.ide.util.PropertiesComponent
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.VirtualFile
@@ -44,7 +47,7 @@ class As3Lsp4ijFactory :
         PropertiesComponent.getInstance(project).setValue(ENABLED, enabled, true)
     }
 
-    private fun sentVersions(project: Project) = project.getService(As3ProjectLanguageService::class.java).sentVersions
+    private fun sentVersions(project: Project) = project.getService(SentVersions::class.java)
 
     private companion object {
         const val ENABLED = "kumikae.as3.lsp4ij.enabled"
