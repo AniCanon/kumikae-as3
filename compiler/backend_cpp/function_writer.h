@@ -246,6 +246,7 @@ class FunctionWriter {
 	void instruction(const ir::Instruction &p_in);
 	bool simple(const ir::Instruction &p_in); // function_simple.cpp: arithmetic, conversions, comparisons.
 	bool constant(const ir::Instruction &p_in);
+	bool task_read(const ir::Instruction &p_in);
 	bool object(const ir::Instruction &p_in); // function_objects.cpp: fields, globals, classes.
 	bool flow(const ir::Instruction &p_in); // Jumps, returns, throws.
 	bool call(const ir::Instruction &p_in); // function_calls.cpp
