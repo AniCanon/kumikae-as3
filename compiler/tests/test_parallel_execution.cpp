@@ -8,7 +8,35 @@
 
 using namespace kas3;
 
+static void unrelated_capture_is_ignored() {
+	ir::Module module;
+	ir::Class lexical;
+	lexical.name = "make$environment";
+	lexical.fields = { { "$outer", ir::Kind::Obj }, { "other", ir::Kind::Obj } };
+	ir::Class unrelated;
+	unrelated.name = "Player$environment";
+	unrelated.fields = { { "$outer", ir::Kind::Obj } };
+	ir::Class inner;
+	inner.name = "make/nested$environment";
+	inner.fields = { { "$outer", ir::Kind::Obj, 0 } };
+	module.classes = { lexical, unrelated, inner };
+	vm::StandaloneOutput output;
+	vm::Interpreter owner(module, output);
+	vm::Object *env = vm::new_object(0, 2, owner.heap().list_for(0));
+	vm::field(lexical, env, 1).p = vm::new_object(1, 1, owner.heap().list_for(1));
+	const auto captured = vm::capture_environment(module, env);
+	CHECK_EQ(captured.fields.size(), size_t(2));
+	CHECK_EQ(captured.fields[1].klass, ir::NONE);
+	vm::Object *nested = vm::new_object(2, 1, owner.heap().list_for(2));
+	vm::field(inner, nested, 0).p = env;
+	const auto nested_capture = vm::capture_environment(module, nested);
+	CHECK_EQ(nested_capture.fields[0].klass, 0u);
+	CHECK_EQ(nested_capture.fields[0].fields[1].klass, ir::NONE);
+	owner.release_object(nested);
+}
+
 int main() {
+	unrelated_capture_is_ignored();
 	Compilation compilation;
 	compilation.add("Kernel.as", R"AS(package {
 		import kumikae.concurrent.AtomicInt;

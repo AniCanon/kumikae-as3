@@ -5,14 +5,14 @@ namespace vm {
 namespace {
 
 bool environment(const ir::Class &p_type) {
-	return !p_type.fields.empty() && p_type.fields[0].name == "$outer";
+	constexpr std::string_view suffix = "$environment";
+	return p_type.name.size() >= suffix.size() && p_type.name.compare(p_type.name.size() - suffix.size(), suffix.size(), suffix) == 0 &&
+			!p_type.fields.empty() && p_type.fields[0].name == "$outer" && p_type.fields[0].kind == ir::Kind::Obj;
 }
 
-} // namespace
-
-ParallelCapture capture_environment(const ir::Module &p_module, Object *p_object) {
+ParallelCapture capture(const ir::Module &p_module, Object *p_object, bool p_lexical) {
 	ParallelCapture snapshot;
-	if (!p_object) return snapshot;
+	if (!p_object || p_object->klass >= p_module.classes.size()) return snapshot;
 	const auto &type = p_module.classes[p_object->klass];
 	if (type.name == ATOMIC_CLASS && atomic_cell(p_object)) {
 		snapshot.klass = p_object->klass;
@@ -22,20 +22,30 @@ ParallelCapture capture_environment(const ir::Module &p_module, Object *p_object
 		snapshot.klass = p_object->klass;
 		snapshot.places = vector->places;
 		snapshot.length = vector->length;
-	} else if (environment(type)) {
+	} else if (p_lexical && environment(type)) {
 		snapshot.klass = p_object->klass;
 		snapshot.fields.resize(type.fields.size());
 		for (uint32_t i = 0; i < type.fields.size(); ++i) {
 			const auto &f = type.fields[i];
 			const auto value = field(type, p_object, i);
 			if (f.kind == ir::Kind::Obj && f.name != "$this") {
-				snapshot.fields[i] = capture_environment(p_module, static_cast<Object *>(value.p));
+				auto *held = static_cast<Object *>(value.p);
+				// The lowerer creates the enclosing lexical class first and records it on the $outer field.
+				// Other captured objects can be unrelated to this particular callback, even if their fields look alike.
+				const bool outer = i == 0 && held && held->klass == f.klass && f.klass < p_object->klass;
+				snapshot.fields[i] = capture(p_module, held, outer);
 			} else if (!ir::is_held(f.kind)) {
 				snapshot.fields[i].scalar = value;
 			}
 		}
 	}
 	return snapshot;
+}
+
+} // namespace
+
+ParallelCapture capture_environment(const ir::Module &p_module, Object *p_object) {
+	return capture(p_module, p_object, true);
 }
 
 Object *restore_environment(Heap &p_heap, const ParallelCapture &p_capture) {
