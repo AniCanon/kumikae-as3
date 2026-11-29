@@ -11,7 +11,7 @@ from its synchronous path gives the caller the typed result. Before entering a p
 registering a scoped child or waiting, it allocates the Task, saves only the live registers and
 continues at that instruction. An uncaught synchronous error becomes a failed Task so the caller's
 await checks cancellation and preserves the AS3 error trace. Godot-owned instance methods,
-calls with several possible targets, explicitly stored tasks, optional/rest arguments and untyped or engine results use
+explicitly stored tasks, optional/rest arguments and untyped or engine results can use
 the ordinary factory. Each exposed Task has its own identity.
 
 For a numeric or Boolean leaf that returns a constant, a parameter or simple arithmetic, the
@@ -24,8 +24,11 @@ A directly awaited typed method can use the same scalar or stack-first entry as 
 its implementation is known. A direct construction or a local with exactly one construction and no
 other write gives an exact receiver. For other typed receivers, the lowerer checks the class or
 interface dispatch slot on every assignable concrete script class in the module, including classes
-that only a scene or a dynamic `Class` value might construct. A differing slot target keeps normal
-dispatch. Arguments are evaluated before a null receiver throws, and a materialized Task keeps its
+that only a scene or a dynamic `Class` value might construct. When several implementations exist, an internal interface-table slot selects the matching entry
+on the actual receiver. This also handles calls declared on a base class. A slot whose targets all return
+simple scalars returns the typed value. A slot that can suspend returns either an immediate value or a
+Task. An implementation that needs the ordinary factory returns its Task through the same slot.
+Arguments are evaluated before a null receiver throws. A call whose Task is stored still uses its
 ordinary virtual call.
 
 These proofs last for one module. A hot reload rebuilds all dispatch tables and selects the entry

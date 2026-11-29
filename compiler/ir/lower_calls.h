@@ -23,7 +23,7 @@ class Calls {
 	std::optional<uint32_t> class_function(Call *p_call, Symbol *p_type);
 	uint32_t trace_call(Call *p_call);
 	friend class Tasks;
-	uint32_t script_call(Call *p_call, Symbol *p_symbol, uint32_t p_function, const Type *p_immediate = nullptr);
+	uint32_t script_call(Call *p_call, Symbol *p_symbol, uint32_t p_function, const Type *p_immediate = nullptr, Op p_dispatch = Op::Call);
 	uint32_t symbol_call(Call *p_call, Symbol *p_symbol, Kind p_want);
 	uint32_t written_value(Expr *p_value, Kind p_conversion, uint32_t p_position);
 

@@ -314,3 +314,12 @@ Run the native comparison from the repository root.
 python3 compiler/tests/bench/run_native_bench.py compiler/build --against /path/to/baseline/build --only MaterializedTasks.as --runs 16
 python3 compiler/tests/bench/run_native_bench.py compiler/build --against /path/to/baseline/build --only AwaitDispatch.as --runs 11
 ```
+
+`PolymorphicAwait.as` alternates two concrete implementations at the same class and interface
+call sites. Out of 400,000 directly awaited calls, 98 take a timer suspension. Thirteen alternating
+release process pairs after two warmup pairs on the same Apple M5 Pro compared the original
+dispatch at `096b71ca` with the await entries. The whole-process median was **54.99 to 27.00 ms**
+for generated AS3 and **94.75 to 59.38 ms** for the interpreter. Every process returned 51,587,712.
+A separate instrumented native run counted construction of the two callee Task classes, including
+reuse of pooled blocks. The count fell from 400,000 to 98. Run the paired native benchmark with
+`--only PolymorphicAwait.as --runs 13`.

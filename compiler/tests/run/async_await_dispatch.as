@@ -14,6 +14,16 @@ package {
 			var moved:IFetch = new First();
 			for each (moved in new <IFetch>[new Second()]) {}
 			trace(await moved.fetch(arg()));
+			var inspected:IFetch = new ArgumentCount();
+			trace("arguments", await through(inspected));
+			try { trace(await through(new Broken())); }
+			catch (problem:Error) {
+				var stack:String = problem.getStackTrace();
+				trace("failure", stack.indexOf("Broken/fetch()") >= 0, stack.indexOf("awaited at") >= 0);
+			}
+			var missing:IFetch;
+			try { trace(await through(missing)); }
+			catch (empty:TypeError) { trace("polymorphic null", empty.errorID, side); }
 			var absent:Only;
 			try { trace(await absent.read(arg())); }
 			catch (e:TypeError) { trace("null", e.errorID, side); }
@@ -32,3 +42,9 @@ class Second extends First {
 }
 class Only { public async function read(x:int):int { return x + 30; } }
 class Inherited extends Only {}
+class ArgumentCount extends First {
+	override public async function fetch(x:int):int { return arguments.length; }
+}
+class Broken extends First {
+	override public async function fetch(x:int):int { throw new Error("dispatch failure"); }
+}

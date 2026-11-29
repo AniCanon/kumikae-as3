@@ -252,7 +252,7 @@ uint32_t Calls::trace_call(Call *p_call) {
 }
 
 // A function or method of the program itself.
-uint32_t Calls::script_call(Call *p_call, Symbol *p_symbol, uint32_t p_function, const Type *p_immediate) {
+uint32_t Calls::script_call(Call *p_call, Symbol *p_symbol, uint32_t p_function, const Type *p_immediate, Op p_dispatch) {
 	Expr *callee = p_call->callee;
 	uint32_t position = p_call->offset;
 	FunctionDecl *decl = static_cast<FunctionDecl *>(p_symbol->node);
@@ -260,7 +260,7 @@ uint32_t Calls::script_call(Call *p_call, Symbol *p_symbol, uint32_t p_function,
 	bool direct = true;
 	bool on_another = false; // Called on something other than `this`: it may be missing.
 	if (p_symbol->kind == SymbolKind::Method && !p_symbol->is_static()) {
-		// A typed immediate result selects the statically bound async entry instead of its virtual Task factory.
+		// Direct awaits select their own function or interface-table entry.
 		direct = p_immediate || (p_symbol->modifiers & Modifiers::Private);
 		if (callee->kind == NodeKind::Member) {
 			Expr *object = static_cast<Member *>(callee)->object;
@@ -287,7 +287,7 @@ uint32_t Calls::script_call(Call *p_call, Symbol *p_symbol, uint32_t p_function,
 	if (p_immediate && l_.kind_of(p_immediate, &kind)) out = l_.reg(kind);
 	else out = call_result(p_symbol, position, &kind);
 	if (direct) {
-		l_.emit(Op::Call, position, out, p_function, l_.arguments(std::move(list)));
+		l_.emit(p_dispatch, position, out, p_function, l_.arguments(std::move(list)));
 	} else {
 		const uint32_t at = l_.emit(Op::CallVirtual, position, out, l_.slots_[decl], l_.arguments(std::move(list)));
 		uint32_t declared = NONE;

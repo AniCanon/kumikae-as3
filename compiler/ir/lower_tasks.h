@@ -7,10 +7,11 @@ namespace kas3 {
 namespace ir {
 
 class Tasks {
+	friend class AwaitDispatch;
 	Lowerer &l_;
 	void mark_child(Expr *p_expr);
 	void check_cancel(uint32_t p_marker, uint32_t p_position);
-	uint32_t await_start(Call *p_call, Symbol *p_symbol, uint32_t p_start, const Type *p_result, uint32_t p_position);
+	uint32_t await_start(Call *p_call, Symbol *p_symbol, uint32_t p_start, const Type *p_result, uint32_t p_position, Op p_dispatch);
 	bool scalar_leaf(FunctionDecl *p_decl) const;
 	bool can_start(FunctionDecl *p_decl) const;
 	void prepare_ready(Unit &p_unit, class AwaitDispatch &p_dispatch);

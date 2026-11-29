@@ -1,6 +1,7 @@
 #include "lower_tasks.h"
 #include "lower_calls.h"
 #include "lower_expressions.h"
+#include "lower_frame_code.h"
 #include "async_protocol.h"
 #include "lower_sequences.h"
 #include "lower_streams.h"
@@ -103,15 +104,12 @@ uint32_t Tasks::await(Expr *p_operand, const Type *p_result, uint32_t p_position
 	if (p_operand->kind == NodeKind::Call) {
 		auto *call = static_cast<Call *>(p_operand);
 		Symbol *symbol = l_.callee_symbol(call->callee);
-		if (auto target = l_.awaited_targets_.find(call); target != l_.awaited_targets_.end()) {
-			auto found = l_.ready_bodies_.find(target->second);
-			if (found != l_.ready_bodies_.end()) {
-				const uint32_t result = Calls(l_).script_call(call, symbol, found->second, p_result);
-				check_cancel(result, p_position);
-				return result;
-			}
-			const auto start = l_.start_bodies_.find(target->second);
-			if (start != l_.start_bodies_.end()) return await_start(call, symbol, start->second, p_result, p_position);
+		if (auto target = l_.awaited_calls_.find(call); target != l_.awaited_calls_.end()) {
+			const auto &entry = target->second;
+			if (!entry.scalar) return await_start(call, symbol, entry.index, p_result, p_position, entry.dispatch);
+			const uint32_t result = Calls(l_).script_call(call, symbol, entry.index, p_result, entry.dispatch);
+			check_cancel(result, p_position);
+			return result;
 		}
 	}
 	if (signal) {
@@ -171,6 +169,26 @@ uint32_t Tasks::wait(uint32_t child, const Type *p_result, uint32_t p_position, 
 	return value == NONE ? 0 : value;
 }
 
+// Heterogeneous dispatch returns either an immediate value or a real Task. Retag the leaf body or
+// the ordinary factory itself so supplied-argument counts, default expressions and throws stay intact.
+static Function boxed_await_entry(const Function &p_function) {
+	Function fn = p_function;
+	fn.name += "$await";
+	fn.is_public = false;
+	fn.result = Kind::Any;
+	frames::Code code{ fn, fn.position };
+	const uint32_t value = code.reg(Kind::Any);
+	for (uint32_t pc = 0; pc < p_function.code.size(); ++pc) {
+		const auto &in = p_function.code[pc];
+		if (in.op != Op::Return) continue;
+		code.position = in.position;
+		fn.code[pc] = { Op::Jump, code.pc(), 0, 0, in.position };
+		code.emit(Op::ToAny, value, in.a);
+		code.emit(Op::Return, value);
+	}
+	return fn;
+}
+
 void Tasks::finish(FunctionDecl *p_decl) {
 	if (l_.result_type_->kind == Type::Stream) {
 		Streams(l_).finish(p_decl);
@@ -181,11 +199,15 @@ void Tasks::finish(FunctionDecl *p_decl) {
 		body = l_.fn();
 		body.name += "$immediate";
 	}
+	const bool leaf = scalar_leaf(p_decl);
+	const auto boxed = l_.boxed_await_bodies_.find(p_decl);
+	if (boxed != l_.boxed_await_bodies_.end() && leaf) l_.module_.functions[boxed->second] = boxed_await_entry(l_.fn());
 	const uint32_t klass = base(l_.compilation_.task_type(l_.result_type_));
 	const std::string_view source = l_.unit_->source.text();
 	const auto start = l_.start_bodies_.find(p_decl);
 	make_task_frame(l_.module_, l_.function_index_, klass, l_.awaits_, source.substr(p_decl->offset, p_decl->end - p_decl->offset),
 			start == l_.start_bodies_.end() ? NONE : start->second);
+	if (boxed != l_.boxed_await_bodies_.end() && !leaf) l_.module_.functions[boxed->second] = boxed_await_entry(l_.fn());
 }
 
 } // namespace ir

@@ -58,18 +58,8 @@ void Tasks::prepare_ready(Unit &p_unit, AwaitDispatch &p_dispatch) {
 		if (!operand || operand->kind != NodeKind::Call) return;
 		auto *call = static_cast<Call *>(operand);
 		Symbol *symbol = l_.callee_symbol(call->callee);
-		auto *decl = p_dispatch.target(call, symbol);
-		if (!decl || !l_.functions_.count(decl)) return;
-		if (l_.ready_bodies_.count(decl) || l_.start_bodies_.count(decl)) {
-			l_.awaited_targets_[call] = decl;
-			return;
-		}
-		const bool leaf = scalar_leaf(decl);
-		if (!leaf && !can_start(decl)) return;
-		l_.awaited_targets_[call] = decl;
-		auto &bodies = leaf ? l_.ready_bodies_ : l_.start_bodies_;
-		bodies[decl] = static_cast<uint32_t>(l_.module_.functions.size());
-		l_.module_.functions.emplace_back();
+		const auto entry = p_dispatch.target(call, symbol);
+		if (entry.index != NONE) l_.awaited_calls_.emplace(call, entry);
 	});
 }
 
@@ -84,8 +74,8 @@ void Tasks::check_cancel(uint32_t p_marker, uint32_t p_position) {
 	l_.patch(ready, l_.here());
 }
 
-uint32_t Tasks::await_start(Call *p_call, Symbol *p_symbol, uint32_t p_start, const Type *p_result, uint32_t p_position) {
-	const uint32_t value = Calls(l_).script_call(p_call, p_symbol, p_start, l_.compilation_.any_type());
+uint32_t Tasks::await_start(Call *p_call, Symbol *p_symbol, uint32_t p_start, const Type *p_result, uint32_t p_position, Op p_dispatch) {
+	const uint32_t value = Calls(l_).script_call(p_call, p_symbol, p_start, l_.compilation_.any_type(), p_dispatch);
 	const uint32_t task = base(l_.compilation_.task_type(p_result));
 	const uint32_t promoted = l_.reg(Kind::Bool);
 	l_.emit(Op::AnyIs, p_position, promoted, value, task);

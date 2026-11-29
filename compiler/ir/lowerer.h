@@ -24,6 +24,13 @@
 namespace kas3 {
 namespace ir {
 
+// A direct await calls a known function or selects its entry through an interface table slot.
+struct AwaitEntry {
+	uint32_t index = NONE;
+	Op dispatch = Op::Call;
+	bool scalar = false; // Otherwise the entry returns a tagged immediate result or Task.
+};
+
 class Lowerer {
 	Compilation &compilation_;
 	Module &module_;
@@ -54,7 +61,8 @@ class Lowerer {
 	std::unordered_map<const Type *, uint32_t> task_classes_;
 	std::unordered_map<const Type *, uint32_t> sequence_classes_;
 	std::unordered_map<const Type *, uint32_t> vector_classes_; // The class made for each Vector.<T> met.
-	std::unordered_map<const Call *, FunctionDecl *> awaited_targets_;
+	std::unordered_map<const Call *, AwaitEntry> awaited_calls_;
+	std::unordered_map<const FunctionDecl *, uint32_t> boxed_await_bodies_;
 	std::unordered_map<const FunctionDecl *, uint32_t> ready_bodies_;
 	std::unordered_map<const FunctionDecl *, uint32_t> start_bodies_;
 	std::unordered_map<const FunctionDecl *, uint32_t> functions_; // Every function of the program, by declaration.
