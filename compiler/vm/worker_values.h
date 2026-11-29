@@ -7,10 +7,10 @@
 namespace kas3 {
 namespace vm {
 
-bool write_worker_value(const ir::Module &p_module, ir::Kind p_kind, Slot p_value, WorkerBytes &r_bytes);
-bool read_worker_value(Heap &p_heap, ir::Kind p_kind, const WorkerBytes &p_bytes, Slot &r_owned, uint32_t p_class = ir::NONE);
+bool write_worker_value(const ir::Module &p_module, ir::Kind p_kind, Slot p_value, WorkerBytes &r_bytes, EngineHandles *p_handles = nullptr);
+bool read_worker_value(Heap &p_heap, ir::Kind p_kind, const WorkerBytes &p_bytes, Slot &r_owned, uint32_t p_class = ir::NONE, std::string_view p_engine = {});
 
-bool write_job_arguments(const ir::Module &p_module, uint32_t p_function, const Slot *p_values, size_t p_count, WorkerBytes &r_bytes);
+bool write_job_arguments(const ir::Module &p_module, uint32_t p_function, const Slot *p_values, size_t p_count, WorkerBytes &r_bytes, EngineHandles *p_handles = nullptr);
 bool read_job_arguments(Heap &p_heap, const WorkerBytes &p_bytes, uint32_t &r_function, std::vector<Slot> &r_arguments);
 
 } // namespace vm

@@ -74,7 +74,7 @@ struct Reader {
 		return true;
 	}
 
-	bool value(ir::Kind p_kind, Slot &r_owned, uint32_t p_class, unsigned p_depth) {
+	bool value(ir::Kind p_kind, Slot &r_owned, uint32_t p_class, unsigned p_depth, std::string_view p_engine = {}) {
 		if (p_kind == ir::Kind::Any) return any_value(r_owned, p_depth);
 		if (worker_scalar(p_kind)) {
 			r_owned.bits = 0;
@@ -82,6 +82,18 @@ struct Reader {
 		}
 		uint32_t tag;
 		if (!word(tag)) return false;
+		if (ir::is_engine(p_kind)) {
+			if (!tag) return true;
+			if (tag > bytes.size() - cursor ||
+					!heap.handles.unpack_worker_value(p_kind, bytes.data() + cursor, tag, r_owned.p)) return false;
+			cursor += tag;
+			if (!p_engine.empty() && !heap.handles.is_class(r_owned.p, p_engine)) {
+				heap.handles.drop(r_owned.p);
+				r_owned.p = nullptr;
+				return false;
+			}
+			return true;
+		}
 		if (p_kind == ir::Kind::Str) {
 			if (tag == ir::NONE) return true;
 			if (tag > bytes.size() - cursor) return false;
@@ -132,7 +144,7 @@ struct Reader {
 		objects.push_back(object);
 		for (uint32_t i = 0; i < type.fields.size(); ++i) {
 			const ir::Field &f = type.fields[i];
-			if (!value(f.kind, field(type, object, i), f.klass, p_depth + 1)) return nullptr;
+			if (!value(f.kind, field(type, object, i), f.klass, p_depth + 1, f.engine_type)) return nullptr;
 		}
 		return object;
 	}
@@ -162,10 +174,10 @@ struct Reader {
 
 } // namespace
 
-bool read_worker_value(Heap &p_heap, ir::Kind p_kind, const WorkerBytes &p_bytes, Slot &r_owned, uint32_t p_class) {
+bool read_worker_value(Heap &p_heap, ir::Kind p_kind, const WorkerBytes &p_bytes, Slot &r_owned, uint32_t p_class, std::string_view p_engine) {
 	Reader reader{ p_heap, p_bytes, 0, {} };
 	r_owned.bits = 0;
-	if (reader.value(p_kind, r_owned, p_class, 0) && reader.cursor == p_bytes.size()) return true;
+	if (reader.value(p_kind, r_owned, p_class, 0, p_engine) && reader.cursor == p_bytes.size()) return true;
 	p_heap.drop(p_kind, r_owned);
 	return false;
 }
@@ -182,7 +194,8 @@ bool read_job_arguments(Heap &p_heap, const WorkerBytes &p_bytes, uint32_t &r_fu
 		auto &argument = r_arguments[initialized];
 		argument.bits = 0;
 		uint32_t klass = initialized < job.parameter_classes.size() ? job.parameter_classes[initialized] : ir::NONE;
-		if (!reader.value(job.registers[initialized], argument, klass, 0)) break;
+		std::string_view engine = initialized < job.engine_types.size() ? job.engine_types[initialized] : std::string_view();
+		if (!reader.value(job.registers[initialized], argument, klass, 0, engine)) break;
 	}
 	if (initialized == count && reader.cursor == p_bytes.size()) return true;
 	for (size_t i = 0; i < initialized; ++i) p_heap.drop(job.registers[i], r_arguments[i]);

@@ -67,7 +67,7 @@ void Interpreter::run_job(const ir::Function &p_function, const ir::Instruction 
 	values.reserve(args.size());
 	for (auto reg : args) values.push_back(regs[reg]);
 	WorkerBytes bytes;
-	if (!write_job_arguments(module_, p_in.b, values.data(), values.size(), bytes)) {
+	if (!write_job_arguments(module_, p_in.b, values.data(), values.size(), bytes, &heap_.handles)) {
 		raise(module_.type_error_class, "Cannot copy the arguments to Task.run.");
 		return;
 	}

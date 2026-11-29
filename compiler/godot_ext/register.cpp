@@ -6,6 +6,8 @@
 #include "script.h"
 #include "script_editor.h"
 #include "web_worker.h"
+#include "worker_engine.h"
+#include "godot_worker_engine.h"
 
 #include <godot_cpp/classes/editor_plugin_registration.hpp>
 #include <godot_cpp/classes/engine.hpp>
@@ -53,6 +55,9 @@ static void initialize(ModuleInitializationLevel p_level) {
 		return;
 	}
 	kas3::note_main_thread();
+#if !defined(__EMSCRIPTEN__) || defined(__EMSCRIPTEN_PTHREADS__)
+	kas3::vm::set_worker_engine_factory(kas3::make_godot_worker_engine);
+#endif
 #if defined(__EMSCRIPTEN__) && !defined(__EMSCRIPTEN_PTHREADS__)
 	kas3::vm::set_web_worker_source([]() -> std::vector<uint8_t> {
 		const PackedByteArray source = FileAccess::get_file_as_bytes(kas3::WEB_WORKER_PACKED);
@@ -82,6 +87,7 @@ static void terminate(ModuleInitializationLevel p_level) {
 	loader.unref();
 	kas3::play::finish(); // Its thread, if the shutdown before this did not come.
 	kas3::Project::unload();
+	kas3::vm::set_worker_engine_factory(nullptr);
 	kas3::forget_defaults();
 	kas3::forget_class_text();
 	kas3::forget_class_signals();

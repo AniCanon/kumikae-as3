@@ -10,6 +10,7 @@ namespace {
 struct Writer {
 	const ir::Module &module;
 	WorkerBytes &bytes;
+	EngineHandles *handles;
 	std::unordered_map<const Object *, uint32_t> ids;
 
 	void raw(const void *p_data, size_t p_size) {
@@ -58,6 +59,17 @@ struct Writer {
 
 	bool value(ir::Kind p_kind, Slot p_value, unsigned p_depth) {
 		if (p_kind == ir::Kind::Any) return any_value(p_value, p_depth);
+		if (ir::is_engine(p_kind)) {
+			const size_t start = bytes.size();
+			word(0);
+			if (!p_value.p) return true;
+			if (!handles || !handles->pack_worker_value(p_kind, p_value.p, bytes)) return false;
+			const size_t length = bytes.size() - start - sizeof(uint32_t);
+			if (!length || length > UINT32_MAX) return false;
+			const auto size = static_cast<uint32_t>(length);
+			std::memcpy(bytes.data() + start, &size, sizeof(size));
+			return true;
+		}
 		if (worker_scalar(p_kind)) {
 			raw(&p_value, worker_scalar_size(p_kind));
 			return true;
@@ -116,20 +128,20 @@ struct Writer {
 
 } // namespace
 
-bool write_worker_value(const ir::Module &p_module, ir::Kind p_kind, Slot p_value, WorkerBytes &r_bytes) {
+bool write_worker_value(const ir::Module &p_module, ir::Kind p_kind, Slot p_value, WorkerBytes &r_bytes, EngineHandles *p_handles) {
 	r_bytes.clear();
 	r_bytes.atomics.clear();
-	Writer writer{ p_module, r_bytes, {} };
+	Writer writer{ p_module, r_bytes, p_handles, {} };
 	return writer.value(p_kind, p_value, 0);
 }
 
-bool write_job_arguments(const ir::Module &p_module, uint32_t p_function, const Slot *p_values, size_t p_count, WorkerBytes &r_bytes) {
+bool write_job_arguments(const ir::Module &p_module, uint32_t p_function, const Slot *p_values, size_t p_count, WorkerBytes &r_bytes, EngineHandles *p_handles) {
 	if (p_function >= p_module.functions.size()) return false;
 	const auto &job = p_module.functions[p_function];
 	if (!job.is_static || job.rest || p_count < job.required || p_count > job.parameters) return false;
 	r_bytes.clear();
 	r_bytes.atomics.clear();
-	Writer writer{ p_module, r_bytes, {} };
+	Writer writer{ p_module, r_bytes, p_handles, {} };
 	writer.word(p_function);
 	writer.word(static_cast<uint32_t>(p_count));
 	for (size_t i = 0; i < p_count; ++i) {

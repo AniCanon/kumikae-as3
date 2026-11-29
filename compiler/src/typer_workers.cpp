@@ -20,6 +20,9 @@ bool Typer::worker_payload(const Type *p_type) {
 			return false;
 		}
 		if (symbol->unit->is_declaration) {
+			if (symbol->package == godot_ && (symbol->name == "Vector2" || symbol->name == "Color" || symbol->name == "Image")) {
+				continue;
+			}
 			bool scalar = false;
 			for (auto name : { "Boolean", "byte", "int", "uint", "Int64", "float", "Number", "String", "Array", "Object" }) {
 				scalar |= symbol == compilation_.builtin(name);

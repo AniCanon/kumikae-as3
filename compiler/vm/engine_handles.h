@@ -70,6 +70,10 @@ struct NamedRead {
 
 struct EngineHandles {
 	virtual ~EngineHandles() {}
+	// Append a portable worker snapshot, or reconstruct an owned handle from exactly one snapshot.
+	// The host chooses which engine values it can copy. No address may leave the sending heap.
+	virtual bool pack_worker_value(ir::Kind, void *, std::vector<uint8_t> &) { return false; }
+	virtual bool unpack_worker_value(ir::Kind, const uint8_t *, size_t, void *&) { return false; }
 	// Asked once for each engine instruction when a program is loaded, before any of it runs: what the host
 	// keeps of it, or null for one it carries out by the requests below each time.
 	[[nodiscard]] virtual const Prepared *prepare(const ir::Module &, const ir::Function &, const ir::Instruction &) { return nullptr; }

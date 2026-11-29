@@ -56,7 +56,7 @@ uint32_t Workers::post(Object *p_handle, ir::Kind p_kind, Slot p_value) {
 	Entry *entry = find(p_handle);
 	if (!entry || entry->serial == UINT32_MAX || entry->input != p_kind) return 0;
 	WorkerBytes bytes;
-	if (!write_worker_value(owner_.module(), p_kind, p_value, bytes) ||
+	if (!write_worker_value(owner_.module(), p_kind, p_value, bytes, &owner_.heap().handles) ||
 			!entry->transport->post(entry->serial + 1, std::move(bytes))) return 0;
 	return ++entry->serial;
 }
@@ -75,7 +75,8 @@ void Workers::deliver(const Entry &p_entry, WorkerReply &p_reply) {
 		const auto &callee = *callback(owner_.module(), target, kind);
 		const size_t value = callee.is_static ? 1 : 2;
 		const auto klass = value < callee.parameter_classes.size() ? callee.parameter_classes[value] : ir::NONE;
-		if (!read_worker_value(owner_.heap(), kind, p_reply.value, args[2], klass)) {
+		if (!read_worker_value(owner_.heap(), kind, p_reply.value, args[2], klass,
+				value < callee.engine_types.size() ? callee.engine_types[value] : std::string_view())) {
 			p_reply.error = "The worker reply did not match the callback's declared type.";
 		}
 	}

@@ -1,0 +1,38 @@
+package {
+	import godot.*;
+
+	public class WorkerImage extends Node {
+		public var status:String;
+
+		public function start():void { build(); }
+
+		private async function build():void {
+			if (!Task.supportsWorkerType("Image")) { status = "unsupported"; return; }
+			var blocked:Boolean;
+			try { await Task.run(unsafeImageOperation); }
+			catch (e:Error) { blocked = e.message.indexOf("unavailable in an isolated worker") >= 0; }
+			var position:Vector2 = new Vector2(3, 4);
+			var image:Image = await Task.run(pixels, position, new Color(1, 0, 0, 1));
+			var pixel:Color = image.getPixel(1, 0);
+			var copied:Boolean = position.x == 3 && image.getWidth() == 5 && image.getHeight() == 1;
+			status = blocked && copied && pixel.r == 1 && pixel.g == 0 && pixel.a == 1 ? "ok" : "wrong";
+		}
+
+		private static function unsafeImageOperation():int {
+			var image:Image = Image.createEmpty(1, 1, false, Image.FORMAT_RGBA8);
+			return image.getDataSize() > 0 ? 1 : 0;
+		}
+
+		private static function pixels(position:Vector2, tint:Color):Image {
+			var width:int = int(position.length());
+			position.x = 19;
+			var image:Image = Image.createEmpty(width, 1, false, Image.FORMAT_RGBA8);
+			image.fill(new Color(0, 1, 0, 1));
+			if (tint.r == 1 && tint.g == 0 && tint.b == 0 && tint.a == 1 && position.x == 19 && position.y == 4 &&
+					image.getWidth() == width && image.getHeight() == 1 && image.getPixel(0, 0).g == 1) {
+				image.setPixel(1, 0, tint);
+			}
+			return image;
+		}
+	}
+}

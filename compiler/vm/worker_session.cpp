@@ -2,18 +2,21 @@
 
 #include "interpreter.h"
 #include "worker_values.h"
+#include "worker_engine.h"
 
 namespace kas3 {
 namespace vm {
 
 struct WorkerSession::State final : Output {
+	std::unique_ptr<NoEngine> engine;
 	Interpreter vm;
 	Object *handler = nullptr;
 	uint32_t method = ir::NONE;
 	bool jobs = false;
 	std::string error_text;
 
-	explicit State(const ir::Module &p_module) : vm(p_module, *this) {}
+	explicit State(const ir::Module &p_module) : engine(make_worker_engine()), vm(p_module,
+			engine ? Host(*this, *engine, *engine) : Host(*this)) {}
 	~State() override {
 		if (handler) vm.release_object(handler);
 	}
@@ -59,7 +62,7 @@ WorkerReply WorkerSession::execute(uint32_t p_id, const WorkerBytes &p_value) {
 		if (!state.vm.call_function(job, arguments.data(), arguments.size(), &result)) {
 			reply.error = state.error_text.empty() ? "The worker job failed." : state.error_text;
 		} else if (callee.result != ir::Kind::Void) {
-			if (!write_worker_value(state.vm.module(), callee.result, result, reply.value)) reply.error = "Cannot transfer the job result.";
+			if (!write_worker_value(state.vm.module(), callee.result, result, reply.value, &state.vm.heap().handles)) reply.error = "Cannot transfer the job result.";
 			state.vm.discard(callee.result, result);
 		}
 		for (size_t i = 0; i < arguments.size(); ++i) state.vm.discard(callee.registers[i], arguments[i]);
@@ -75,13 +78,14 @@ WorkerReply WorkerSession::execute(uint32_t p_id, const WorkerBytes &p_value) {
 	Slot args[2], result;
 	args[0].p = state.handler;
 	args[1].bits = result.bits = 0;
-	if (!read_worker_value(state.vm.heap(), function.registers[1], p_value, args[1], parameters.size() > 1 ? parameters[1] : ir::NONE)) {
+	if (!read_worker_value(state.vm.heap(), function.registers[1], p_value, args[1], parameters.size() > 1 ? parameters[1] : ir::NONE,
+			function.engine_types.size() > 1 ? function.engine_types[1] : std::string_view())) {
 		reply.error = "The worker could not read the posted message.";
 		return reply;
 	}
 	state.error_text.clear();
 	if (state.vm.call_function(state.method, args, 2, &result)) {
-		if (!write_worker_value(state.vm.module(), function.result, result, reply.value)) {
+		if (!write_worker_value(state.vm.module(), function.result, result, reply.value, &state.vm.heap().handles)) {
 			reply.error = "The worker returned a value that cannot cross threads.";
 		}
 		state.vm.discard(function.result, result);

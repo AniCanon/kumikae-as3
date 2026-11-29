@@ -171,6 +171,8 @@ public:
 	void drain_signal_waits();
 	bool stream_signal(vm::Interpreter &p_vm, vm::Object *p_stream, void *p_signal, int32_t p_capacity) override;
 	void drop_signal_stream(vm::Object *p_stream) override;
+	bool pack_worker_value(ir::Kind, void *, std::vector<uint8_t> &) override;
+	bool unpack_worker_value(ir::Kind, const uint8_t *, size_t, void *&) override;
 	GodotHost();
 	~GodotHost() override;
 	// A handle on an object that does not keep it alive, for a script's hold on what it is attached to: a

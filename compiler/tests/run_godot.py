@@ -342,6 +342,13 @@ with tempfile.TemporaryDirectory() as scratch:
           "AWAIT_SIGNAL ok=true inline=true deferred=true empty=true array=true cancelled=true typed=true streams=true" in output,
           output[-1800:])
 
+# An isolated worker operates on private math values and creates CPU Image pixels for the owner.
+run = subprocess.run([godot, "--headless", "--path", project, "--max-fps", "120", "res://worker_image.tscn"],
+                     capture_output=True, text=True, timeout=30)
+output = run.stdout + run.stderr
+check("a worker returns a private CPU image to the scene", run.returncode == 0 and "ERROR:" not in output and
+      "WORKER_IMAGE ok" in output, output[-1800:])
+
 # A persistent worker delivers replies in the language frame, including after an earlier message threw.
 run = subprocess.run([godot, "--headless", "--path", project, "--max-fps", "120", "res://worker_mailbox.tscn"],
                      capture_output=True, text=True, timeout=30)
