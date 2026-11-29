@@ -84,6 +84,27 @@ Function factory(const Function &p_source, uint32_t p_class, const SequenceSpill
 	return f;
 }
 
+// Heterogeneous dispatch returns either an immediate value or a real Task. Retag the leaf body or
+// the ordinary factory itself so supplied-argument counts, default expressions and throws stay intact.
+Function boxed_await_entry(const Function &p_function, uint32_t p_source_function, std::string p_name) {
+	Function fn = p_function;
+	fn.name = std::move(p_name);
+	fn.is_public = false;
+	fn.result = Kind::Any;
+	Code code{ fn, fn.position };
+	const uint32_t value = code.reg(Kind::Any);
+	for (uint32_t pc = 0; pc < p_function.code.size(); ++pc) {
+		const auto &in = p_function.code[pc];
+		if (in.op == Op::Arguments) fn.code[pc] = { Op::SourceArguments, in.a, p_source_function, 0, in.position };
+		if (in.op != Op::Return) continue;
+		code.position = in.position;
+		fn.code[pc] = { Op::Jump, code.pc(), 0, 0, in.position };
+		code.emit(Op::ToAny, value, in.a);
+		code.emit(Op::Return, value);
+	}
+	return fn;
+}
+
 uint32_t none_again(Code &p_code, uint32_t p_state, uint32_t p_test, uint32_t p_bool, uint32_t p_number) {
 	p_code.emit(Op::ConstI32, p_test, p_number);
 	p_code.emit(Op::BitXor, p_test, p_test, p_state);
@@ -92,7 +113,7 @@ uint32_t none_again(Code &p_code, uint32_t p_state, uint32_t p_test, uint32_t p_
 }
 
 Class layout(const Module &p_module, const Function &source, uint32_t p_base, const SequenceSpills &spills,
-		std::string_view p_source, std::string_view p_prefix, bool p_stack_start) {
+		std::string_view p_source, std::string_view p_prefix, std::string_view p_layout) {
 	// A changed suspension layout must not remap a live frame onto unrelated registers during hot reload.
 	uint64_t digest = 14695981039346656037ull;
 	const auto hash = [&](std::string_view text) {
@@ -101,7 +122,7 @@ Class layout(const Module &p_module, const Function &source, uint32_t p_base, co
 		}
 	};
 	hash(p_source);
-	if (p_stack_start) hash("stack-start-v1");
+	hash(p_layout);
 	hash(print(p_module, source));
 	for (Kind kind : source.registers) {
 		hash(kind_name(kind));

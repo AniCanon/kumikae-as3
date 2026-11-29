@@ -17,6 +17,41 @@ struct Output : vm::NoEngine, vm::Output {
 	void error(std::string_view text) override { CHECK_EQ(std::string(text), std::string()); }
 };
 
+void suspended_chain(const ir::Module &module) {
+	uint32_t factory = ir::NONE;
+	for (uint32_t i = 0; i < module.functions.size(); ++i) {
+		if (module.functions[i].name == "Owner/chain") factory = i;
+	}
+	CHECK(factory != ir::NONE);
+	if (factory == ir::NONE) return;
+	// Every branch must register with the owner before it can return. No branch benefits from
+	// spilling its temporaries and re-entering the continuation partway through the first call.
+	const auto &code = module.functions[factory].code;
+	CHECK(!code.empty() && code.front().op == ir::Op::New);
+	bool typed_recursive_call = false;
+	for (const auto &fn : module.functions) {
+		if (fn.name.find("$task:Owner/chain#") != 0 || fn.name.find("/resume") == std::string::npos) continue;
+		for (const auto &in : fn.code) {
+			if (in.op == ir::Op::Call && in.b == factory) typed_recursive_call = true;
+		}
+	}
+	CHECK(typed_recursive_call);
+	Output output;
+	vm::Interpreter vm(module, output);
+	auto *owner = vm.construct(module.entry_class, &output);
+	vm::Slot depth{}, task{};
+	depth.i = 8;
+	CHECK(vm.call_method(owner, "chain", &depth, 1, &task));
+	auto *frame = static_cast<vm::Object *>(task.p);
+	CHECK(frame && vm::own_field(frame, ir::async_protocol::STATUS).i == ir::async_protocol::PENDING);
+	if (frame) {
+		vm.finish_standalone_tasks(true);
+		CHECK_EQ(vm::own_field(frame, ir::async_protocol::RESULT).i, 8);
+		vm.release_object(frame);
+	}
+	vm.release_object(owner);
+}
+
 void cancel_owners(const ir::Module &p_module) {
 	Output output;
 	vm::Interpreter vm(p_module, output);
@@ -88,6 +123,10 @@ int main() {
 	Compilation source;
 	source.add(GODOT_DECLARATIONS_PATH, godot_declarations(), true);
 	source.add("Owner.as", R"(package { import godot.Node; public class Owner extends Node {
+		public final async function chain(depth:int):int {
+			if (depth == 1) { await Task.delay(0); return 1; }
+			return 1 + await chain(depth - 1);
+		}
 		private static async function instantValue():int { return 7; }
 		public async function deleting():int {
 			trace("delete owner");
@@ -103,6 +142,7 @@ int main() {
 	ir::Module module;
 	CHECK(ir::lower(source, &module));
 	const auto live = vm::live_objects();
+	suspended_chain(module);
 	reentrant_delete(module);
 	cancel_owners(module);
 	reload_owners(module);

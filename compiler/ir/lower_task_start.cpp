@@ -85,7 +85,11 @@ TaskStart task_promotion_points(const Function &p_original, bool p_owned) {
 			plan.entries.push_back(pc);
 			continue;
 		}
-		if (in.op == Op::Return || in.op == Op::ReturnVoid || in.op == Op::Throw || in.op == Op::Rethrow) continue;
+		if (in.op == Op::Return || in.op == Op::ReturnVoid) {
+			plan.immediate_return = true;
+			continue;
+		}
+		if (in.op == Op::Throw || in.op == Op::Rethrow) continue;
 		work.push_back(in.op == Op::Jump ? in.a : pc + 1);
 		if (in.op == Op::JumpIf || in.op == Op::JumpIfNot) work.push_back(in.b);
 	}

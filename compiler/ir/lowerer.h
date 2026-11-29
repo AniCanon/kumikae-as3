@@ -65,6 +65,7 @@ class Lowerer {
 	std::unordered_map<const FunctionDecl *, uint32_t> boxed_await_bodies_;
 	std::unordered_map<const FunctionDecl *, uint32_t> ready_bodies_;
 	std::unordered_map<const FunctionDecl *, uint32_t> start_bodies_;
+	std::unordered_map<uint32_t, uint32_t> eager_factories_; // Hidden start entry to the statically known Task factory.
 	std::unordered_map<const FunctionDecl *, uint32_t> functions_; // Every function of the program, by declaration.
 	std::unordered_map<const Symbol *, uint32_t> fields_; // Instance fields: the slot.
 	std::unordered_map<const Symbol *, uint32_t> globals_; // Static fields and package variables.

@@ -303,7 +303,10 @@ bool Lowerer::run(LowerMode p_mode) {
 	for (Unit *unit : units) {
 		lower_unit(*unit);
 	}
-	if (!failed_) check_worker_code();
+	if (!failed_) {
+		Tasks(*this).bind_eager_calls();
+		check_worker_code();
+	}
 	unit_ = units[0];
 	if (p_mode != LowerMode::Library) {
 		find_entry_class(units[0]);

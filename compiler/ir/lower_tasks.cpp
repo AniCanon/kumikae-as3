@@ -169,26 +169,6 @@ uint32_t Tasks::wait(uint32_t child, const Type *p_result, uint32_t p_position, 
 	return value == NONE ? 0 : value;
 }
 
-// Heterogeneous dispatch returns either an immediate value or a real Task. Retag the leaf body or
-// the ordinary factory itself so supplied-argument counts, default expressions and throws stay intact.
-static Function boxed_await_entry(const Function &p_function) {
-	Function fn = p_function;
-	fn.name += "$await";
-	fn.is_public = false;
-	fn.result = Kind::Any;
-	frames::Code code{ fn, fn.position };
-	const uint32_t value = code.reg(Kind::Any);
-	for (uint32_t pc = 0; pc < p_function.code.size(); ++pc) {
-		const auto &in = p_function.code[pc];
-		if (in.op != Op::Return) continue;
-		code.position = in.position;
-		fn.code[pc] = { Op::Jump, code.pc(), 0, 0, in.position };
-		code.emit(Op::ToAny, value, in.a);
-		code.emit(Op::Return, value);
-	}
-	return fn;
-}
-
 void Tasks::finish(FunctionDecl *p_decl) {
 	if (l_.result_type_->kind == Type::Stream) {
 		Streams(l_).finish(p_decl);
@@ -201,13 +181,17 @@ void Tasks::finish(FunctionDecl *p_decl) {
 	}
 	const bool leaf = scalar_leaf(p_decl);
 	const auto boxed = l_.boxed_await_bodies_.find(p_decl);
-	if (boxed != l_.boxed_await_bodies_.end() && leaf) l_.module_.functions[boxed->second] = boxed_await_entry(l_.fn());
+	auto box_entry = [&] {
+		l_.module_.functions[boxed->second] = frames::boxed_await_entry(l_.fn(), l_.function_index_, l_.fn().name + "$await");
+	};
+	if (boxed != l_.boxed_await_bodies_.end() && leaf) box_entry();
 	const uint32_t klass = base(l_.compilation_.task_type(l_.result_type_));
 	const std::string_view source = l_.unit_->source.text();
 	const auto start = l_.start_bodies_.find(p_decl);
-	make_task_frame(l_.module_, l_.function_index_, klass, l_.awaits_, source.substr(p_decl->offset, p_decl->end - p_decl->offset),
+	const bool eager = make_task_frame(l_.module_, l_.function_index_, klass, l_.awaits_, source.substr(p_decl->offset, p_decl->end - p_decl->offset),
 			start == l_.start_bodies_.end() ? NONE : start->second);
-	if (boxed != l_.boxed_await_bodies_.end() && !leaf) l_.module_.functions[boxed->second] = boxed_await_entry(l_.fn());
+	if (eager && start != l_.start_bodies_.end()) l_.eager_factories_.emplace(start->second, l_.function_index_);
+	if (boxed != l_.boxed_await_bodies_.end() && !leaf) box_entry();
 }
 
 } // namespace ir

@@ -6,6 +6,7 @@
 namespace kas3::ir {
 
 struct TaskStart {
+	bool immediate_return = false;
 	std::vector<bool> reachable;
 	std::vector<std::pair<uint32_t, uint32_t>> ready_checks;
 	std::vector<uint32_t> entries;

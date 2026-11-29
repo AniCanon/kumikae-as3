@@ -97,4 +97,25 @@ uint32_t Tasks::await_start(Call *p_call, Symbol *p_symbol, uint32_t p_start, co
 	return result;
 }
 
+void Tasks::bind_eager_calls() {
+	// A recursive or forward call was emitted before its callee's promotion points were known.
+	// The direct factory has the same arguments and always supplies the object await_start tests for.
+	if (l_.eager_factories_.empty()) return;
+	for (auto &fn : l_.module_.functions) {
+		for (uint32_t pc = 0; pc + 3 < fn.code.size(); ++pc) {
+			auto &call = fn.code[pc];
+			if (call.op != Op::Call) continue;
+			const auto target = l_.eager_factories_.find(call.b);
+			if (target == l_.eager_factories_.end()) continue;
+			auto &test = fn.code[pc + 1];
+			const auto &branch = fn.code[pc + 2], &unbox = fn.code[pc + 3];
+			if (test.op != Op::AnyIs || test.b != call.a || branch.op != Op::JumpIfNot || branch.a != test.a ||
+					unbox.op != Op::FromAny || unbox.b != call.a || unbox.c != test.c) continue;
+			call.b = target->second;
+			call.a = unbox.a;
+			test = { Op::Jump, pc + 4, 0, 0, test.position };
+		}
+	}
+}
+
 } // namespace kas3::ir

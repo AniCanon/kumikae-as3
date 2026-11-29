@@ -24,9 +24,10 @@ struct Code {
 
 void copy_body(Function &r_step, const Function &p_source);
 Function factory(const Function &p_source, uint32_t p_class, const SequenceSpills &p_spills, uint32_t p_resume = NONE, bool p_owned = false);
+Function boxed_await_entry(const Function &p_function, uint32_t p_source_function, std::string p_name);
 uint32_t none_again(Code &p_code, uint32_t p_state, uint32_t p_test, uint32_t p_bool, uint32_t p_number);
 Class layout(const Module &p_module, const Function &source, uint32_t p_base, const SequenceSpills &spills,
-		std::string_view p_source, std::string_view p_prefix, bool p_stack_start = false);
+		std::string_view p_source, std::string_view p_prefix, std::string_view p_layout = {});
 void restore(Code &code, const Function &p_source, const SequenceSpills &p_spills, uint32_t p_current = NONE, Kind p_element = Kind::Void);
 
 } // namespace frames

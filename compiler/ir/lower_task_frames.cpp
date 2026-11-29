@@ -91,7 +91,7 @@ void body(Code &code, const Function &p_original, const Awaits &p_awaits, const 
 
 } // namespace
 
-void make_task_frame(Module &p_module, uint32_t p_function, uint32_t p_base, const Awaits &p_awaits, std::string_view p_source, uint32_t p_start) {
+bool make_task_frame(Module &p_module, uint32_t p_function, uint32_t p_base, const Awaits &p_awaits, std::string_view p_source, uint32_t p_start) {
 	Function original = std::move(p_module.functions[p_function]);
 	std::map<uint32_t, uint32_t> payloads;
 	for (const auto &in : original.code) {
@@ -100,9 +100,14 @@ void make_task_frame(Module &p_module, uint32_t p_function, uint32_t p_base, con
 	const bool owned = !original.is_static && original.owner != NONE && !p_module.classes[original.owner].native_base.empty();
 	// Stream pull/close methods are internal protocol entries. Their caller needs the frame immediately.
 	const bool script = !p_source.empty();
-	const auto plan = script ? task_promotion_points(original, owned) : TaskStart{};
-	const auto spills = sequence_spills(original, p_awaits, SAVED + !payloads.empty(), {}, plan.entries, !script);
-	Class frame = frames::layout(p_module, original, p_base, spills, p_source, "$task:", p_start != NONE);
+	auto plan = script ? task_promotion_points(original, owned) : TaskStart{};
+	// A Godot method with no successful on-stack path has to register with its owner on every call.
+	// Enter its body once, without spilling temporaries at artificial promotion states.
+	const bool eager = script && owned && !plan.immediate_return && !plan.entries.empty();
+	if (eager) plan.entries.clear();
+	const auto spills = sequence_spills(original, p_awaits, SAVED + !payloads.empty(), {}, plan.entries, !script || eager);
+	Class frame = frames::layout(p_module, original, p_base, spills, p_source, "$task:",
+			eager ? "owned-eager-v1" : (p_start != NONE ? "stack-start-v1" : ""));
 	if (!payloads.empty()) {
 		frame.fields.insert(frame.fields.begin() + SAVED, { "$signalIndex", Kind::U32 });
 		for (auto &[descriptor, slot] : payloads) {
@@ -114,12 +119,12 @@ void make_task_frame(Module &p_module, uint32_t p_function, uint32_t p_base, con
 	}
 	const uint32_t index = static_cast<uint32_t>(p_module.classes.size());
 	if (owned) frame.fields.push_back({ async_protocol::OWNER_SLOT, Kind::I64 });
-	if (script && plan.entries.empty()) {
+	if (script && !eager && plan.entries.empty()) {
 		frame.methods = p_module.classes[p_base].methods;
 		if (p_start != NONE) p_module.functions[p_start] = task_start(original, frame, index, NONE, 0, plan, spills, p_function);
 		p_module.functions[p_function] = task_start(original, frame, index, NONE, 0, plan, spills, p_function, true);
 		p_module.classes.push_back(std::move(frame));
-		return;
+		return false;
 	}
 	const uint32_t target = static_cast<uint32_t>(p_module.functions.size());
 	Function resume;
@@ -143,10 +148,15 @@ void make_task_frame(Module &p_module, uint32_t p_function, uint32_t p_base, con
 	frame.methods = { target };
 	p_module.functions.push_back(std::move(resume));
 	const uint32_t next_state = static_cast<uint32_t>(p_awaits.size()) + 1;
-	p_module.functions[p_function] = script ? task_start(original, frame, index, target, next_state, plan, spills, p_function, true)
+	p_module.functions[p_function] = script && !eager ? task_start(original, frame, index, target, next_state, plan, spills, p_function, true)
 										   : frames::factory(original, index, spills, target, owned);
-	if (p_start != NONE) p_module.functions[p_start] = task_start(original, frame, index, target, next_state, plan, spills, p_function);
+	if (p_start != NONE) {
+		// A mixed virtual slot still accepts the shared Any return ABI.
+		p_module.functions[p_start] = eager ? frames::boxed_await_entry(p_module.functions[p_function], p_function, frame.name + "/start")
+				: task_start(original, frame, index, target, next_state, plan, spills, p_function);
+	}
 	p_module.classes.push_back(std::move(frame));
+	return eager;
 }
 
 } // namespace ir

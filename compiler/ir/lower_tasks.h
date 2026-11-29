@@ -26,6 +26,7 @@ public:
 	uint32_t await(Expr *p_operand, const Type *p_result, uint32_t p_position);
 	void prepare_ready(const std::vector<Unit *> &p_units);
 	void finish(FunctionDecl *p_decl);
+	void bind_eager_calls();
 };
 
 } // namespace ir
