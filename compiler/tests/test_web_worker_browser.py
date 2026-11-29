@@ -12,7 +12,7 @@ import threading
 from test_web_export import check_process
 
 
-def export(godot, project, destination, side_module, worker_js):
+def export(godot, project, destination, side_module, worker_js, debug=False):
     fixture = Path(__file__).parent / "godot_project"
     (project / ".godot").mkdir(parents=True)
     (project / ".godot/extension_list.cfg").write_text("res://kas3.gdextension\n")
@@ -30,7 +30,7 @@ def export(godot, project, destination, side_module, worker_js):
     (project / "export_presets.cfg").write_text(
         '[preset.0]\nname="Web"\nplatform="Web"\nexport_filter="all_resources"\ninclude_filter="*.as"\nexclude_filter=""\n'
         '[preset.0.options]\nvariant/extensions_support=true\nvariant/thread_support=false\n')
-    for args in (["--editor", "--import"], ["--export-release", "Web", str(destination / "index.html")]):
+    for args in (["--editor", "--import"], ["--export-debug" if debug else "--export-release", "Web", str(destination / "index.html")]):
         done = subprocess.run([godot, "--headless", "--path", str(project), *args], capture_output=True, text=True, timeout=120)
         check_process(done)
 
@@ -86,11 +86,12 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--godot", default="godot")
     parser.add_argument("--chrome", required=True)
+    parser.add_argument("--debug", action="store_true", help="Run the debug Web export template.")
     parser.add_argument("side_module", type=Path)
     parser.add_argument("worker_js", type=Path)
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as temp:
         root = Path(temp)
         (root / "export").mkdir()
-        export(args.godot, root / "game", root / "export", args.side_module, args.worker_js)
+        export(args.godot, root / "game", root / "export", args.side_module, args.worker_js, args.debug)
         browser_check(args.chrome, root / "export", root / "profile")

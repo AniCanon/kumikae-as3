@@ -60,3 +60,118 @@ try {
 The [language guide](language.md#values-and-collections) describes collection order, string conversions,
 regular expressions, and differences from Flash. Godot also has engine-side types such as `GodotArray`
 and `GodotDictionary`. Their declarations and calling conventions are in [Using AS3 in Godot](godot.md#how-godots-api-is-named).
+
+## Concurrency
+
+`Task` is a top-level type. Import `Worker`, `Parallel` and `AtomicInt` from
+`kumikae.concurrent`. Godot types such as `Image` and `Color` stay in `godot`.
+
+### Keep a worker alive
+
+A `Worker.<Input,Output>` creates one instance of your handler in its own interpreter. Declare an
+interface with a public `onMessage(value:Input):Output` method and implement it in a class that
+can be constructed without arguments. The runtime calls that method once for each message, in order.
+
+```actionscript
+package {
+    import kumikae.concurrent.Worker;
+
+    public class ScoreCounter {
+        private var worker:Worker.<int,int>;
+
+        public function start():void {
+            worker = new Worker.<int,int>(Counter, onReply, onFailure);
+            worker.post(4);  // Request 1
+            worker.post(3);  // Request 2
+            worker.close();
+        }
+
+        private function onReply(id:uint, total:int):void { trace(id, total); }
+        private function onFailure(id:uint, stack:String):void { trace(id, stack); }
+    }
+}
+
+interface CounterHandler { function onMessage(points:int):int; }
+
+class Counter implements CounterHandler {
+    private var total:int;
+    public function onMessage(points:int):int { return total += points; }
+}
+```
+
+The two replies print `1 4` and `2 7`. `post` returns the request ID after it snapshots the
+input. Callbacks run on the owner during Godot's frame update. `drain()` polls for completed replies
+when you drive the interpreter yourself. `close()` stops new posts and lets accepted messages finish.
+A thrown error reaches `onFailure` with its request ID and AS3 stack. The next message can still run.
+
+### Run a one-off job
+
+Pass a named synchronous static AS3 method or package function to `Task.run`. Its arguments are
+copied before the call returns. Await the resulting `Task.<T>` to get its declared return type,
+or catch its error on the owner. A `void` job returns a bare `Task`.
+
+```actionscript
+private static function sum(samples:Vector.<int>):int {
+    var total:int = 0;
+    for each (var sample:int in samples) total += sample;
+    return total;
+}
+
+private async function updateScore():void {
+    var job:Task.<int> = Task.run(sum, new <int>[8, 13, 21]);
+    trace(await job);  // 42
+}
+```
+
+`Task.workers` reports the pool's maximum number of concurrent jobs. The pool reuses up to four
+workers and queues additional jobs. A host with zero worker lanes runs queued jobs on the owner when
+it polls. Call `job.cancel()` to request cancellation. Awaiting a cancelled job raises `Cancelled`.
+Keep scene nodes and Godot singletons on the main thread. Workers have private AS3 state and can read
+plain static constants.
+
+### Share work across indices
+
+`Parallel.each(count, body)` runs each index from zero through `count - 1` and returns when all
+iterations finish. On native desktop the runtime distributes indices across a thread team. A Web
+export with independent Wasm memories executes the loop serially. In either case the caller waits.
+
+```actionscript
+import kumikae.concurrent.AtomicInt;
+import kumikae.concurrent.Parallel;
+
+var heights:Vector.<int> = new Vector.<int>(1024);
+var finished:AtomicInt = new AtomicInt();
+Parallel.each(heights.length, function(i:int):void {
+    heights[i] = i * 3;
+    finished.add(1);
+});
+trace(heights[100], finished.load());  // 300 1024
+```
+
+Use numeric vectors sized before the call. The checker permits each iteration to access its own
+index, read captured numeric scalars, and update local numeric values or an `AtomicInt`.
+`AtomicInt` holds a signed 32-bit integer, initially zero unless you pass a value to its constructor.
+`load()` reads it and `store(value)` replaces it. `add(delta)` and
+`compareExchange(expected, replacement)` return the previous value. The latter writes only when
+the previous value equals `expected`.
+
+### Choose a worker payload
+
+Use `Task.supportsWorkerType(name)` to check a built-in capability, for example
+`Task.supportsWorkerType("Image")`. The query accepts the short type names in the table.
+The checker determines which user-declared message classes and typed vectors can cross the boundary.
+
+| Payload | Desktop Godot | Godot Web with independent workers |
+|---|---|---|
+| `Boolean`, `byte`, `int`, `uint`, `Int64`, `float`, `Number`, `String` | Copied | Copied |
+| `Array`, `Object`, typed AS3 message classes and vectors of supported elements | Copied, preserving AS3 object aliases and cycles | Same |
+| `AtomicInt` sent to a worker or job | Shares its atomic counter | Rejected in both directions |
+| `Vector2`, `Color` | Copied as numeric components | Unavailable |
+| `Image` | Copies the pixels of a nonempty RGBA8 image without mipmaps | Unavailable |
+
+A desktop worker can construct `Vector2` and `Color`, access their components, and call
+`Vector2.length()`. For CPU image generation, use `Image.createEmpty(w, h, false, Image.FORMAT_RGBA8)`,
+`fill`, `setPixel`, `getPixel`, `getWidth` and `getHeight`. The caller receives a fresh Godot
+`Image` and can create a texture for the scene. On Web, a job can instead return pixel bytes in a
+`Vector.<byte>` for the owner to pass to Godot. The Web worker needs neither shared memory nor a
+`SharedArrayBuffer`.
