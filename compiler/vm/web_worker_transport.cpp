@@ -127,7 +127,10 @@ public:
 		if (port_) release_port(port_);
 		port_ = 0;
 	}
-	bool post(uint32_t p_id, WorkerBytes p_input) override { return send_port(port_, p_id, p_input.data(), p_input.size()); }
+	bool shares_atomic_cells() const override { return false; }
+	bool post(uint32_t p_id, WorkerBytes p_input) override {
+		return port_ && p_input.atomics.empty() && send_port(port_, p_id, p_input.data(), p_input.size());
+	}
 	bool poll(WorkerReply &r_reply) override {
 		uint32_t info[3];
 		if (!port_ || !peek_port(port_, info)) {
@@ -139,7 +142,7 @@ public:
 		take_port(port_, r_reply.value.data(), r_reply.error.data());
 		return true;
 	}
-	void close() override { close_port(port_); }
+	void close() override { if (port_) close_port(port_); }
 	bool finished() override { return !port_ || port_finished(port_); }
 };
 

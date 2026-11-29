@@ -16,6 +16,8 @@ struct WorkerBytes : std::vector<uint8_t> {
 	std::vector<AtomicCell> atomics; // Only same-process transports can carry these shared cells.
 };
 
+inline constexpr const char *WORKER_ATOMIC_ERROR = "AtomicInt requires shared memory between worker contexts on this host.";
+
 struct WorkerReply {
 	uint32_t id = 0;
 	WorkerBytes value;
@@ -25,6 +27,7 @@ struct WorkerReply {
 class WorkerTransport {
 public:
 	virtual ~WorkerTransport() = default;
+	virtual bool shares_atomic_cells() const { return true; }
 	virtual bool post(uint32_t p_id, WorkerBytes p_value) = 0;
 	virtual bool poll(WorkerReply &r_reply) = 0;
 	virtual void interrupt() = 0; // Drop queued work and interrupt the current job without waiting on its caller.

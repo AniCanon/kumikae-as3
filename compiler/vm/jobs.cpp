@@ -51,6 +51,12 @@ void Jobs::send() {
 			lanes_.push_back({ open_worker_transport(owner_.worker_module(), ir::NONE, owner_.time_limit()), nullptr });
 			lane = std::prev(lanes_.end());
 		}
+		if (lane->transport && !lane->transport->shares_atomic_cells() && !pending_.front().bytes.atomics.empty()) {
+			pending_.pop_front();
+			WorkerReply failure{ 1, {}, WORKER_ATOMIC_ERROR };
+			finish(task, failure);
+			continue;
+		}
 		bool accepted = lane->transport && lane->transport->post(1, std::move(pending_.front().bytes));
 		pending_.pop_front();
 		if (accepted) {

@@ -70,7 +70,7 @@ def browser_check(chrome, destination, profile):
         try:
             line = result.get(timeout=90)
             print(line)
-            assert "WORKER_MAILBOX ok=true" in line, line
+            assert "WORKER_MAILBOX ok=true" in line and "image=false shared=false transfer=true" in line, line
         finally:
             process.terminate()
             try:

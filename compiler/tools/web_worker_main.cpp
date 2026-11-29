@@ -28,6 +28,10 @@ Instance *kas3_worker_open(const uint8_t *p_bytes, size_t p_length, uint32_t p_h
 void kas3_worker_message(Instance *p_worker, uint32_t p_id, const uint8_t *p_data, size_t p_length) {
 	kas3::vm::WorkerBytes message(p_data, p_data + p_length);
 	p_worker->reply = p_worker->session->execute(p_id, message);
+	if (!p_worker->reply.value.atomics.empty()) {
+		p_worker->reply.value = {};
+		p_worker->reply.error = kas3::vm::WORKER_ATOMIC_ERROR;
+	}
 }
 
 const uint8_t *kas3_worker_result(Instance *p_worker) { return p_worker->reply.value.data(); }

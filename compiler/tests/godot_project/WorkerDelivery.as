@@ -1,6 +1,7 @@
 package {
 	import godot.*;
 	import kumikae.concurrent.Worker;
+	import kumikae.concurrent.AtomicInt;
 
 	public class WorkerDelivery extends Node {
 		private var worker:Worker.<WorkerPacket,WorkerPacket>;
@@ -16,6 +17,12 @@ package {
 		public var closed:Boolean;
 		public var jobResult:int;
 		public var jobError:Boolean;
+		public var hasImage:Boolean;
+		public var hasSharedCells:Boolean;
+		public var transferChecked:Boolean;
+
+		private static function readCounter(counter:AtomicInt):int { return counter.load(); }
+		private static function makeCounter():AtomicInt { return new AtomicInt(11); }
 
 		private static function sum(a:int, b:int):int {
 			if (a < 0) throw new Error("job fixture failure");
@@ -23,6 +30,18 @@ package {
 		}
 
 		private async function checkJobs():void {
+			hasImage = Task.supportsWorkerType("Image");
+			hasSharedCells = Task.supportsWorkerType("AtomicInt");
+			if (hasSharedCells) {
+				var nativeCell:AtomicInt = await Task.run(makeCounter);
+				transferChecked = (await Task.run(readCounter, nativeCell)) == 11;
+			} else {
+				var refusedPost:Boolean;
+				try { await Task.run(readCounter, new AtomicInt()); }
+				catch (send:Error) { refusedPost = send.message.indexOf("requires shared memory") >= 0; }
+				try { await Task.run(makeCounter); }
+				catch (reply:Error) { transferChecked = refusedPost && reply.message.indexOf("requires shared memory") >= 0; }
+			}
 			try { await Task.run(sum, -1, 1); }
 			catch (e:Error) { jobError = e.message.indexOf("job fixture failure") >= 0; }
 			jobResult = await Task.run(sum, 17, 25);
