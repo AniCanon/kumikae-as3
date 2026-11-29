@@ -49,6 +49,20 @@ object UiProbeGeneratedCompletion {
         observations += "Override Undo targets its editor even when another tab is selected"
     }
 
+    fun checkWorkerHandler(project: Project, editor: Editor, observations: MutableList<String>) {
+        val handler = "package { public class CompletionProbe implements Counter { "
+        val contract = "} } interface Counter { function onMessage(points:int):String; }"
+        checkEdit(
+            project,
+            editor,
+            handler + "public function onM| " + contract,
+            "onMessage",
+            handler + "public function onMessage(points:int):String { " +
+                "throw new Error(\"Not implemented\"); } " + contract,
+        )
+        observations += "Accepted the typed worker interface method and restored its prefix with Undo"
+    }
+
     private fun checkTyping(project: Project, editor: Editor) {
         val source = "package { public class CompletionProbe { public var point:; } }"
         UiProbeCompletion.edt {
