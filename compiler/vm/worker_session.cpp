@@ -10,6 +10,7 @@ struct WorkerSession::State final : Output {
 	Interpreter vm;
 	Object *handler = nullptr;
 	uint32_t method = ir::NONE;
+	bool jobs = false;
 	std::string error_text;
 
 	explicit State(const ir::Module &p_module) : vm(p_module, *this) {}
@@ -25,6 +26,10 @@ WorkerSession::WorkerSession(const ir::Module &p_module, uint32_t p_handler, uin
 		state_(std::make_unique<State>(p_module)) {
 	State &state = *state_;
 	state.vm.set_time_limit(p_timeout_ms ? p_timeout_ms : Interpreter::FLASH_TIME_LIMIT);
+	if (p_handler == ir::NONE) {
+		state.jobs = state.vm.start_isolated(p_shutdown);
+		return;
+	}
 	if (p_handler < p_module.classes.size() && p_module.classes[p_handler].native_base.empty()) {
 		state.method = state.vm.find_method(p_handler, "onMessage");
 		if (state.method < p_module.functions.size() && p_module.functions[state.method].parameters == 2 && state.vm.start_isolated(p_shutdown)) {
@@ -40,6 +45,27 @@ WorkerReply WorkerSession::execute(uint32_t p_id, const WorkerBytes &p_value) {
 	State &state = *state_;
 	WorkerReply reply;
 	reply.id = p_id;
+	if (state.jobs) {
+		uint32_t job;
+		std::vector<Slot> arguments;
+		if (!read_job_arguments(state.vm.heap(), p_value, job, arguments)) {
+			reply.error = "The worker could not read the arguments of the job.";
+			return reply;
+		}
+		const auto &callee = state.vm.module().functions[job];
+		state.error_text.clear();
+		Slot result;
+		result.bits = 0;
+		if (!state.vm.call_function(job, arguments.data(), arguments.size(), &result)) {
+			reply.error = state.error_text.empty() ? "The worker job failed." : state.error_text;
+		} else if (callee.result != ir::Kind::Void) {
+			if (!write_worker_value(state.vm.module(), callee.result, result, reply.value)) reply.error = "Cannot transfer the job result.";
+			state.vm.discard(callee.result, result);
+		}
+		for (size_t i = 0; i < arguments.size(); ++i) state.vm.discard(callee.registers[i], arguments[i]);
+		state.vm.collect_step(10000);
+		return reply;
+	}
 	if (!state.handler) {
 		reply.error = state.error_text;
 		return reply;

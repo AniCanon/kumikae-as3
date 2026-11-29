@@ -76,5 +76,19 @@ bool write_worker_value(const ir::Module &p_module, ir::Kind p_kind, Slot p_valu
 	return writer.value(p_kind, p_value, 0);
 }
 
+bool write_job_arguments(const ir::Module &p_module, uint32_t p_function, const Slot *p_values, size_t p_count, WorkerBytes &r_bytes) {
+	if (p_function >= p_module.functions.size()) return false;
+	const auto &job = p_module.functions[p_function];
+	if (!job.is_static || job.rest || p_count < job.required || p_count > job.parameters) return false;
+	r_bytes.clear();
+	Writer writer{ p_module, r_bytes, {} };
+	writer.word(p_function);
+	writer.word(static_cast<uint32_t>(p_count));
+	for (size_t i = 0; i < p_count; ++i) {
+		if (!writer.value(job.registers[i], p_values[i], 0)) return false;
+	}
+	return true;
+}
+
 } // namespace vm
 } // namespace kas3

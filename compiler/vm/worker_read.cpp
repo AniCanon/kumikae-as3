@@ -102,5 +102,25 @@ bool read_worker_value(Heap &p_heap, ir::Kind p_kind, const WorkerBytes &p_bytes
 	return false;
 }
 
+bool read_job_arguments(Heap &p_heap, const WorkerBytes &p_bytes, uint32_t &r_function, std::vector<Slot> &r_arguments) {
+	Reader reader{ p_heap, p_bytes, 0, {} };
+	uint32_t count;
+	if (!reader.word(r_function) || r_function >= p_heap.module.functions.size() || !reader.word(count)) return false;
+	const auto &job = p_heap.module.functions[r_function];
+	if (!job.is_static || job.rest || count < job.required || count > job.parameters) return false;
+	r_arguments.resize(count);
+	size_t initialized = 0;
+	for (; initialized < count; ++initialized) {
+		auto &argument = r_arguments[initialized];
+		argument.bits = 0;
+		uint32_t klass = initialized < job.parameter_classes.size() ? job.parameter_classes[initialized] : ir::NONE;
+		if (!reader.value(job.registers[initialized], argument, klass, 0)) break;
+	}
+	if (initialized == count && reader.cursor == p_bytes.size()) return true;
+	for (size_t i = 0; i < initialized; ++i) p_heap.drop(job.registers[i], r_arguments[i]);
+	r_arguments.clear();
+	return false;
+}
+
 } // namespace vm
 } // namespace kas3
