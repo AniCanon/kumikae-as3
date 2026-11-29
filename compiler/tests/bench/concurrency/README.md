@@ -228,3 +228,11 @@ A separate seven-pair experiment bypassed the native interpreter call used to su
 job. After five warmups and 21 measured batches per process the median native time changed from
 445 to 437 µs. Three of the seven pairs differed by 2–4 µs. The runtime keeps the shared
 submission path.
+
+Seven further pairs compared the scalar-message build with recycling plain Task blocks and
+storing a child's first group subscription inline (`523cb919`). Five warmups and 21 measured
+batches per process gave **420 to 406 µs** for interpreted AS3 and **450 to 439 µs** for native
+AS3. Native medians ranged from 441 to 527 µs before and 433 to 450 µs after. C# measured
+**359 µs** with a 218–459 µs range. A separate native allocation count over the same 26 batches
+found 30,420 calls to `calloc(1, 64)` before and 5,395 after. That process-wide counter includes
+other allocations of the same size. Every measured batch returned 500,500.
