@@ -117,12 +117,14 @@ fresh check after random edits. See [tests/README.md](../tests/README.md#the-inc
 - **Caches live for one checked generation.** `Queries` caches candidate descriptions for the current
   check. An edit clears them, and a rebuilt compilation destroys them. No history of earlier answers is
   kept.
-- **A query reads other files' declarations only.** The one exception is `override` completion, which
-  writes a base class's default values. `Workspace::unit` checks the bodies of a file's base classes for
-  that reason.
-- **Override completion** uses the same visibility rule as name resolution. The generated signature
+- **A query reads other files' declarations.** Member stubs can also include default parameter expressions.
+  `Workspace::unit` checks the bodies of the base classes and interfaces that supplied them.
+- **Override and interface completion** uses the same visibility rule as name resolution. The generated signature
   qualifies types and default values so that they mean the same thing in the derived class. Tests apply
   the generated edit and check the result with a fresh compiler.
+- **Concurrency completion** uses the checked receiver and the innermost function. A typed worker
+  supplies its message and reply types to completion and signature help. In an async body, `await`
+  completes in expressions and `for each await` at a statement start. Generators also offer `yield`.
 - **Keyword completion** takes reserved-word spellings from `TokenKind`. The completion table keeps
   the handwritten descriptions, display order and contextual labels such as `for each`, `get` and `set`.
 - **Statement completion** (`completion_statements`) offers language blocks such as `try` and `for` at the
@@ -132,5 +134,6 @@ fresh check after random edits. See [tests/README.md](../tests/README.md#the-inc
 ## Tests
 
 `test_lexer`, `test_parser`, `test_ast`, `test_source`, `test_names`, `test_types`, `test_type_errors`,
-`test_godot_math`, `test_query`, `test_documentation`, `test_override_completion`, `test_statement_completion`, and the `golden`
+`test_godot_math`, `test_query`, `test_documentation`, `test_override_completion`, `test_statement_completion`,
+`test_concurrency_completion`, and the `golden`
 group.
