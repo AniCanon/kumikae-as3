@@ -28,7 +28,7 @@ Read the table with these limits in mind:
   several of the differences. Treat anything between 0.9x and 1.1x as level.
 - **Medians hide C#'s collector.** On `alloc`, C#'s slowest frame in a hundred takes 588 µs, more than five
   times its median. Native AS3's takes 131 µs.
-- **Only macOS on Apple silicon has been measured.**
+- **These ten frame benchmarks have been measured on macOS on Apple silicon.**
 
 ### Async and worker performance
 
@@ -61,6 +61,20 @@ its writes before the next AS3 statement runs. Browser windows cannot block in a
 so the independent-worker export runs this loop locally. Use `Task.run` and `await Task.all(...)`
 when the next step can wait for worker replies. [ECMAScript atomics](https://tc39.es/ecma262/multipage/structured-data.html#sec-atomics-object).
 [Emscripten on browser main-thread blocking](https://emscripten.org/docs/porting/pthreads.html#blocking-on-the-main-browser-thread).
+
+### Worker timing on iPhone
+
+A signed Godot 4.7.2 release on an iPhone 17 Pro Max measured **4.176 ms** per batch of 128 typed
+messages (range 1.970–4.720 ms). The same fixture in native Godot Play on an Apple M5 Pro measured
+**2.279 ms** (2.229–2.546 ms). Both used the mixer in
+[`WorkerMailbox.as`](../compiler/tests/bench/WorkerMailbox.as). A batch created a worker, sent all 128
+messages, and drained its replies in order. Each message ran 8,192 rounds of integer arithmetic.
+Every batch returned the same checksum of 3,758,542,861.
+
+Each median comes from the first seven timed batches after three warmups in one app launch.
+Godot's clock measured the entire AS3 batch inside the running game. This experiment covers a
+short burst of native worker computation and delivery. Sustained frame times, power use, and
+comparison with mobile C# still need measurements.
 
 ### Measure it yourself
 

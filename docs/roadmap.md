@@ -53,8 +53,12 @@ state of the project changes.
 - **`[Export]` and `[Signal]`,** including `[Export]` fields typed as your own `Node` and `Resource` script classes.
 - **Hot reload** that keeps state and updates live objects in place. See [Hot reload](hot-reload.md).
 - **Memory:** reference counting, with a cycle collector that runs in short steps each frame.
-- **iOS:** the interpreter runs in the Simulator and on a device. Rider can sign, install and run a game on a paired iPhone or iPad.
-- **Android:** the interpreter runs on an ARM64 emulator through Rider.
+- **iOS:** a signed release game on an iPhone and a native Simulator build passed the typed mailbox,
+  background job, shared counter and AS3 error trace checks. The interpreter also runs on both. Rider can
+  sign, install and run a game on a paired iPhone or iPad.
+- **Android:** Rider runs the interpreter on an ARM64 emulator. A debug APK and a native release APK
+  passed the worker checks on Android 17 (API 37). A native worker preserved its state across an app
+  pause and answered another message when the same process returned to the foreground.
 - **Web (WebAssembly):** `libkas3_godot.wasm` builds with Emscripten (`-Oz` + `wasm-opt -Oz`) as a slim
   runtime-only GDExtension (~628 KiB raw / ~194 KiB Brotli) that loads the precompiled `res://.kas3/program.kas3`
   binary IR packed automatically during Godot's Web export (plus an optional `--compiler` build with
@@ -69,8 +73,8 @@ state of the project changes.
 - **Native iOS, Android and macOS exports.** Release exports build the AS3 scripts into the app (static
   objects linked into Xcode for iOS and the Simulator; `libkas3_program.so` compiled with the Android NDK for
   `arm64-v8a`; a universal `libkas3_program.dylib` in a macOS app's `Contents/Frameworks`). Debug exports
-  default to the interpreter. Exported macOS apps are tested headless on Apple silicon. The Simulator runs the native integration suite,
-  and Android APK export modes are verified on macOS. Runs on iOS and Android hardware are next.
+  default to the interpreter. Exported macOS apps are tested headless on Apple silicon, and the iOS Simulator
+  runs the native integration suite. Testing on physical Android hardware remains open.
 - **Every test program gives the same output** on the interpreter and as native code.
 - **Level with or ahead of Godot C#** on all ten macOS frame benchmarks. See [Performance](performance.md).
 - **Native code when you press Play,** on by default on macOS. The extension builds the program library
@@ -95,7 +99,7 @@ state of the project changes.
 
 ## Next
 
-1. **Run signed native builds on iOS and Android hardware, and extend native export to Windows and Linux.**
+1. **Run a signed native build on Android hardware and extend native export to Windows and Linux.**
 2. **Hot reload for native code.**
 3. **Godot's larger values inline:** `Vector3`, `Color` and the rest in vectors, fields and parameters.
 4. **Concurrency performance.** Reduce the cost of tiny jobs and memory per waiting task. Measure cold worker startup and frame gaps under contention on more
