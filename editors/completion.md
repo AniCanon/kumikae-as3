@@ -57,8 +57,9 @@ inside the enclosing async function.
 | `counter.` where `counter:AtomicInt` | `load`, `store`, `add` and `compareExchange` |
 
 When a class implements your worker interface, type `public function onM` in its body and select
-`onMessage` in Rider, IntelliJ IDEA or VS Code. The inserted method uses the interface’s parameter
-and return types. Selecting `Worker` in a type annotation supplies separate input and output type
+`onMessage` in Godot, Rider, IntelliJ IDEA or VS Code. The inserted method uses the interface’s
+parameter and return types. In Godot, use a single caret and complete either the method name alone
+or the name after the matching modifiers. Selecting `Worker` in a type annotation supplies separate input and output type
 placeholders in editors that support snippets.
 
 In the Godot Script editor, import `kumikae.concurrent.Worker` before choosing a worker member.
