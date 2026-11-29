@@ -1,6 +1,7 @@
 #include "lower_tasks.h"
 #include "async_protocol.h"
 #include "lower_sequences.h"
+#include "lower_streams.h"
 #include "lower_task_frames.h"
 
 namespace kas3 {
@@ -81,12 +82,17 @@ uint32_t Tasks::await(Expr *p_operand, const Type *p_result, uint32_t p_position
 	}
 	const uint32_t child = l_.reg(Kind::Obj);
 	if (signal) {
+		l_.vector_class(l_.compilation_.instance_type(l_.array_)); // Multiple emitted arguments arrive as an Array.
 		const uint32_t value = l_.expression(p_operand, Kind::Val);
 		l_.emit(Op::New, p_position, child, base(l_.compilation_.task_type(p_result)));
 		l_.emit(Op::TaskSignal, p_position, child, value);
 	} else {
 		l_.emit(Op::Move, p_position, child, l_.expression(p_operand, Kind::Obj));
 	}
+	return wait(child, p_result, p_position);
+}
+
+uint32_t Tasks::wait(uint32_t child, const Type *p_result, uint32_t p_position) {
 	Kind kind = Kind::Any;
 	l_.kind_of(p_result, &kind);
 	const uint32_t value = kind == Kind::Void ? NONE : l_.engine_reg(kind, p_result);
@@ -102,8 +108,8 @@ uint32_t Tasks::await(Expr *p_operand, const Type *p_result, uint32_t p_position
 }
 
 void Tasks::finish(FunctionDecl *p_decl) {
-	if (p_decl->is_generator) {
-		l_.error(p_decl->offset, "an asynchronous stream requires a stream frame");
+	if (l_.result_type_->kind == Type::Stream) {
+		Streams(l_).finish(p_decl);
 		return;
 	}
 	const uint32_t klass = base(l_.compilation_.task_type(l_.result_type_));

@@ -21,7 +21,7 @@ bool Lowerer::kind_of(const Type *p_type, Kind *r_kind) const {
 		*r_kind = Kind::Any;
 		return true;
 	}
-	if (p_type->kind == Type::Task) {
+	if (p_type->kind == Type::Task || p_type->kind == Type::Stream) {
 		*r_kind = Kind::Obj;
 		return true;
 	}

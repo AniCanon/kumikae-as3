@@ -113,8 +113,10 @@ void solve(std::vector<Block> &p_blocks) {
 
 } // namespace
 
-SequenceSpills sequence_spills(const Function &p_fn, const Yields &p_yields, uint32_t p_first_field) {
-	const auto starts = boundaries(p_fn, p_yields);
+SequenceSpills sequence_spills(const Function &p_fn, const Yields &p_yields, uint32_t p_first_field, const Yields &p_inner_awaits) {
+	Yields all = p_yields;
+	all.insert(all.end(), p_inner_awaits.begin(), p_inner_awaits.end());
+	const auto starts = boundaries(p_fn, all);
 	std::vector<Block> blocks(starts.size() - 1);
 	std::vector<uint32_t> containing(p_fn.code.size());
 	for (uint32_t b = 0; b < blocks.size(); ++b) {
@@ -139,7 +141,7 @@ SequenceSpills sequence_spills(const Function &p_fn, const Yields &p_yields, uin
 			}
 		}
 	}
-	for (const auto &[at, next] : p_yields) {
+	for (const auto &[at, next] : all) {
 		auto &edges = blocks[containing[at]].next;
 		edges.push_back(containing[next]); // advance
 		edges.push_back(containing[at + 1]); // close

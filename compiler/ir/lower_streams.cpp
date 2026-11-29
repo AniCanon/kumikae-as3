@@ -1,0 +1,61 @@
+#include "lower_streams.h"
+#include "lower_frame_code.h"
+#include "lower_sequences.h"
+#include "lower_tasks.h"
+#include "lower_sequence_frames.h"
+
+namespace kas3 {
+namespace ir {
+
+uint32_t Streams::base(const Type *p_stream) {
+	if (const auto known = l_.stream_classes_.find(p_stream); known != l_.stream_classes_.end()) {
+		return known->second;
+	}
+	const Type *element = p_stream->element;
+	Kind kind = Kind::Any;
+	l_.kind_of(element, &kind);
+	Field current{ "$current", kind };
+	if (kind == Kind::Obj) {
+		current.klass = l_.check_for(element, kind).value_or(NONE);
+	}
+	if (is_engine(kind) && element->symbol) {
+		current.engine_type = godot_name(element->symbol->name, {}).value_or("");
+	}
+	const uint32_t pull = Tasks(l_).base(l_.compilation_.task_type(l_.compilation_.instance_type(l_.boolean_)));
+	const uint32_t closed = Tasks(l_).base(l_.compilation_.task_type(l_.compilation_.void_type()));
+	Class stream;
+	stream.name = "Stream.<" + Sequences(l_).element_name(element) + ">";
+	stream.fields = { std::move(current), { "$active", Kind::Obj, pull } };
+	const uint32_t index = static_cast<uint32_t>(l_.module_.classes.size());
+	l_.stream_classes_[p_stream] = index;
+	for (const bool close : { false, true }) {
+		Function method;
+		method.name = stream.name + (close ? "/$close" : "/$advance");
+		method.owner = index;
+		method.file = l_.file(l_.unit_);
+		method.parameters = method.required = 1;
+		method.result = Kind::Obj;
+		method.registers = { Kind::Obj, Kind::Obj, Kind::Bool };
+		frames::Code code{ method, 0 };
+		code.emit(Op::New, 1, close ? closed : pull);
+		code.emit(Op::ConstBool, 2, 0);
+		code.emit(Op::TaskComplete, 1, close ? NONE : 2);
+		code.emit(Op::Return, 1);
+		stream.methods.push_back(static_cast<uint32_t>(l_.module_.functions.size()));
+		l_.module_.functions.push_back(std::move(method));
+	}
+	l_.module_.classes.push_back(std::move(stream));
+	return index;
+}
+
+void Streams::finish(FunctionDecl *p_decl) {
+	const auto &text = l_.unit_->source.text();
+	const auto source = std::string_view(text).substr(p_decl->offset, p_decl->end - p_decl->offset);
+	const uint32_t stream = base(l_.result_type_);
+	const uint32_t pull = Tasks(l_).base(l_.compilation_.task_type(l_.compilation_.instance_type(l_.boolean_)));
+	const uint32_t close = Tasks(l_).base(l_.compilation_.task_type(l_.compilation_.void_type()));
+	make_stream_frame(l_.module_, l_.function_index_, stream, l_.yields_, l_.awaits_, source, pull, close);
+}
+
+} // namespace ir
+} // namespace kas3

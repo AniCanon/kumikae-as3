@@ -1,5 +1,6 @@
 #include "lower_engine.h"
 #include "lower_sequences.h"
+#include "lower_streams.h"
 #include "lower_tasks.h"
 #include "lower_statements.h"
 #include "lower_vectors.h"
@@ -38,6 +39,8 @@ std::optional<uint32_t> Lowerer::vector_class(const Type *p_type) {
 	std::string inner = of && classes_.count(of) ? class_name(of) : compilation_.type_name(p_type->element);
 	if (is_vector(p_type->element)) {
 		inner = module_.classes[*vector_class(p_type->element)].name;
+	} else if (p_type->element->kind == Type::Stream) {
+		inner = module_.classes[Streams(*this).base(p_type->element)].name;
 	} else if (p_type->element->kind == Type::Task) {
 		inner = module_.classes[Tasks(*this).base(p_type->element)].name;
 	} else if (p_type->element->kind == Type::Sequence) {
@@ -63,6 +66,9 @@ std::optional<uint32_t> Lowerer::vector_class(const Type *p_type) {
 
 uint32_t Lowerer::declared_class(TypeRef *p_type) {
 	const Type *type = p_type ? compilation_.type_of(p_type) : nullptr;
+	if (type && type->kind == Type::Stream) {
+		return Streams(*this).base(type);
+	}
 	if (type && type->kind == Type::Task) {
 		return Tasks(*this).base(type);
 	}

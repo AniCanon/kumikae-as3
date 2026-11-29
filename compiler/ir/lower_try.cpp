@@ -1,5 +1,6 @@
 #include "lower_statements.h"
 #include "lower_sequences.h"
+#include "lower_streams.h"
 #include "lower_tasks.h"
 
 namespace kas3 {
@@ -69,6 +70,9 @@ void Statements::leave_return(uint32_t p_position, uint32_t p_value) {
 // anything (NONE) for `*`, `Object` or no type.
 uint32_t Statements::catch_type(const CatchClause &p_clause) {
 	const Type *type = p_clause.type ? l_.compilation_.type_of(p_clause.type) : nullptr;
+	if (type && type->kind == Type::Stream) {
+		return Streams(l_).base(type);
+	}
 	if (type && type->kind == Type::Task) {
 		return Tasks(l_).base(type);
 	}
@@ -116,7 +120,11 @@ void Statements::finish_finally(TryBlock &p_try, uint32_t p_error, uint32_t p_po
 		l_.patch(jump, start);
 	}
 	if (p_try.sequence != NONE) {
-		sequence_call(p_try.sequence, p_try.sequence_class, Sequences::CLOSE, NONE, p_position);
+		const uint32_t closed = p_try.await_close ? l_.reg(Kind::Obj) : NONE;
+		sequence_call(p_try.sequence, p_try.sequence_class, Sequences::CLOSE, closed, p_position);
+		if (p_try.await_close) {
+			Tasks(l_).wait(closed, l_.compilation_.void_type(), p_position);
+		}
 	} else {
 		statement(p_try.finally_block);
 	}

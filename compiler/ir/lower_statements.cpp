@@ -396,7 +396,7 @@ void Statements::by_kind(Stmt *p_statement) {
 // `for in` and `for each`: over a vector, one of Godot's collections, or anything else by its properties.
 void Statements::for_in_loop(ForIn *p_loop) {
 	const Type *collection = p_loop->collection->type;
-	if (collection && collection->kind == Type::Sequence) {
+	if (collection && (collection->kind == Type::Sequence || collection->kind == Type::Stream)) {
 		sequence_loop(p_loop);
 	} else if (l_.is_vector(collection) && !(l_.array_ && collection->symbol == l_.array_)) {
 		Vectors(l_).vector_loop(p_loop);

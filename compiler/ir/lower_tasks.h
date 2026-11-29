@@ -13,6 +13,7 @@ public:
 	explicit Tasks(Lowerer &p_lowerer) : l_(p_lowerer) {}
 	uint32_t base(const Type *p_task);
 	std::optional<uint32_t> call(Call *p_call);
+	uint32_t wait(uint32_t p_child, const Type *p_result, uint32_t p_position);
 	uint32_t await(Expr *p_operand, const Type *p_result, uint32_t p_position);
 	void finish(FunctionDecl *p_decl);
 };

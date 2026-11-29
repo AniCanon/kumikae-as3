@@ -1,5 +1,6 @@
 #include "lower_sequence_frames.h"
 #include "lower_frame_code.h"
+#include "lower_stream_frames.h"
 
 namespace kas3 {
 namespace ir {
@@ -13,8 +14,7 @@ namespace {
 // The first field comes from Sequence.<T>. A fresh frame has state zero; positive states name yields.
 // An active or exhausted frame has state -1 so a reentrant caller cannot enter the same continuation.
 constexpr uint32_t CURRENT = 0;
-constexpr uint32_t STATE = 1;
-constexpr uint32_t SAVED = 2;
+
 using Yields = std::vector<std::pair<uint32_t, uint32_t>>;
 
 void dispatch(Code &p_code, const Yields &p_yields, uint32_t p_state, uint32_t p_test, uint32_t p_bool, uint32_t p_done) {
@@ -32,7 +32,11 @@ void dispatch(Code &p_code, const Yields &p_yields, uint32_t p_state, uint32_t p
 	p_code.emit(Op::Jump, p_done);
 }
 
-void finish_step(Function &r_step, const Function &p_source, const Yields &p_yields, Kind p_element, const SequenceSpills &p_spills) {
+void finish_step(Function &r_step, const Function &p_source, const Yields &p_yields, Kind p_element, const SequenceSpills &p_spills, uint32_t p_state_field, const Yields &p_awaits) {
+	std::vector<bool> pending(p_source.code.size());
+	for (const auto &point : p_awaits) {
+		pending[point.first] = true;
+	}
 	Code code{ r_step, p_source.position };
 	const uint32_t state = code.reg(Kind::I32);
 	const uint32_t test = code.reg(Kind::I32);
@@ -41,7 +45,7 @@ void finish_step(Function &r_step, const Function &p_source, const Yields &p_yie
 	code.emit(Op::Return, result);
 	for (uint32_t i = 0; i < p_source.code.size(); ++i) {
 		const Op op = p_source.code[i].op;
-		if (op == Op::ReturnVoid) {
+		if (op == Op::ReturnVoid && !pending[i]) {
 			r_step.code[i + 1] = { Op::Jump, done, 0, 0, p_source.code[i].position };
 		} else if (op == Op::Arguments || op == Op::ArgMissing) {
 			r_step.code[i + 1] = { Op::Jump, i + 2, 0, 0, p_source.code[i].position };
@@ -57,18 +61,18 @@ void finish_step(Function &r_step, const Function &p_source, const Yields &p_yie
 		}
 		code.emit(Op::SetField, 0, CURRENT, p_source.code[yield].a + OFFSET);
 		code.emit(Op::ConstI32, state, i + 1);
-		code.emit(Op::SetField, 0, STATE, state);
+		code.emit(Op::SetField, 0, p_state_field, state);
 		code.emit(Op::ConstBool, result, 1);
 		code.emit(Op::Return, result);
 	}
 	code.position = p_source.position;
 	r_step.code[0].a = code.pc();
-	code.emit(Op::GetField, state, 0, STATE);
+	code.emit(Op::GetField, state, 0, p_state_field);
 	const uint32_t open = none_again(code, state, test, result, NONE);
 	code.emit(Op::Jump, done);
 	r_step.code[open].b = code.pc();
 	code.emit(Op::ConstI32, test, NONE);
-	code.emit(Op::SetField, 0, STATE, test);
+	code.emit(Op::SetField, 0, p_state_field, test);
 	// Held values live either in the running registers or in the suspended frame. On a throw or a close
 	// the normal function epilogue releases the running registers, even when the sequence object survives.
 	frames::restore(code, p_source, p_spills, CURRENT, p_element);
@@ -92,12 +96,12 @@ Function entry(const Function &p_step, uint32_t p_owner, uint32_t p_target, bool
 	return f;
 }
 
-} // namespace
-
-void make_sequence_frame(Module &p_module, uint32_t p_factory, uint32_t p_base, const Yields &p_yields, std::string_view p_source) {
+void generator(Module &p_module, uint32_t p_factory, uint32_t p_base, const Yields &p_yields, const Yields &p_awaits,
+		std::string_view p_source, uint32_t p_pull, uint32_t p_close) {
 	Function source = std::move(p_module.functions[p_factory]);
-	const SequenceSpills spills = sequence_spills(source, p_yields, SAVED);
-	Class frame = frames::layout(p_module, source, p_base, spills, p_source, "$sequence:");
+	const uint32_t state = static_cast<uint32_t>(p_module.classes[p_base].fields.size());
+	const SequenceSpills spills = sequence_spills(source, p_yields, state + 1, p_awaits);
+	Class frame = frames::layout(p_module, source, p_base, spills, p_source, p_pull == NONE ? "$sequence:" : "$stream:");
 	const uint32_t index = static_cast<uint32_t>(p_module.classes.size());
 	p_module.functions[p_factory] = frames::factory(source, index, spills);
 	Function step;
@@ -111,13 +115,28 @@ void make_sequence_frame(Module &p_module, uint32_t p_factory, uint32_t p_base, 
 	step.parameter_classes = { index };
 	step.result = Kind::Bool;
 	frames::copy_body(step, source);
-	finish_step(step, source, p_yields, frame.fields[CURRENT].kind, spills);
+	finish_step(step, source, p_yields, frame.fields[CURRENT].kind, spills, state, p_awaits);
 	const uint32_t target = static_cast<uint32_t>(p_module.functions.size());
 	frame.methods = { target + 1, target + 2 };
 	p_module.functions.push_back(std::move(step));
-	p_module.functions.push_back(entry(p_module.functions[target], index, target, false));
-	p_module.functions.push_back(entry(p_module.functions[target], index, target, true));
 	p_module.classes.push_back(std::move(frame));
+	if (p_pull != NONE) {
+		stream_entries(p_module, index, target, p_pull, p_close, p_awaits);
+	} else {
+		p_module.functions.push_back(entry(p_module.functions[target], index, target, false));
+		p_module.functions.push_back(entry(p_module.functions[target], index, target, true));
+	}
+}
+
+} // namespace
+
+void make_sequence_frame(Module &p_module, uint32_t p_factory, uint32_t p_base, const Yields &p_yields, std::string_view p_source) {
+	generator(p_module, p_factory, p_base, p_yields, {}, p_source, NONE, NONE);
+}
+
+void make_stream_frame(Module &p_module, uint32_t p_factory, uint32_t p_base, const Yields &p_yields, const Yields &p_awaits,
+		std::string_view p_source, uint32_t p_pull_task, uint32_t p_close_task) {
+	generator(p_module, p_factory, p_base, p_yields, p_awaits, p_source, p_pull_task, p_close_task);
 }
 
 } // namespace ir

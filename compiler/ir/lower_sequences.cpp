@@ -34,6 +34,9 @@ std::string Sequences::element_name(const Type *p_type) {
 		}
 		return parameters + ")=>" + element_name(p_type->element);
 	}
+	if (p_type->kind == Type::Stream) {
+		return "Stream.<" + element_name(p_type->element) + ">";
+	}
 	if (p_type->kind == Type::Task) {
 		return p_type->element->kind == Type::Void ? "Task" : "Task.<" + element_name(p_type->element) + ">";
 	}
