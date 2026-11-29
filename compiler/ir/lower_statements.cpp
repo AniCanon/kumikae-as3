@@ -393,7 +393,7 @@ void Statements::by_kind(Stmt *p_statement) {
 void Statements::for_in_loop(ForIn *p_loop) {
 	const Type *collection = p_loop->collection->type;
 	if (collection && collection->kind == Type::Sequence) {
-		l_.error(p_loop->offset, "iterating '" + l_.compilation_.type_name(collection) + "' requires resumable frames");
+		sequence_loop(p_loop);
 	} else if (l_.is_vector(collection) && !(l_.array_ && collection->symbol == l_.array_)) {
 		Vectors(l_).vector_loop(p_loop);
 	} else if (p_loop->element || Engine(l_).is_dictionary(collection) || Engine(l_).is_indexed(collection)) {

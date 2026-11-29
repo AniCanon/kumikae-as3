@@ -1,4 +1,5 @@
 #include "lower_engine.h"
+#include "lower_sequences.h"
 #include "lower_statements.h"
 #include "lower_vectors.h"
 
@@ -36,6 +37,8 @@ std::optional<uint32_t> Lowerer::vector_class(const Type *p_type) {
 	std::string inner = of && classes_.count(of) ? class_name(of) : compilation_.type_name(p_type->element);
 	if (is_vector(p_type->element)) {
 		inner = module_.classes[*vector_class(p_type->element)].name;
+	} else if (p_type->element->kind == Type::Sequence) {
+		inner = module_.classes[Sequences(*this).base(p_type->element)].name;
 	}
 	Class klass;
 	klass.name = p_type->kind == Type::FixedArray ? "[]" + inner : "Vector.<" + inner + ">";
@@ -57,6 +60,9 @@ std::optional<uint32_t> Lowerer::vector_class(const Type *p_type) {
 
 uint32_t Lowerer::declared_class(TypeRef *p_type) {
 	const Type *type = p_type ? compilation_.type_of(p_type) : nullptr;
+	if (type && type->kind == Type::Sequence) {
+		return Sequences(*this).base(type);
+	}
 	if (is_vector(type)) {
 		return vector_class(type).value_or(NONE);
 	}

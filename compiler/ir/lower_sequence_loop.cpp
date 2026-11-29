@@ -1,0 +1,57 @@
+#include "lower_sequences.h"
+#include "lower_statements.h"
+
+namespace kas3 {
+namespace ir {
+
+void Statements::sequence_call(uint32_t p_sequence, uint32_t p_class, uint32_t p_slot, uint32_t p_result, uint32_t p_position) {
+	const uint32_t call = l_.emit(Op::CallVirtual, p_position, p_result, p_slot, l_.arguments({ p_sequence }));
+	l_.fn().virtual_receivers.emplace_back(call, p_class);
+}
+
+void Statements::sequence_loop(ForIn *p_loop) {
+	const uint32_t position = p_loop->offset;
+	const Type *type = p_loop->collection->type;
+	const uint32_t base = Sequences(l_).base(type);
+	const uint32_t sequence = l_.reg(Kind::Obj);
+	l_.emit(Op::Move, position, sequence, l_.expression(p_loop->collection, Kind::Obj));
+	const uint32_t empty = l_.emit(Op::JumpIfNot, position, l_.convert(sequence, Kind::Bool, position), 0);
+
+	TryBlock cleanup;
+	cleanup.sequence = sequence;
+	cleanup.sequence_class = base;
+	cleanup.exit_reg = l_.reg(Kind::I32);
+	l_.tries_.push_back(std::move(cleanup));
+	open_loop();
+	const uint32_t top = l_.here();
+	l_.emit(Op::Stmt, position);
+	const uint32_t more = l_.reg(Kind::Bool);
+	sequence_call(sequence, base, Sequences::ADVANCE, more, position);
+	const uint32_t done = l_.emit(Op::JumpIfNot, position, more, 0);
+
+	const uint32_t value = l_.engine_reg(l_.module_.classes[base].fields[Sequences::CURRENT].kind, type->element);
+	l_.emit(Op::GetField, position, value, sequence, Sequences::CURRENT);
+	if (p_loop->declaration && p_loop->declaration->declarators.count == 1) {
+		const Declarator &decl = p_loop->declaration->declarators[0];
+		l_.store_iteration(l_.place_of_symbol(decl.symbol, 0, decl.offset), p_loop, value);
+	} else if (p_loop->target) {
+		l_.store_iteration(l_.place_of(p_loop->target), p_loop, value);
+	} else {
+		l_.refuse(position, "this loop variable");
+	}
+	statement(p_loop->body);
+	l_.emit(Op::Jump, position, top);
+	l_.patch(done, l_.here());
+	finish_loop(top);
+
+	TryBlock block = std::move(l_.tries_.back());
+	l_.tries_.pop_back();
+	const uint32_t end = l_.here();
+	l_.emit(Op::ConstI32, position, block.exit_reg, 0);
+	block.to_finally.push_back(l_.emit(Op::Jump, position, 0));
+	finally_on_error(block, top, end, position);
+	l_.patch(empty, l_.here());
+}
+
+} // namespace ir
+} // namespace kas3
