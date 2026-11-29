@@ -90,9 +90,16 @@ struct Reader {
 		if (job_inputs && p_kind == ir::Kind::Ref) return false;
 		if (ir::is_engine(p_kind)) {
 			if (!tag) return true;
-			if (tag > bytes.size() - cursor ||
-					!heap.handles.unpack_worker_value(p_kind, bytes.data() + cursor, tag, r_owned.p)) return false;
-			cursor += tag;
+			if (tag == ir::NONE && p_kind == ir::Kind::Ref) {
+				uint32_t index;
+				if (!word(index) || index >= bytes.resources.size()) return false;
+				r_owned.p = heap.handles.receive_worker_resource(bytes.resources[index]);
+				if (!r_owned.p) return false;
+			} else {
+				if (tag > bytes.size() - cursor ||
+						!heap.handles.unpack_worker_value(p_kind, bytes.data() + cursor, tag, r_owned.p)) return false;
+				cursor += tag;
+			}
 			if (!p_engine.empty() && !heap.handles.is_class(r_owned.p, p_engine)) {
 				heap.handles.drop(r_owned.p);
 				r_owned.p = nullptr;

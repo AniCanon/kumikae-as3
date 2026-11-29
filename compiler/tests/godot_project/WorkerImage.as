@@ -18,6 +18,11 @@ package {
 			data.pushBack(7);
 			var path:PackedInt32Array = await Task.run(computePath, data);
 			var services:Boolean = await Task.run(checkServices);
+			var same:Array = await Task.run(makeResource);
+			var resource:Image = same[1] as Image;
+			var identity:Boolean = same[0] == resource.getInstanceID() && same[1] == same[2];
+			var graph:AStar2D = await Task.run(makeGraph);
+			identity = identity && graph.hasPoint(3);
 			var packed:Boolean = data.get(0) == 7 && path.get(0) == 42 && path.size() == 2 && path.get(1) == 2;
 			var position:Vector2 = new Vector2(3, 4);
 			var tint:Color = new Color(1, 0, 0, 1);
@@ -32,7 +37,18 @@ package {
 			catch (e:Error) { refusedImage = e.message.indexOf("Cannot copy the arguments") >= 0; }
 			var pixel:Color = image.getPixel(1, 0);
 			var copied:Boolean = position.x == 3 && image.getWidth() == 5 && image.getHeight() == 1;
-			status = services && packed && blocked && refusedImage && refusedContainer && copied && vectorCopy.x == 3 && colorCopy.r == 1 && pixel.r == 1 && pixel.g == 0 && pixel.a == 1 ? "ok" : "wrong";
+			status = identity && services && packed && blocked && refusedImage && refusedContainer && copied && vectorCopy.x == 3 && colorCopy.r == 1 && pixel.r == 1 && pixel.g == 0 && pixel.a == 1 ? "ok" : "wrong";
+		}
+
+		private static function makeResource():Array {
+			var image:Image = Image.createEmpty(1, 1, false, Image.FORMAT_RGBA8);
+			return [image.getInstanceID(), image, image];
+		}
+
+		private static function makeGraph():AStar2D {
+			var graph:AStar2D = new AStar2D();
+			graph.addPoint(3, new Vector2(0, 0), 1);
+			return graph;
 		}
 
 		private static function computePath(data:PackedInt32Array):PackedInt32Array {

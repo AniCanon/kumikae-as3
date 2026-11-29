@@ -10,6 +10,7 @@
 #include "engine_types.h"
 #include "named_site.h"
 
+#include <memory>
 #include <optional>
 #include <string>
 
@@ -70,6 +71,11 @@ struct NamedRead {
 
 struct EngineHandles {
 	virtual ~EngineHandles() {}
+	// Same-process job results may own a worker-created resource. Its token must be disposable
+	// on either thread after the worker VM has gone.
+	virtual const void *worker_resource_identity(void *) { return nullptr; }
+	virtual std::shared_ptr<void> worker_resource(void *, uint32_t) { return {}; }
+	virtual void *receive_worker_resource(const std::shared_ptr<void> &) { return nullptr; }
 	// Append a portable worker snapshot, or reconstruct an owned handle from exactly one snapshot.
 	// The host chooses which engine values it can copy. No address may leave the sending heap.
 	virtual bool pack_worker_value(ir::Kind, void *, std::vector<uint8_t> &) { return false; }

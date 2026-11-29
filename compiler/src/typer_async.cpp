@@ -45,12 +45,12 @@ const Type *Typer::task_call(Symbol *p_symbol, Call *p_call) {
 		arguments(job, target->name, { given.items + 1, given.count - 1 }, p_call->offset, nullptr);
 		const Type *result = compilation_.type_of(job->return_type);
 		for (const auto &parameter : job->parameters) {
-			if (parameter.is_rest || !worker_payload(compilation_.type_of(parameter.type), false)) {
+			if (parameter.is_rest || !worker_payload(compilation_.type_of(parameter.type), WorkerPayload::JobInput)) {
 				error(work->offset, "Task.run requires copyable worker parameters");
 				return unknown_;
 			}
 		}
-		if (result->kind != Type::Void && !worker_payload(result)) {
+		if (result->kind != Type::Void && !worker_payload(result, WorkerPayload::JobResult)) {
 			error(work->offset, "Task.run requires a copyable worker result");
 			return unknown_;
 		}

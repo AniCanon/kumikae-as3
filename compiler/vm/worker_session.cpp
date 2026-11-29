@@ -68,7 +68,7 @@ WorkerReply WorkerSession::execute(uint32_t p_id, const WorkerBytes &p_value) {
 				reply.owned = WorkerGraph::take(state.vm.heap(), static_cast<Object *>(result.p), p_value.result == WorkerBytes::Result::Plain);
 			}
 			if (!reply.owned) {
-				if (!write_worker_value(state.vm.module(), callee.result, result, reply.value, &state.vm.heap().handles)) reply.error = "Cannot transfer the job result.";
+				if (!write_worker_value(state.vm.module(), callee.result, result, reply.value, &state.vm.heap().handles, true)) reply.error = "Cannot transfer the job result.";
 				state.vm.discard(callee.result, result);
 			}
 		}

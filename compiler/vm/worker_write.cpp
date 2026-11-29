@@ -7,12 +7,41 @@ namespace kas3 {
 namespace vm {
 namespace {
 
+// Each Godot handle owns a reference. Count only edges in the outgoing AS3 graph before
+// retaining the first engine object. External references make the result ineligible.
+struct Resources {
+	struct Entry { void *handle; uint32_t uses; };
+	std::unordered_map<const void *, uint32_t> ids;
+	std::vector<Entry> entries;
+
+	bool enter(EngineHandles &p_host, void *p_handle, uint32_t &r_index) {
+		const void *identity = p_host.worker_resource_identity(p_handle);
+		if (!identity || entries.size() >= UINT32_MAX) return false;
+		auto [at, fresh] = ids.emplace(identity, static_cast<uint32_t>(entries.size()));
+		r_index = at->second;
+		if (fresh) entries.push_back({ p_handle, 0 });
+		if (entries[r_index].uses == UINT32_MAX) return false;
+		++entries[r_index].uses;
+		return true;
+	}
+	bool finish(EngineHandles &p_host, WorkerBytes &r_bytes) {
+		for (const auto &entry : entries) {
+			auto kept = p_host.worker_resource(entry.handle, entry.uses);
+			if (!kept) return false;
+			r_bytes.resources.push_back(std::move(kept));
+		}
+		return true;
+	}
+};
+
 struct Writer {
 	const ir::Module &module;
 	WorkerBytes &bytes;
 	EngineHandles *handles;
 	std::unordered_map<const Object *, uint32_t> ids;
-	bool job_inputs = false;
+	enum class Use { Message, JobInput, JobResult };
+	Use use = Use::Message;
+	std::unique_ptr<Resources> resources = nullptr;
 
 	void raw(const void *p_data, size_t p_size) {
 		if (p_size) {
@@ -63,8 +92,16 @@ struct Writer {
 
 	bool value(ir::Kind p_kind, Slot p_value, unsigned p_depth) {
 		if (p_kind == ir::Kind::Any) return any_value(p_value, p_depth);
-		if (job_inputs && p_kind == ir::Kind::Ref) return false;
+		if (use == Use::JobInput && p_kind == ir::Kind::Ref) return false;
 		if (ir::is_engine(p_kind)) {
+			if (use == Use::JobResult && p_kind == ir::Kind::Ref && p_value.p) {
+				if (!resources) resources = std::make_unique<Resources>();
+				uint32_t index;
+				if (!handles || !resources->enter(*handles, p_value.p, index)) return false;
+				word(ir::NONE);
+				word(index);
+				return true;
+			}
 			const size_t start = bytes.size();
 			word(0);
 			if (!p_value.p) return true;
@@ -133,11 +170,12 @@ struct Writer {
 
 } // namespace
 
-bool write_worker_value(const ir::Module &p_module, ir::Kind p_kind, Slot p_value, WorkerBytes &r_bytes, EngineHandles *p_handles) {
+bool write_worker_value(const ir::Module &p_module, ir::Kind p_kind, Slot p_value, WorkerBytes &r_bytes, EngineHandles *p_handles, bool p_job_result) {
 	r_bytes.clear();
 	r_bytes.atomics.clear();
-	Writer writer{ p_module, r_bytes, p_handles, {} };
-	return writer.value(p_kind, p_value, 0);
+	r_bytes.resources.clear();
+	Writer writer{ p_module, r_bytes, p_handles, {}, p_job_result ? Writer::Use::JobResult : Writer::Use::Message };
+	return writer.value(p_kind, p_value, 0) && (!writer.resources || writer.resources->finish(*p_handles, r_bytes));
 }
 
 bool write_job_arguments(const ir::Module &p_module, uint32_t p_function, const Slot *p_values, size_t p_count, WorkerBytes &r_bytes, EngineHandles *p_handles) {
@@ -146,7 +184,8 @@ bool write_job_arguments(const ir::Module &p_module, uint32_t p_function, const 
 	if (!job.is_static || job.rest || p_count < job.required || p_count > job.parameters) return false;
 	r_bytes.clear();
 	r_bytes.atomics.clear();
-	Writer writer{ p_module, r_bytes, p_handles, {}, true };
+	r_bytes.resources.clear();
+	Writer writer{ p_module, r_bytes, p_handles, {}, Writer::Use::JobInput };
 	writer.word(p_function);
 	writer.word(static_cast<uint32_t>(p_count));
 	for (size_t i = 0; i < p_count; ++i) {

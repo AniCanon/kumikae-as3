@@ -3,7 +3,7 @@
 
 namespace kas3 {
 
-bool Typer::worker_payload(const Type *p_type, bool p_resources) {
+bool Typer::worker_payload(const Type *p_type, WorkerPayload p_use) {
 	std::vector<const Type *> pending{ p_type };
 	std::unordered_set<const Type *> seen;
 	while (!pending.empty()) {
@@ -21,7 +21,8 @@ bool Typer::worker_payload(const Type *p_type, bool p_resources) {
 			return false;
 		}
 		if (symbol->unit->is_declaration) {
-			if (symbol->package == godot_ && (worker_api::value(symbol->name) || (p_resources && symbol->name == "Image"))) {
+			if (symbol->package == godot_ && (worker_api::value(symbol->name) || (p_use != WorkerPayload::JobInput && symbol->name == "Image") ||
+					(p_use == WorkerPayload::JobResult && symbol->name == "AStar2D"))) {
 				continue;
 			}
 			bool scalar = false;

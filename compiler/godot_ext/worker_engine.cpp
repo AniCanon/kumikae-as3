@@ -9,6 +9,7 @@
 #include <godot_cpp/classes/engine.hpp>
 #include <array>
 
+#include <godot_cpp/classes/a_star2d.hpp>
 #include <godot_cpp/classes/image.hpp>
 
 namespace kas3 {
@@ -55,6 +56,18 @@ public:
 	bool assign(void *p_to, const void *p_from) override { return local_.assign(p_to, p_from); }
 	bool present(void *p_value) override { return local_.present(p_value); }
 	bool is_class(void *p_value, std::string_view p_class) override { return local_.is_class(p_value, p_class); }
+	const void *worker_resource_identity(void *p_value) override {
+		const auto &value = *static_cast<godot::Variant *>(p_value);
+		auto *object = value.get_validated_object();
+		if (!godot::Object::cast_to<godot::Image>(object) && !godot::Object::cast_to<godot::AStar2D>(object)) return {};
+		return object;
+	}
+	std::shared_ptr<void> worker_resource(void *p_value, uint32_t p_uses) override {
+		const auto &value = *static_cast<godot::Variant *>(p_value);
+		auto *object = godot::Object::cast_to<godot::RefCounted>(value.get_validated_object());
+		if (!object || object->get_reference_count() != static_cast<int64_t>(p_uses)) return {};
+		return { make_handle(value), [](void *p) { free_handle(static_cast<godot::Variant *>(p)); } };
+	}
 	bool pack_worker_value(ir::Kind kind, void *handle, std::vector<uint8_t> &bytes) override {
 		return local_.pack_worker_value(kind, handle, bytes);
 	}
@@ -97,11 +110,11 @@ public:
 		}
 		bool allowed = (type == "Vector2" || type == "Vector3") && name == "length";
 		if (local_.is_class(receiver, "AStar2D")) {
-			for (auto method : { "add_point", "connect_points", "has_point", "get_point_position", "get_point_count", "get_id_path", "get_point_path" })
+			for (auto method : { "add_point", "connect_points", "has_point", "get_instance_id", "get_point_position", "get_point_count", "get_id_path", "get_point_path" })
 				allowed |= name == method;
 		}
 		if (local_.is_class(receiver, "Image")) {
-			for (auto method : { "fill", "set_pixel", "get_pixel", "get_width", "get_height" }) allowed |= name == method;
+			for (auto method : { "fill", "set_pixel", "get_pixel", "get_instance_id", "get_width", "get_height" }) allowed |= name == method;
 		}
 		return allowed ? local_.call(receiver, name, args, count, wanted, out, error) : denied(name, error);
 	}

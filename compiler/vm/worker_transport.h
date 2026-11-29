@@ -16,6 +16,7 @@ struct WorkerBytes : std::vector<uint8_t> {
 	WorkerBytes(std::vector<uint8_t> p_bytes) : std::vector<uint8_t>(std::move(p_bytes)) {}
 	enum class Result { Copy, Containers, Plain };
 	Result result = Result::Copy;
+	std::vector<std::shared_ptr<void>> resources; // Native, exclusively owned Godot results.
 	std::vector<AtomicCell> atomics; // Only same-process transports can carry these shared cells.
 };
 

@@ -167,7 +167,7 @@ The checker determines which user-declared message classes and typed vectors can
 | `Array`, `Object`, typed AS3 message classes and vectors of supported elements | Copied, preserving AS3 object aliases and cycles | Same |
 | `AtomicInt` sent to a worker or job | Shares its atomic counter | Rejected in both directions |
 | `Vector2`, `Vector3`, `Color`, Godot packed arrays | Copied by value | Unavailable |
-| `Image` | Copies the pixels of a nonempty RGBA8 image without mipmaps | Unavailable |
+| `Image`, `AStar2D` | A job can return its own resource. Persistent workers can also exchange RGBA8 image snapshots without mipmaps. | Unavailable |
 
 A desktop worker can construct vectors and colors, access their components, and call `length()` on
 `Vector2` and `Vector3`. Packed arrays can be constructed, read and updated in a worker. A job can
@@ -185,7 +185,7 @@ Desktop jobs can use these engine services.
 | `ResourceLoader`, `FileAccess`, `DirAccess` | `hasCached`, `fileExists`, `dirExistsAbsolute`, respectively |
 
 For CPU image generation, use `Image.createEmpty(w, h, false, Image.FORMAT_RGBA8)`,
-`fill`, `setPixel`, `getPixel`, `getWidth` and `getHeight`. The caller receives a fresh Godot
-`Image` and can create a texture for the scene. On Web, a job can instead return pixel bytes in a
+`fill`, `setPixel`, `getPixel`, `getWidth` and `getHeight`. The caller receives the same worker-created Godot
+`Image` and can create a texture for the scene. A result can refer to the same resource more than once. On Web, a job can instead return pixel bytes in a
 `Vector.<byte>` for the owner to pass to Godot. The Web worker needs neither shared memory nor a
 `SharedArrayBuffer`.

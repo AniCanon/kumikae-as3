@@ -241,7 +241,8 @@ class Typer {
 	void statement(Stmt *p_statement);
 
 	void returned(Return *p_return);
-	bool worker_payload(const Type *p_type, bool p_resources = true);
+	enum class WorkerPayload { Message, JobInput, JobResult };
+	bool worker_payload(const Type *p_type, WorkerPayload p_use = WorkerPayload::Message);
 	bool is_signal(const Type *p_type) const;
 	const Type *signal_result(Expr *p_signal);
 	void check_parallel(Call *p_call);
