@@ -365,7 +365,11 @@ static void instance_call(GDExtensionScriptInstanceDataPtr p_data, GDExtensionCo
 			reinterpret_cast<Variant *>(r_return), r_error);
 }
 
-static void instance_notification(GDExtensionScriptInstanceDataPtr, int32_t, GDExtensionBool) {}
+static void instance_notification(GDExtensionScriptInstanceDataPtr p_data, int32_t p_what, GDExtensionBool) {
+	if (p_what == Object::NOTIFICATION_PREDELETE && kas3::on_main_thread()) {
+		Project::get().interpreter().cancel_owned_tasks(static_cast<ScriptInstance *>(p_data)->object);
+	}
+}
 
 // Godot asking how the object reads (`str(node)`, `print(node)`): the script's toString(), if it has one.
 // Without one, or asked from another thread, Godot's own text stands.
@@ -417,6 +421,7 @@ static GDExtensionBool instance_refcount_decremented(GDExtensionScriptInstanceDa
 }
 
 static void free_instance(ScriptInstance *instance) {
+	Project::get().interpreter().cancel_owned_tasks(instance->object);
 	instances().erase(instance);
 	instances_on().remove(instance);
 	if (instance->counted) {

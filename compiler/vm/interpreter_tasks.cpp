@@ -14,7 +14,7 @@ using namespace ir::async_protocol;
 
 Slot Interpreter::cancelled_value() {
 	for (uint32_t i = 0; i < module_.classes.size(); ++i) {
-		if (module_.classes[i].name == "kumikae.concurrent.Cancelled") {
+		if (module_.classes[i].name == "Cancelled") {
 			if (Object *token = object_new(library_, i)) return any::object(token);
 			break;
 		}
@@ -100,6 +100,16 @@ void Interpreter::task_op(const ir::Function &p_function, const ir::Instruction 
 			break;
 		case Op::TaskFail:
 			tasks_->settle(task, true, r[p_in.b]);
+			break;
+		case Op::TaskOwn:
+			tasks_->own(task, static_cast<Object *>(r[p_in.b].p));
+			break;
+		case Op::TaskSignal:
+			if (!host_.source.await_signal(*this, task, r[p_in.b].p)) raise(module_.type_error_class, "Cannot await this signal.");
+			break;
+		case Op::TaskAll: case Op::TaskAny:
+			if (!tasks_->groups().start(task, static_cast<Vector *>(r[p_in.b].p), p_in.op == Op::TaskAny))
+				raise(module_.type_error_class, "Invalid task group.");
 			break;
 		case Op::TaskDelay:
 			if (!std::isfinite(r[p_in.b].d)) raise(module_.range_error_class, "Task.delay requires a finite duration.");

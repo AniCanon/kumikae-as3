@@ -2,6 +2,7 @@
 #pragma once
 
 #include "runtime.h"
+#include "task_groups.h"
 
 #include <deque>
 #include <list>
@@ -16,6 +17,9 @@ class Interpreter;
 
 class TaskScheduler {
 	Interpreter &vm_;
+	TaskGroups groups_;
+	std::unordered_map<Object *, std::unordered_set<Object *>> owned_;
+	std::unordered_map<Object *, Object *> owners_;
 	using Waiters = std::list<Object *>;
 	struct Wait {
 		Object *child;
@@ -33,13 +37,18 @@ class TaskScheduler {
 
 	void remove_timer(Object *p_task);
 	void cancel_now(Object *p_task);
+	void forget_owner(Object *p_task);
+	void resume_ready();
 
 public:
-	explicit TaskScheduler(Interpreter &p_vm) : vm_(p_vm) {}
+	explicit TaskScheduler(Interpreter &p_vm) : vm_(p_vm), groups_(p_vm, *this) {}
 	~TaskScheduler();
 	bool wait(Object *p_parent, Object *p_child);
 	void settle(Object *p_task, bool p_failed, Slot p_value);
 	void delay(Object *p_task, double p_seconds);
+	void own(Object *p_frame, Object *p_owner);
+	void owner_freed(Object *p_owner);
+	TaskGroups &groups() { return groups_; }
 	void cancel(Object *p_task);
 	bool take_cancellation(Object *p_task) { return cancelled_.erase(p_task) != 0; }
 	void drain(double p_seconds);

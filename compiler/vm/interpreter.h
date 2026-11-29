@@ -34,6 +34,7 @@ class Workers;
 class TaskScheduler;
 class Interpreter {
 	friend class TaskScheduler;
+	friend class TaskGroups;
 	friend class Reload; // Moves a running program's objects onto a newer build.
 	friend class Json; // JSON.parse and JSON.stringify (vm/json_work.h).
 	friend class InterpreterLibrary;
@@ -408,6 +409,7 @@ public:
 	void stop_workers();
 	bool has_workers() const;
 	void drain_workers();
+	void cancel_owned_tasks(Object *p_owner);
 	bool has_scheduler() const { return tasks_ != nullptr; }
 	void drain_tasks(double p_time_scale = 1.0);
 	double next_task_delay() const;

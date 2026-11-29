@@ -117,6 +117,9 @@ package {
 		public native function valueOf():Int64;
 	}
 
+	/** Thrown at a waiting await when its task is cancelled. */
+	public final class Cancelled {}
+
 	/** Represents the eventual result of an async call. */
 	public final native class Task {
 		public static native function delay(seconds:Number):Task;

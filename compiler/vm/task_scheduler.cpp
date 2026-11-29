@@ -11,6 +11,7 @@ namespace vm {
 using namespace ir::async_protocol;
 
 TaskScheduler::~TaskScheduler() {
+	for (const auto &entry : owners_) vm_.release_object(entry.first);
 	for (const auto &[parent, wait] : waiting_) {
 		vm_.release_object(parent);
 		vm_.release_object(wait.child);
@@ -43,6 +44,9 @@ void TaskScheduler::settle(Object *p_task, bool p_failed, Slot p_value) {
 	const auto kind = vm_.module().classes[p_task->klass].fields[slot].kind;
 	vm_.set_field(p_task, slot, vm_.heap().share(kind, p_value));
 	own_field(p_task, STATUS).i = p_failed ? FAILED : FULFILLED;
+	cancelled_.erase(p_task);
+	forget_owner(p_task);
+	groups_.notify(p_task);
 	auto it = waiters_.find(p_task);
 	if (it == waiters_.end()) return;
 	for (Object *parent : it->second) {
@@ -78,7 +82,9 @@ void TaskScheduler::cancel_now(Object *p_task) {
 		vm_.release_object(waiting->second.child);
 		waiting_.erase(waiting);
 		ready_.push_back(p_task); // TaskRead in the resumed frame delivers Cancelled and runs finally.
-	} else if (alarms_.count(p_task)) {
+	} else if (vm_.module().classes[p_task->klass].name.compare(0, 6, "$task:") != 0) {
+		groups_.cancel(p_task);
+		vm_.host_.source.drop_signal_wait(p_task);
 		remove_timer(p_task);
 		Slot exception = vm_.cancelled_value();
 		settle(p_task, true, exception);
@@ -102,6 +108,11 @@ void TaskScheduler::drain(double p_seconds) {
 		settle(task, false, {});
 		remove_timer(task);
 	}
+	resume_ready();
+	draining_ = false;
+}
+
+void TaskScheduler::resume_ready() {
 	while (!ready_.empty()) {
 		Slot frame;
 		frame.p = ready_.front();
@@ -111,7 +122,6 @@ void TaskScheduler::drain(double p_seconds) {
 		if (RESUME < methods.size()) vm_.call_function(methods[RESUME], &frame, 1, nullptr);
 		vm_.release_object(task);
 	}
-	draining_ = false;
 }
 
 double TaskScheduler::next_delay() const {

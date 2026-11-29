@@ -10,6 +10,11 @@ uint32_t Tasks::base(const Type *p_task) {
 	if (const auto known = l_.task_classes_.find(p_task); known != l_.task_classes_.end()) {
 		return known->second;
 	}
+	// Cancellation may arrive from the host even when the program has no typed catch for it.
+	if (Symbol *cancelled = l_.compilation_.builtin("Cancelled")) {
+		uint32_t token;
+		l_.class_index(cancelled, &token);
+	}
 	const Type *value = p_task->element;
 	const bool empty = value->kind == Type::Void;
 	Kind kind = Kind::Any;

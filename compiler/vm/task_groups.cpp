@@ -1,0 +1,120 @@
+#include "task_groups.h"
+
+#include "async_protocol.h"
+#include "interpreter.h"
+#include "task_scheduler.h"
+
+#include <algorithm>
+
+namespace kas3 {
+namespace vm {
+
+using namespace ir::async_protocol;
+
+TaskGroups::~TaskGroups() {
+	for (auto &[task, group] : groups_) {
+		release(task, group);
+	}
+}
+
+void TaskGroups::release(Object *p_task, Group &p_group) {
+	for (Object *child : p_group.children) {
+		auto entry = interests_.find(child);
+		if (entry != interests_.end()) {
+			auto &list = entry->second;
+			list.erase(std::remove_if(list.begin(), list.end(), [&](const Interest &i) { return i.group == p_task; }), list.end());
+			if (list.empty()) interests_.erase(entry);
+		}
+		vm_.release_object(child);
+	}
+	if (p_group.values) vm_.release_object(p_group.values);
+	vm_.release_object(p_task);
+}
+
+bool TaskGroups::start(Object *p_task, Vector *p_tasks, bool p_first) {
+	const auto &classes = vm_.module().classes;
+	if (!p_tasks || classes[p_tasks->klass].element != ir::Kind::Obj || (p_first && !p_tasks->length)) return false;
+	const auto &result = classes[p_task->klass].fields[RESULT];
+	const bool empty = !p_first && result.kind == ir::Kind::Any;
+	if (p_first ? result.kind != ir::Kind::I32 : !empty && result.klass >= classes.size()) return false;
+	std::vector<Object *> children;
+	children.reserve(p_tasks->length);
+	for (uint32_t i = 0; i < p_tasks->length; ++i) {
+		auto *child = static_cast<Object *>(place(p_tasks, i).p);
+		if (!child || classes[child->klass].fields.size() <= ERROR ||
+				classes[child->klass].fields[STATUS].name != "$status") return false;
+		if (!p_first && !empty && classes[child->klass].fields[RESULT].kind != classes[result.klass].element) return false;
+		children.push_back(child);
+	}
+	Vector *values = p_first || empty ? nullptr : vector_new(vm_.library_, result.klass, p_tasks->length, false);
+	if (!values && !p_first && !empty) return false;
+	if (children.empty()) {
+		Slot out{};
+		out.p = values;
+		scheduler_.settle(p_task, false, out);
+		if (values) vm_.release_object(values);
+		return true;
+	}
+	retain(p_task);
+	auto &group = groups_.emplace(p_task, Group{ std::move(children), values, p_tasks->length, p_first }).first->second;
+	std::vector<uint32_t> completed;
+	for (uint32_t i = 0; i < group.children.size(); ++i) {
+		Object *child = group.children[i];
+		retain(child);
+		if (own_field(child, STATUS).i == PENDING) interests_[child].push_back({ p_task, i });
+		else completed.push_back(i);
+	}
+	for (uint32_t index : completed) receive(p_task, index);
+	return true;
+}
+
+void TaskGroups::receive(Object *p_task, uint32_t p_index) {
+	auto it = groups_.find(p_task);
+	if (it == groups_.end()) return;
+	Group &group = it->second;
+	Object *child = group.children[p_index];
+	const bool failed = !group.first && own_field(child, STATUS).i == FAILED;
+	Slot result{};
+	if (group.first) {
+		result.i = static_cast<int32_t>(p_index);
+	} else if (failed) {
+		result = own_field(child, ERROR);
+		for (Object *other : group.children) scheduler_.cancel(other);
+	} else {
+		if (group.values && !write_element(vm_.library_, group.values, p_index, own_field(child, RESULT))) return;
+		if (--group.remaining) return;
+		result.p = group.values;
+	}
+	scheduler_.settle(p_task, failed, result);
+	release(p_task, group);
+	groups_.erase(it);
+}
+
+void TaskGroups::notify(Object *p_child) {
+	if (!interests_.count(p_child)) return;
+	retain(p_child);
+	notifications_.push_back(p_child);
+	if (delivering_) return;
+	delivering_ = true;
+	while (!notifications_.empty()) {
+		Object *child = notifications_.front();
+		notifications_.pop_front();
+		auto entry = interests_.extract(child);
+		if (entry) {
+			for (const Interest &interest : entry.mapped()) receive(interest.group, interest.index);
+		}
+		vm_.release_object(child);
+	}
+	delivering_ = false;
+}
+
+void TaskGroups::cancel(Object *p_task) {
+	auto it = groups_.find(p_task);
+	if (it == groups_.end()) return;
+	for (Object *child : it->second.children) scheduler_.cancel(child);
+	release(p_task, it->second);
+	groups_.erase(it);
+}
+
+} // namespace vm
+} // namespace kas3

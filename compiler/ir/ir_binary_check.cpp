@@ -60,6 +60,10 @@ bool instruction_valid(const Module &p_module, const Function &p_fn, const Instr
 		return false;
 	}
 	switch (p_in.op) {
+		case Op::TaskOwn: case Op::TaskAll: case Op::TaskAny:
+			return p_fn.registers[p_in.a] == Kind::Obj && p_fn.registers[p_in.b] == Kind::Obj;
+		case Op::TaskSignal:
+			return p_fn.registers[p_in.a] == Kind::Obj && p_fn.registers[p_in.b] == Kind::Val;
 		case Op::TaskWait:
 			return p_fn.registers[p_in.a] == Kind::Bool && p_fn.registers[p_in.b] == Kind::Obj && p_fn.registers[p_in.c] == Kind::Obj;
 		case Op::TaskRead:
