@@ -8,6 +8,7 @@ namespace ir {
 
 class Sequences {
 	Lowerer &l_;
+	std::string element_name(const Type *p_type);
 
 public:
 	explicit Sequences(Lowerer &p_lowerer) : l_(p_lowerer) {}

@@ -1,4 +1,5 @@
 #include "lower_sequence_frames.h"
+#include "lower_sequence_live.h"
 
 #include <algorithm>
 #include <map>
@@ -69,7 +70,7 @@ void copy_body(Function &r_step, const Function &p_source) {
 	}
 }
 
-Function factory(const Function &p_source, uint32_t p_class) {
+Function factory(const Function &p_source, uint32_t p_class, const SequenceSpills &p_spills) {
 	Function f = p_source;
 	f.result = Kind::Obj;
 	f.code.clear();
@@ -82,15 +83,17 @@ Function factory(const Function &p_source, uint32_t p_class) {
 	Code code{ f, f.position };
 	const uint32_t frame = code.reg(Kind::Obj);
 	code.emit(Op::New, frame, p_class);
-	for (uint32_t r = 0; r < f.parameters; ++r) {
-		code.emit(Op::SetField, frame, SAVED + r, r);
+	for (uint32_t r : p_spills.initial) {
+		if (r < f.parameters) {
+			code.emit(Op::SetField, frame, p_spills.field[r], r);
+		}
 	}
 	// Only this call knows which arguments were supplied. Evaluate default expressions on the first advance.
 	for (const Instruction &in : p_source.code) {
-		if (in.op == Op::Arguments || in.op == Op::ArgMissing) {
+		if ((in.op == Op::Arguments || in.op == Op::ArgMissing) && p_spills.field[in.a] != NONE) {
 			const uint32_t result = code.reg(p_source.registers[in.a]);
 			code.emit(in.op, result, in.b);
-			code.emit(Op::SetField, frame, SAVED + in.a, result);
+			code.emit(Op::SetField, frame, p_spills.field[in.a], result);
 		}
 	}
 	code.emit(Op::Return, frame);
@@ -121,7 +124,7 @@ void dispatch(Code &p_code, const Yields &p_yields, uint32_t p_state, uint32_t p
 	p_code.emit(Op::Jump, p_done);
 }
 
-void finish_step(Function &r_step, const Function &p_source, const Yields &p_yields, Kind p_element) {
+void finish_step(Function &r_step, const Function &p_source, const Yields &p_yields, Kind p_element, const SequenceSpills &p_spills) {
 	Code code{ r_step, p_source.position };
 	const uint32_t state = code.reg(Kind::I32);
 	const uint32_t test = code.reg(Kind::I32);
@@ -141,8 +144,8 @@ void finish_step(Function &r_step, const Function &p_source, const Yields &p_yie
 		code.position = p_source.code[yield].position;
 		r_step.code[yield + 1] = { Op::Jump, code.pc(), 0, 0, code.position };
 		code.emit(Op::JumpIf, 1, resume + 1); // A yield reached while closing cannot suspend the cleanup.
-		for (uint32_t r = 0; r < p_source.registers.size(); ++r) {
-			code.emit(Op::SetField, 0, SAVED + r, r + OFFSET);
+		for (uint32_t r : p_spills.yields[i]) {
+			code.emit(Op::SetField, 0, p_spills.field[r], r + OFFSET);
 		}
 		code.emit(Op::SetField, 0, CURRENT, p_source.code[yield].a + OFFSET);
 		code.emit(Op::ConstI32, state, i + 1);
@@ -173,8 +176,10 @@ void finish_step(Function &r_step, const Function &p_source, const Yields &p_yie
 	};
 	clear(p_element, CURRENT);
 	for (uint32_t r = 0; r < p_source.registers.size(); ++r) {
-		code.emit(Op::GetField, r + OFFSET, 0, SAVED + r);
-		clear(p_source.registers[r], SAVED + r);
+		if (p_spills.field[r] != NONE) {
+			code.emit(Op::GetField, r + OFFSET, 0, p_spills.field[r]);
+			clear(p_source.registers[r], p_spills.field[r]);
+		}
 	}
 	dispatch(code, p_yields, state, test, result, done);
 }
@@ -209,12 +214,19 @@ void make_sequence_frame(Module &p_module, uint32_t p_factory, uint32_t p_base, 
 	};
 	hash(p_source);
 	hash(print(p_module, source));
+	const SequenceSpills spills = sequence_spills(source, p_yields, SAVED);
+	for (Kind kind : source.registers) {
+		hash(kind_name(kind));
+	}
 	Class frame;
 	frame.name = "$sequence:" + source.name + "#" + std::to_string(digest);
 	frame.base = p_base;
 	frame.fields = p_module.classes[p_base].fields;
 	frame.fields.push_back({ "$state", Kind::I32 });
 	for (uint32_t r = 0; r < source.registers.size(); ++r) {
+		if (spills.field[r] == NONE) {
+			continue;
+		}
 		Field field{ "$r" + std::to_string(r), source.registers[r] };
 		if (r < source.engine_types.size()) {
 			field.engine_type = source.engine_types[r];
@@ -222,7 +234,7 @@ void make_sequence_frame(Module &p_module, uint32_t p_factory, uint32_t p_base, 
 		frame.fields.push_back(std::move(field));
 	}
 	const uint32_t index = static_cast<uint32_t>(p_module.classes.size());
-	p_module.functions[p_factory] = factory(source, index);
+	p_module.functions[p_factory] = factory(source, index, spills);
 	Function step;
 	step.file = source.file;
 	step.position = source.position;
@@ -234,7 +246,7 @@ void make_sequence_frame(Module &p_module, uint32_t p_factory, uint32_t p_base, 
 	step.parameter_classes = { index };
 	step.result = Kind::Bool;
 	copy_body(step, source);
-	finish_step(step, source, p_yields, frame.fields[CURRENT].kind);
+	finish_step(step, source, p_yields, frame.fields[CURRENT].kind, spills);
 	const uint32_t target = static_cast<uint32_t>(p_module.functions.size());
 	frame.methods = { target + 1, target + 2 };
 	p_module.functions.push_back(std::move(step));

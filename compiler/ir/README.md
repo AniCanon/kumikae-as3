@@ -4,8 +4,7 @@ The typed intermediate representation (IR) is the single definition of what a pr
 interpreter runs it, and the C++ backend writes it as C++. The lowerer produces it from the checked syntax
 tree that `src/` gives.
 
-The lowerer diagnoses sequence generators at their return annotation. They need a frame that
-preserves locals between yields before either backend can execute them.
+Calling a `Sequence.<T>` generator creates a script object. Its first advance starts the body. Each yield stores the typed result and the registers needed by the next advance or close. A close takes the return path through active finally blocks. The interpreter and generated C++ execute the same frame methods. The frame's class identity includes its lowered body and register layout so hot reload can recognize a changed suspension point.
 
 **Depends on:** `src/` only. It includes no Godot header and nothing from `vm/`.
 

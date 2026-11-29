@@ -22,6 +22,28 @@ uint32_t method(Module &p_module, uint32_t p_owner, const std::string &p_name, K
 
 } // namespace
 
+// Qualify nominal types even inside a callback so identically named classes from two packages never share a sequence.
+std::string Sequences::element_name(const Type *p_type) {
+	if (p_type->kind == Type::Instance) {
+		return l_.class_name(p_type->symbol);
+	}
+	if (p_type->kind == Type::Callback) {
+		std::string parameters = "(";
+		for (const Type *parameter : p_type->parameters) {
+			parameters += (parameters.size() == 1 ? "" : ", ") + element_name(parameter);
+		}
+		return parameters + ")=>" + element_name(p_type->element);
+	}
+	if (p_type->kind == Type::FixedArray) {
+		return "[]" + element_name(p_type->element);
+	}
+	if (p_type->kind == Type::Vector || p_type->kind == Type::Sequence || p_type->kind == Type::ClassObject) {
+		const char *name = p_type->kind == Type::Vector ? "Vector.<" : p_type->kind == Type::Sequence ? "Sequence.<" : "Class.<";
+		return name + element_name(p_type->element) + ">";
+	}
+	return l_.compilation_.type_name(p_type);
+}
+
 uint32_t Sequences::base(const Type *p_sequence) {
 	if (const auto found = l_.sequence_classes_.find(p_sequence); found != l_.sequence_classes_.end()) {
 		return found->second;
@@ -31,13 +53,7 @@ uint32_t Sequences::base(const Type *p_sequence) {
 	l_.kind_of(element, &kind);
 	const auto check = l_.check_for(element, kind);
 	Class klass;
-	std::string inner = l_.compilation_.type_name(element);
-	if (kind == Kind::Obj && check && *check < l_.module_.classes.size()) {
-		inner = l_.module_.classes[*check].name;
-	} else if (element->kind == Type::Instance) {
-		inner = l_.class_name(element->symbol);
-	}
-	klass.name = "Sequence.<" + inner + ">";
+	klass.name = "Sequence.<" + element_name(element) + ">";
 	klass.fields.push_back({ "$current", kind, kind == Kind::Obj ? check.value_or(NONE) : NONE });
 	if (is_engine(kind) && element->symbol) {
 		klass.fields.front().engine_type = godot_name(element->symbol->name, {}).value_or("");

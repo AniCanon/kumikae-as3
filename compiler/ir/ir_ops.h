@@ -220,6 +220,31 @@ inline constexpr uint8_t OP_COUNT = 0
 #undef X
 ;
 
+// Whether a first register operand is read instead of being the instruction's destination.
+inline bool first_is_read(Op p_op) {
+	switch (p_op) {
+		case Op::WorkerOpen: case Op::WorkerClose: case Op::WorkerDrain:
+		case Op::VecSet:
+		case Op::VecSetLength:
+		case Op::VecSetFixed:
+		case Op::DynSet:
+		case Op::NullCheck:
+		case Op::AnyNullCheck:
+		case Op::Throw:
+		case Op::Rethrow:
+		case Op::CallbackThis:
+		case Op::SetField:
+		case Op::HostSet:
+		case Op::HostIndexSet:
+		case Op::Return:
+		case Op::JumpIf:
+		case Op::JumpIfNot:
+			return true;
+		default:
+			return false;
+	}
+}
+
 const char *op_name(Op p_op);
 const char *op_shape(Op p_op); // Three letters from the table above.
 
