@@ -20,6 +20,9 @@ package {
 		public var hasImage:Boolean;
 		public var hasSharedCells:Boolean;
 		public var transferChecked:Boolean;
+		[Signal] public var packetReceived:Signal;
+		public var signalChecked:Boolean;
+		private var observed:int;
 
 		private static function readCounter(counter:AtomicInt):int { return counter.load(); }
 		private static function makeCounter():AtomicInt { return new AtomicInt(11); }
@@ -47,7 +50,16 @@ package {
 			jobResult = await Task.run(sum, 17, 25);
 		}
 
+		private async function replyValues():Stream.<int> {
+			yield int(await packetReceived);
+		}
+
+		private async function observeReply():void {
+			for each await (var value:int in replyValues()) observed = value;
+		}
+
 		public function startWork():void {
+			observeReply();
 			worker = new Worker.<WorkerPacket,WorkerPacket>(MailboxHandler, receive, fail);
 			firstID = worker.post(new WorkerPacket(-1));
 			checkJobs();
@@ -74,6 +86,8 @@ package {
 			replyID = id;
 			copied = value !== sent && value.values === value.alias && value.values !== sent.values
 					&& sent.values[0] == 99 && value.values[0] == 207;
+			packetReceived.emit(value.values[0]);
+			signalChecked = observed == 207;
 		}
 	}
 }

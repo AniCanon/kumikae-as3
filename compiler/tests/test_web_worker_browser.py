@@ -97,4 +97,4 @@ if __name__ == "__main__":
         export(args.godot, root / "game", root / "export", args.side_module, args.worker_js, args.debug)
         line = browser_report(args.chrome, root / "export", root / "profile", "WORKER_MAILBOX")
         print(line)
-        assert "WORKER_MAILBOX ok=true" in line and "image=false shared=false transfer=true" in line, line
+        assert "WORKER_MAILBOX ok=true" in line and "image=false shared=false transfer=true signal=true" in line, line
