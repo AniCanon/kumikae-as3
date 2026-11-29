@@ -195,7 +195,11 @@ void Heap::drop_object(Object *p_object) {
 		if (task_failures && (!task_failures->pending.empty() || !task_failures->traces.empty() || !task_failures->causes.empty())) task_failures->released(object);
 		if (object->klass == atomic_class) delete atomic_cell(object);
 		std::vector<Entry> taken = take_entries(klass, object);
-		each_held(klass, object, [this](Kind p_kind, Slot &p_slot) { let_go(p_kind, p_slot); });
+		each_held(klass, object, [this](Kind p_kind, Slot &p_slot) {
+			// Most untyped array elements are immediate. Clear them before the next release can reenter.
+			if (p_kind == Kind::Any && !any::holds(p_slot)) p_slot.bits = 0;
+			else let_go(p_kind, p_slot);
+		});
 		for (Entry &entry : taken) {
 			let_go(Kind::Any, entry.key);
 			let_go(Kind::Any, entry.value);
