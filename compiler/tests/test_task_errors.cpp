@@ -17,7 +17,39 @@ struct Log final : vm::Output {
 	void error(std::string_view p_text) override { errors.emplace_back(p_text); }
 };
 
+static void stream_throw_site() {
+	Compilation source;
+	source.add("Producer.as", R"(package {
+		public class Producer {
+			public async function items():Stream.<int> {
+				yield 1;
+				throw "unobserved stream failure";
+			}
+		}
+	})");
+	source.check();
+	ir::Module module;
+	CHECK(ir::lower(source, &module));
+	Log log;
+	vm::Interpreter vm(module, log);
+	auto *owner = vm.construct(module.entry_class);
+	vm::Slot stream{};
+	CHECK(vm.call_method(owner, "items", nullptr, 0, &stream));
+	const auto advance = module.classes[static_cast<vm::Object *>(stream.p)->klass].methods[0];
+	for (int i = 0; i < 2; ++i) {
+		vm::Slot pull{};
+		CHECK(vm.call_function(advance, &stream, 1, &pull));
+		vm.discard(ir::Kind::Obj, pull);
+	}
+	vm.discard(ir::Kind::Obj, stream);
+	vm.release_object(owner);
+	CHECK_EQ(log.errors.size(), size_t(1));
+	CHECK_EQ(log.line, 5);
+	CHECK_EQ(log.source, std::string("Producer.as"));
+}
+
 int main() {
+	stream_throw_site();
 	Compilation source;
 	source.add("Trap.as", R"(package {
 		public class Trap {

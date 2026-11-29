@@ -246,11 +246,17 @@ vm::AsyncFailure Host::take_async_failure(Slot p_error) {
 	return std::exchange(caught_async, {});
 }
 
-void Host::append_debug_stack(std::string &r_text) const {
-	const StackFrame *frame = context.frames;
-	for (size_t lines = 0; frame && lines < vm::Interpreter::MAX_TRACE; frame = frame->below, ++lines) {
-		r_text += "\n" + site_line(*this, frame->function, frame->line);
+static void append_stack(const Host &p_host, const StackFrame *frame, std::string &r_text) {
+	ir::SourceStack stack;
+	for (size_t lines = 0; frame && lines < vm::Interpreter::MAX_TRACE; frame = frame->below) {
+		if (!stack.shows(p_host.module.functions[frame->function].name)) continue;
+		++lines;
+		r_text += "\n" + site_line(p_host, frame->function, frame->line);
 	}
+}
+
+void Host::append_debug_stack(std::string &r_text) const {
+	append_stack(*this, context.frames, r_text);
 }
 
 std::string Host::stack_text(Object *p_error, bool p_skip_constructors) {
@@ -259,9 +265,7 @@ std::string Host::stack_text(Object *p_error, bool p_skip_constructors) {
 	while (p_skip_constructors && frame && error_constructor(*this, frame->function)) {
 		frame = frame->below;
 	}
-	for (size_t lines = 0; frame && lines < vm::Interpreter::MAX_TRACE; frame = frame->below, lines++) {
-		text += "\n" + site_line(*this, frame->function, frame->line);
-	}
+	append_stack(*this, frame, text);
 	return text;
 }
 

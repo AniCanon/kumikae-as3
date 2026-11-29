@@ -22,5 +22,23 @@ inline std::string_view source_function(std::string_view p_name) {
 	return frame ? p_name.substr(0, p_name.find('#')) : p_name;
 }
 
+// Fold protocol calls into the AS3 activation they implement. A recursive activation reaches
+// a new resume body from user code, so it still contributes its own stack entry.
+class SourceStack {
+	std::string_view inner_;
+
+public:
+	bool shows(std::string_view p_name) {
+		const auto inner = inner_;
+		inner_ = p_name;
+		const auto source = source_function(inner);
+		if (source == inner || source != source_function(p_name)) return true;
+		if (p_name == source) return false; // The factory that invoked its resume body.
+		const auto slash = p_name.rfind('/');
+		const auto suffix = p_name.substr(slash + 1);
+		return suffix != "advance" && suffix != "close" && suffix != "step";
+	}
+};
+
 } // namespace ir
 } // namespace kas3

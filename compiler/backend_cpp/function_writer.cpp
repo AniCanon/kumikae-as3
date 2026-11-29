@@ -1,5 +1,6 @@
 #include "function_writer.h"
 #include "ir_job_inputs.h"
+#include "async_handlers.h"
 #include "source_function.h"
 #include "repeated_read.h"
 
@@ -462,7 +463,7 @@ std::string FunctionWriter::handlers() const {
 		for (uint32_t each : chains_[i]) {
 			const ir::Handler &handler = function_.handlers[each];
 			const Kind held = kind(handler.reg);
-			const bool failed_task = handler.target < function_.code.size() && function_.code[handler.target].op == Op::TaskFail;
+			const bool failed_task = ir::task_failure_handler(function_, handler);
 			const std::string error = "caught(c, " + std::to_string(index_) + ", line, " + std::to_string(handler.reg) + ", " +
 					(handler.rethrows ? "1" : failed_task ? "2" : "0") + ", &traced)";
 			const std::string target = again + (again.empty() ? "" : " ") + "goto L" + std::to_string(handler.target) + ";";

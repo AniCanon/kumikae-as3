@@ -54,7 +54,15 @@ Str *AsyncDebug::stack(Object *p_error) const {
 	if (vm_.module_.classes[p_error->klass].name == "Cancelled") {
 		std::string text = "Cancelled";
 		if (vm_.native_) vm_.native_->append_debug_stack(text);
-		else for (size_t i = vm_.frames_.size(), n = 0; i && n < Interpreter::MAX_TRACE; ++n) text += "\n" + vm_.site(vm_.frames_[--i]);
+		else {
+			ir::SourceStack stack;
+			for (size_t i = vm_.frames_.size(), n = 0; i && n < Interpreter::MAX_TRACE;) {
+				const auto &frame = vm_.frames_[--i];
+				if (!stack.shows(vm_.module_.functions[frame.function].name)) continue;
+				text += "\n" + vm_.site(frame);
+				++n;
+			}
+		}
 		return new_string(text);
 	}
 	if (!vm_.is_class(p_error, vm_.module_.error_class)) {

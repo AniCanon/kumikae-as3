@@ -1,3 +1,4 @@
+#include "async_handlers.h"
 #include "source_function.h"
 #include "task_scheduler.h"
 #include "interpreter_internal.h"
@@ -17,7 +18,10 @@ using ir::NONE;
 Str *Interpreter::stack_text(const Object *p_error, size_t p_skip) {
 	std::string text = error_heading(p_error);
 	size_t lines = 0;
-	for (size_t i = frames_.size() > p_skip ? frames_.size() - p_skip : 0; i-- > 0 && lines < MAX_TRACE; lines++) {
+	ir::SourceStack stack;
+	for (size_t i = frames_.size() > p_skip ? frames_.size() - p_skip : 0; i-- > 0 && lines < MAX_TRACE;) {
+		if (!stack.shows(module_.functions[frames_[i].function].name)) continue;
+		++lines;
 		text += "\n" + site(frames_[i]);
 	}
 	return new_string(text);
@@ -134,7 +138,7 @@ bool Interpreter::catch_error(size_t p_depth) {
 			// Caught: the error goes to the catch's variable, as its kind holds it, and is no longer on
 			// its way out. A finally's catch keeps the trace, this frame's line included, for when it
 			// throws the error again.
-			const bool task_failure = handler.target < function.code.size() && function.code[handler.target].op == ir::Op::TaskFail;
+			const bool task_failure = ir::task_failure_handler(function, handler);
 			const bool cancelled = task_failure && any::tag(pending_) == AnyTag::Object &&
 					module_.classes[static_cast<Object *>(any::pointer(pending_))->klass].name == "Cancelled";
 			if (handler.rethrows || (task_failure && !cancelled)) {
