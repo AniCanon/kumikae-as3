@@ -215,7 +215,11 @@ Object *new_object(uint32_t p_class, size_t p_fields, Object *p_list) {
 	if (!memory) {
 		return nullptr;
 	}
-	Object *object = new (memory) Object();
+	return reuse_object(memory, p_class, p_list);
+}
+
+Object *reuse_object(void *p_memory, uint32_t p_class, Object *p_list) {
+	Object *object = new (p_memory) Object();
 	object->references = 1;
 	object->klass = p_class;
 	if (p_list) {
@@ -274,9 +278,13 @@ static void free_method_part(Object *p_object, char *p_block, Object *p_other) {
 	}
 }
 
-void free_object(Object *p_object) {
+void retire_object(Object *p_object) {
 	list_remove(p_object);
 	objects_alive--;
+}
+
+void free_object(Object *p_object) {
+	retire_object(p_object);
 	if (p_object->paired) {
 		char *block = reinterpret_cast<char *>(p_object) - METHOD_OFFSET;
 		free_method_part(p_object, block, reinterpret_cast<Vector *>(block));

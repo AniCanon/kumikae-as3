@@ -19,6 +19,11 @@ Heap::Heap(const ir::Module &p_module, EngineHandles &p_handles, EngineSource &p
 	methods_.resize(module.classes.size());
 	for (size_t i = 0; i < module.classes.size(); i++) {
 		const auto &type = module.classes[i];
+		if (type.name.compare(0, 6, "$task:") == 0 && type.base != ir::NONE && !type.table &&
+				type.element == Kind::Void && type.native_base.empty() && type.constructor == ir::NONE) {
+			if (frame_bins_.empty()) frame_bins_.resize(module.classes.size());
+			frame_bins_[i].eligible = true;
+		}
 		if (type.built_in && type.name == ATOMIC_CLASS && type.fields.size() == 1 && type.fields[0].kind == ir::Kind::I64) {
 			atomic_class = static_cast<uint32_t>(i);
 		}
@@ -204,7 +209,7 @@ void Heap::drop_object(Object *p_object) {
 			if (constructions) {
 				constructions->forget(object);
 			}
-			free_object(object);
+			if (!keep_frame(object)) free_object(object);
 		}
 	}
 	freeing_ = false;

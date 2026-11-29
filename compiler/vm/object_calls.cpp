@@ -10,12 +10,11 @@ using ir::Kind;
 
 Object *object_new(Library &p_library, uint32_t p_class) {
 	const ir::Class &klass = p_library.module().classes[p_class];
-	Object *object = new_object(p_class, p_library.heap.object_slots(p_class), p_library.heap.list_for(p_class));
+	Object *object = p_library.heap.allocate_object(p_class);
 	if (!object) {
 		p_library.runner.out_of_memory();
 		return nullptr;
 	}
-	reset_fields(klass, object);
 	if (!klass.native_base.empty() && !klass.fields.empty() && klass.fields[0].kind == Kind::Ref) {
 		// A script class that extends one of Godot's: the Godot object is made, with the script attached.
 		std::string error;

@@ -66,6 +66,10 @@ An object that holds only numbers and Booleans isn't returned to the heap when g
 last reference. `release()` keeps the block on a list (`ObjectCache`), and `made_object()` gives it to the
 next `new` of such a class, inline. The blocks go back to the heap when the host ends.
 
+Generated async functions allocate their Task frames through the interpreter's heap. A frame can hold
+references across an await. The heap releases those references before retaining an empty block for
+the next call of the same function. Suspended tasks and tasks the caller still holds retain their identity.
+
 ## The library
 
 AS3's library is written once, in `vm/`. Generated code reaches it in two ways.

@@ -58,6 +58,9 @@ public:
 
 	uint32_t atomic_class = ir::NONE;
 	Heap(const ir::Module &p_module, EngineHandles &p_handles, EngineSource &p_source, Clock &p_clock = SystemClock::instance());
+	~Heap();
+	// All fields have their AS3 defaults and the caller owns the first reference.
+	Object *allocate_object(uint32_t p_class);
 	Heap(const Heap &) = delete;
 	Heap &operator=(const Heap &) = delete;
 
@@ -92,6 +95,15 @@ private:
 	std::vector<OperatorName> operators_; // By engine name: what an operator's entry says, read once.
 	std::vector<Object *> lone_functions_;
 	std::vector<Object *> dying_; // Objects whose last reference is gone, still to be freed.
+	// Each spare is empty and outside the collector. Reuse starts a new object of the same layout.
+	struct FrameBin {
+		Object *spare = nullptr;
+		uint16_t count = 0;
+		bool eligible = false;
+	};
+	std::vector<FrameBin> frame_bins_; // Empty for a program with no async frames.
+	size_t frame_bytes_ = 0;
+	bool keep_frame(Object *p_object);
 	bool sized_ = false;
 	bool freeing_ = false; // drop_object() is freeing them: one called meanwhile adds to the list.
 	void let_go(ir::Kind p_kind, Slot &p_slot); // One slot of an object being freed.

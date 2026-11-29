@@ -97,6 +97,10 @@ Each interpreter owns the state of `Math.random()`. Generated C++ draws from its
   the object or counts an object's slots.
 - **Create an object of a program's class with `Heap::object_slots()` slots,** never `slots_of()` alone.
   When hot reload remembers constructor arguments, each object has room for them after its own slots.
+- A generated async frame holds its own Task identity until the last reference disappears. After
+  releasing its fields and unregistering failure traces, the heap may keep its empty memory block.
+  Each interpreter retains up to 32 blocks per frame class and 256 KiB across classes. Reuse starts
+  a new lifetime on the collector's young list and initializes every field to its AS3 default.
 - Untyped values use three low address bits for pointer kinds. On 64-bit targets one more bit records
   a tag in the top byte. On wasm32 that fourth bit belongs to the address.
 - **A `Vector.<byte>` stores one byte per element.** The int, uint and float vectors use four bytes

@@ -101,3 +101,18 @@ One headless Chrome run on an Apple M5 Pro gave **118.90 ms inline** and **141.8
 for median delivery. The median paired difference was **+20.55 ms**. The worst observed frame gap
 was **129.20 ms inline** and **17.90 ms on the worker**. These figures cover one warmed worker,
 one tile size and one machine with other processes running.
+
+
+## General async frame reuse
+
+The standalone `FrameReuse.as` benchmark stores and awaits 200,000 tasks returned by a virtual
+method. Its conditional timer path suspends 98 calls. Every run must print `26193856`.
+Run `python3 compiler/tests/bench/run_native_bench.py compiler/build --against <baseline-build> --runs 12`
+to compare generated executables from two builds.
+
+On an Apple M5 Pro, two warmups followed by twelve alternating fresh processes per release build
+gave these median whole-process times against `174071f6`. Generated code measured 42.73 ms before
+and 40.11 ms with reuse. The interpreter measured 44.62 ms before and 43.34 ms with reuse.
+In a separate native run, counting `calloc(1, 104)` calls for the generated frame size gave 200,001
+before and 3 with reuse. The checksum matched in both. The bounded pool reuses retired memory
+while tasks with overlapping lifetimes still occupy different blocks.

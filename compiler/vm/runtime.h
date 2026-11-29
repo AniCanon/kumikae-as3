@@ -219,6 +219,9 @@ void free_string(Str *p_string);
 // One reference; fields zeroed. Null if out of memory. It is put on the list (the collector's list_for() its
 // class), or on none if that is null: the list is never left out by mistake.
 Object *new_object(uint32_t p_class, size_t p_fields, Object *p_list);
+// An empty, unlinked block can be kept by a heap. Starting its next lifetime resets the entire header.
+void retire_object(Object *p_object);
+Object *reuse_object(void *p_memory, uint32_t p_class, Object *p_list);
 void free_object(Object *p_object); // The fields must have been released. It leaves the list it is on.
 // One reference; `p_length` elements, all zero; p_bare is what its class says its places hold whole
 // (Vector::bare), p_narrow whether they are four bytes each (Vector::narrow). Null if out of memory.
