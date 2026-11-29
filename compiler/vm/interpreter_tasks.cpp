@@ -42,7 +42,7 @@ void Interpreter::settle_task(Object *p_task, bool p_failed, Slot p_value) {
 void Interpreter::finish_standalone_tasks(bool p_advance_time) {
 	for (;;) {
 		double delay = next_task_delay();
-		if (p_advance_time && delay >= 0 && !has_jobs()) {
+		if (p_advance_time && delay >= 0 && !has_jobs() && !has_open_mailboxes()) {
 			tasks_->drain(delay);
 			continue;
 		}
