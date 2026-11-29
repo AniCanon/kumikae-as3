@@ -234,6 +234,17 @@ fails. Errors don't, because these projects use Flash's library, namespaces and 
 
 ## Benchmarks
 
+To compare existing native game frame times across two release builds, use their respective extension
+projects and compilers. This uses the locally installed Godot .NET, export templates and NuGet cache.
+The runner checks that each export loads its native library and compares checksums across builds.
+
+```sh
+python3 compiler/tests/bench/languages/run.py compiler/tests/godot_project \
+    --against "$BASELINE/compiler/tests/godot_project" --kas3c compiler/build/kas3c \
+    --against-kas3c "$BASELINE/compiler/build/kas3c" --no-workloads --columns native --runs 3
+```
+
+
 Compare two builds on the same machine. For the standard compiler and VM measurements, run seven
 alternating rounds from the repository root.
 

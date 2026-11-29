@@ -4,14 +4,14 @@ release export.
 
     python3 run.py [<extension project>] [--against <other extension project>] [--runs N] [--no-frames]
                    [--no-workloads] [--only <bench>,...] [--columns cs,gd,as,native] [--keep <folder>]
-                   [--frames N] [--warmup N] [--per-class]
+                   [--frames N] [--warmup N] [--per-class] [--kas3c <path>] [--against-kas3c <path>]
 
 An extension project is a folder with `kas3.gdextension` and `bin/libkas3_godot.dylib` (by default
 compiler/tests/godot_project, where build-godot writes the library). With --against, a second export is
 made with the other library, and the two are run turn and turn about.
 
 "AS3 native" is the same script written as C++ by `kas3c cpp --godot` (the kas3c beside the extension's
-build, or --kas3c <path>), built with the system's C++ compiler into a program library, and run by the same
+build, or --kas3c <path> for the first export and --against-kas3c <path> for the second), built with the system's C++ compiler into a program library, and run by the same
 export with KAS3_PROGRAM_LIBRARY naming it: each round runs the export once without it and once with it,
 turn and turn about. Without kas3c or a compiler the column is left out, and said so. The library is built as a
 release is, from the whole program in one file of C++ (`kas3c cpp --unit`); --per-class builds it from a file
@@ -232,6 +232,8 @@ def frame_once(program, bench, language, library=None, more=()):
         done = subprocess.run(command, cwd=os.path.dirname(program), capture_output=True, text=True, timeout=1800, env=environment)
         rows = [line for line in done.stdout.splitlines() if line.startswith("{")]
         if done.returncode == 0 and len(rows) == 1:
+            if library and "ActionScript: the scripts run as native code." not in done.stdout:
+                sys.exit("languages: the frame benchmark did not load the program library")
             break
         print("languages: %s in %s died (exit %d), attempt %d" % (bench, language, done.returncode, attempt + 1), flush=True)
     else:
@@ -248,6 +250,8 @@ def frames(builds, runs, chosen):
     benches = tuple(each for each in FRAMES if not wanted_benches or each in wanted_benches)
     columns = {title: tuple(each for each in LANGUAGES + ((NATIVE,) if library else ()) if not wanted_columns or each[0] in wanted_columns)
                for title, _, library in builds}
+    if any(not selected for selected in columns.values()):
+        sys.exit("languages: a build has none of the requested frame columns")
     medians = {}
     sums = {}
 
@@ -281,11 +285,13 @@ def frames(builds, runs, chosen):
                 line += "%13.2fx%16s%16s" % (statistics.median(ours) / max(statistics.median(theirs), 1), "%d-%d" % (min(theirs), max(theirs)),
                                              "%d-%d" % (min(ours), max(ours)))
             print(line)
-            wanted = sums[(title, bench, mine[0][0])]
+            first = builds[0][0]
+            wanted = sums[(first, bench, columns[first][0][0])]
             for language, name in mine:
                 if abs(sums[(title, bench, language)] - wanted) > 1e-6 * max(1.0, abs(wanted)):
                     agree = False
-                    print("languages: %s ends with %r in %s and %r in %s" % (bench, sums[(title, bench, language)], name, wanted, mine[0][1]))
+                    print("languages: %s ends with %r in %s (%s) and %r in %s (%s)" %
+                          (bench, sums[(title, bench, language)], name, title, wanted, columns[first][0][1], first))
     return agree
 
 
@@ -309,7 +315,7 @@ def main():
     arguments = sys.argv[1:]
     runs = int(arguments[arguments.index("--runs") + 1]) if "--runs" in arguments else 1
     other = os.path.abspath(arguments[arguments.index("--against") + 1]) if "--against" in arguments else None
-    valued = ("--runs", "--against", "--kas3c", "--only", "--columns", "--keep", "--frames", "--warmup")
+    valued = ("--runs", "--against", "--kas3c", "--against-kas3c", "--only", "--columns", "--keep", "--frames", "--warmup")
     value = lambda name: arguments[arguments.index(name) + 1] if name in arguments else None
     positional = [argument for index, argument in enumerate(arguments)
                   if not argument.startswith("--") and (index == 0 or arguments[index - 1] not in valued)]
@@ -356,8 +362,8 @@ def main():
         # compiler/tests, as build-godot is), unless one is named.
         libraries = {}
         for which, _ in builds:
-            kas3c = (os.path.abspath(arguments[arguments.index("--kas3c") + 1]) if "--kas3c" in arguments
-                     else os.path.join(which, "..", "..", "build-godot", "kas3c"))
+            override = value("--kas3c" if which == extension else "--against-kas3c")
+            kas3c = os.path.abspath(override) if override else os.path.join(which, "..", "..", "build-godot", "kas3c")
             # Built against the runtime of the tree the extension came from: its headers are what it was built with.
             tree = os.path.join(which, "..", "..")
             libraries[which], why = program_library(kas3c, os.path.join(made, "native%d" % len(libraries)),
@@ -379,7 +385,7 @@ def main():
                 table(which, best[which])
         agree = "--no-frames" in arguments or frames([(which, program, libraries[which]) for which, program in builds], runs, chosen)
         if not agree:
-            sys.exit("languages: the languages do not end with the same checksums")
+            sys.exit("languages: frame checksums differ")
 
 
 if __name__ == "__main__":
