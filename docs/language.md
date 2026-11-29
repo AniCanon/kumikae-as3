@@ -232,7 +232,8 @@ for index in Engine.get_script_language_count():
 
 A failed job throws when you await it. In a `catch (error:Error)` block,
 `error.getStackTrace()` includes the originating AS3 frames and the awaits that propagated
-the error. A persistent worker passes its handler's failure stack directly to
+the error. A recursive async call contributes one frame for each AS3 invocation, including its
+original caller when an invocation suspends. A persistent worker passes its handler's failure stack directly to
 `onFailure(id, stack)`. Godot reports an unobserved task failure at its originating AS3
 source location. Catching `Cancelled` stays cheap. Calling `getStackTrace()` on it formats the
 stack where cancellation is observed.
