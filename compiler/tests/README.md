@@ -238,6 +238,7 @@ each workload's result and enforces timing comparisons.
 | `bench/run_bench.py <build> [--against <other build>]` | Compiler checking and VM workloads, including strings, vectors and objects |
 | `bench/web_bundle.py <export> [--against <other export>] [--brotli]` | Raw and compressed bytes for each file and the complete Web export |
 | `bench/run_native_bench.py <build> [--against <other build>]` | Native code against the interpreter, or two native builds with `--against` |
+| [`bench/concurrency/run.py`](bench/concurrency/README.md) | Ten paired AS3 and C# workloads for tasks, signals, streams and worker jobs, plus a quiet-frame baseline |
 | `bench/languages/run.py` | The same workloads in Godot, in C#, GDScript and AS3. See [Performance](../../docs/performance.md#measure-it-yourself) |
 | `bench/recheck.py <build> --against <other build>` | A re-check after an edit, in generated projects of 100,000 and 1,000,000 lines |
 | `bench/completion.py <build> --against <other build>` | Completion in the language server: start-up, warm requests, and requests that follow an edit |

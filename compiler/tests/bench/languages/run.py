@@ -114,15 +114,22 @@ def refreshed(project, extension):
     return exported(project)
 
 
-def export(godot, extension, where, untyped=False):
+def export(godot, extension, where, untyped=False, project_files=None, project_folders=None, interpreter=False):
     """A release export of the project with this extension's library; the path of the program it made."""
     project = os.path.join(where, "project")
     if os.path.isdir(os.path.join(project, "out", "cmp.app")):
         return refreshed(project, extension)
     os.makedirs(os.path.join(project, "bin"))
-    for name in PROJECT_FILES + (("Untyped.as", "untyped.gd") if untyped else ()):
-        shutil.copy(os.path.join(HERE, name), project)
-    shutil.copytree(os.path.join(HERE, "frames"), os.path.join(project, "frames"), ignore=shutil.ignore_patterns("*.uid", "*.import"))
+    if project_files is None:
+        names = PROJECT_FILES + (("Untyped.as", "untyped.gd") if untyped else ())
+        project_files = [os.path.join(HERE, name) for name in names]
+    for path in project_files:
+        shutil.copy(path, project)
+    for folder in project_folders if project_folders is not None else [os.path.join(HERE, "frames")]:
+        shutil.copytree(folder, os.path.join(project, os.path.basename(folder)), ignore=shutil.ignore_patterns("*.uid", "*.import"))
+    if interpreter:
+        with open(os.path.join(project, "export_presets.cfg"), "a") as preset:
+            preset.write("\nactionscript/native_code=0\n")
     shutil.copy(os.path.join(extension, "kas3.gdextension"), project)
     shutil.copy(os.path.join(extension, LIBRARY), os.path.join(project, "bin"))
     # The local package cache is the only source, for this build and for the `dotnet publish` Godot runs as
@@ -147,7 +154,7 @@ def scripts():
     return sorted(["CmpAs.as"] + ["frames/" + name for name in os.listdir(os.path.join(HERE, "frames")) if name.endswith(".as")])
 
 
-def program_library(kas3c, where, tree, unit=True):
+def program_library(kas3c, where, tree, unit=True, project=HERE, script_paths=None):
     """The project's scripts as a program library built against a tree's runtime, or None with why not."""
     if not kas3c or not os.path.exists(kas3c):
         return None, "no kas3c at %s" % kas3c
@@ -155,11 +162,12 @@ def program_library(kas3c, where, tree, unit=True):
     if not compiler:
         return None, "no c++ on the PATH"
     out = os.path.join(where, "native")
-    written = subprocess.run([kas3c, "cpp", "--godot", *(["--unit"] if unit else []), *scripts(), "-o", out], cwd=HERE, capture_output=True,
+    sources = script_paths if script_paths is not None else scripts()
+    written = subprocess.run([kas3c, "cpp", "--godot", *(["--unit"] if unit else []), *sources, "-o", out], cwd=project, capture_output=True,
                              text=True)
     if written.returncode == 2 and unit:
         # An earlier build's kas3c, which does not know --unit: a file for each class, as it was built then.
-        written = subprocess.run([kas3c, "cpp", "--godot", *scripts(), "-o", out], cwd=HERE, capture_output=True, text=True)
+        written = subprocess.run([kas3c, "cpp", "--godot", *sources, "-o", out], cwd=project, capture_output=True, text=True)
     if written.returncode != 0:
         return None, written.stderr.strip()
     includes = [flag for each in ("runtime", "vm", "ir", "src") for flag in ("-I", os.path.join(tree, each))]
