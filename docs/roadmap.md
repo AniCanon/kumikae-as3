@@ -95,7 +95,9 @@ state of the project changes.
 1. **Run signed native builds on iOS and Android hardware, and extend native export to Windows and Linux.**
 2. **Hot reload for native code.**
 3. **Godot's larger values inline:** `Vector3`, `Color` and the rest in vectors, fields and parameters.
-4. **Threads.**
+4. **Concurrency.** The checker accepts synchronous sequence generators. Their next step is lazy
+   execution and cleanup on early loop exit in both the interpreter and native code. Async functions,
+   streams and isolated workers follow. [Sequence syntax](language.md#checking-sequence-generators).
 5. **A restart action in the IDE,** to go with hot reload.
 6. **Debugger:** breakpoints and stepping from Rider, in the editor and on a device.
 7. **Windows and Linux.** Neither has been built or run.
@@ -105,7 +107,6 @@ state of the project changes.
 
 These are designed separately. Nothing above delivers them, and the design keeps each possible.
 
-- `async` and `await`, with work off the main thread.
 - Language additions from Apache Royale, such as arrow functions, `?.` and `??`.
 - The Flash API (`flash.display.Sprite`, `MovieClip`) as a library on top of Godot nodes.
 - Loading `.swf` files.

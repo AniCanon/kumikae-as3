@@ -105,16 +105,27 @@ void Bodies::end(uint32_t p_position) {
 	}
 }
 
+bool Bodies::signature(FunctionDecl *p_function) {
+	if (p_function->is_generator) {
+		l_.error(p_function->return_type->offset, "sequence generators require resumable frames");
+		return false;
+	}
+	TypeRef *result = p_function->return_type;
+	l_.result_type_ = result ? l_.compilation_.type_of(result) : l_.compilation_.any_type();
+	parameters(p_function);
+	l_.fn().result = result ? l_.written_kind(result, result->offset, Kind::Void) : Kind::Any;
+	return true;
+}
+
 void Bodies::lower_function(Unit &p_unit, Symbol *p_class, FunctionDecl *p_decl) {
 	auto found = l_.functions_.find(p_decl);
 	if (found == l_.functions_.end()) {
 		return;
 	}
 	begin(found->second, p_unit, p_class);
-	// No return type written: AS3 takes it as `*`, and falling off the end gives undefined.
-	l_.result_type_ = p_decl->return_type ? l_.compilation_.type_of(p_decl->return_type) : l_.compilation_.any_type();
-	parameters(p_decl);
-	l_.fn().result = p_decl->return_type ? l_.written_kind(p_decl->return_type, p_decl->return_type->offset, Kind::Void) : Kind::Any;
+	if (!signature(p_decl)) {
+		return;
+	}
 	if (p_decl->body) {
 		Statements(l_).declare_locals(p_decl->body);
 		Functions(l_).make_environment(p_decl);

@@ -13,6 +13,7 @@ class Bodies {
 
 	static bool calls_super(Block *p_body);
 	static bool names_arguments(Block *p_body);
+	void parameters(FunctionDecl *p_function);
 	uint32_t own_signal(std::string_view p_name, uint32_t p_position);
 	void first_values(ClassDecl *p_class, uint32_t p_index);
 
@@ -22,8 +23,8 @@ public:
 
 	void begin(uint32_t p_function, Unit &p_unit, Symbol *p_class);
 
-	// Parameters take the first registers; an instance method's first is `this`.
-	void parameters(FunctionDecl *p_function);
+	// The parameters and result of a method or closure with an ordinary call frame.
+	bool signature(FunctionDecl *p_function);
 	// The register of one parameter, of the kind it is held as, with what a caller's value is checked against.
 	uint32_t parameter_register(const Parameter &p_parameter, Kind p_kind);
 

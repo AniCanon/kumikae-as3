@@ -4,6 +4,9 @@ The typed intermediate representation (IR) is the single definition of what a pr
 interpreter runs it, and the C++ backend writes it as C++. The lowerer produces it from the checked syntax
 tree that `src/` gives.
 
+The lowerer diagnoses sequence generators at their return annotation. They need a frame that
+preserves locals between yields before either backend can execute them.
+
 **Depends on:** `src/` only. It includes no Godot header and nothing from `vm/`.
 
 Fixed-length arrays have distinct class names, including the element type (`[]int`, for example). They use the vector allocation, index and length instructions. Packed modules and generated programs retain that class identity.

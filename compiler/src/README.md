@@ -1,5 +1,9 @@
 # `src/`: the front end
 
+The parser marks a `Sequence.<T>` function as a generator when its own body contains a
+`yield` statement. The checker uses the element type for each yielded value and for the
+loop variable in `for each`. Nested functions have their own generator context.
+
 Fixed array annotations (`[]T`) are interned by element type. Their length is read-only. The element type is checked for indexed writes and brace initializers.
 
 Callback annotations such as `(int, String)=>void` are interned by their complete signature. Parameters can use a script class or interface. Binding checks the declared target, and calling checks the arguments against that signature.

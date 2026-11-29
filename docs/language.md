@@ -93,6 +93,31 @@ reaches the construct, with an error that says `is not supported by the interpre
 
 ## Additions to AS3
 
+### Checking sequence generators
+
+`kas3c check` accepts synchronous generators. Write `Sequence.<T>` as the return type and
+`yield` each value of type `T`. The type is available without an import.
+
+```actionscript
+function neighbours(cell:int):Sequence.<int> {
+    yield cell - 1;
+    yield cell + 1;
+}
+
+function visit(cell:int):void {
+    for each (var neighbour:int in neighbours(cell)) {
+        trace(neighbour);
+    }
+}
+```
+
+A function becomes a generator when its own body contains a `yield`. In a generator,
+`return;` ends the sequence. An ordinary function can forward an existing sequence with
+`return neighbours(cell);`. An interface can declare a method that returns `Sequence.<int>`.
+
+Execution still needs resumable frames. The interpreter and native compiler currently report
+`sequence generators require resumable frames` when they encounter a generator.
+
 ### Fixed-length typed arrays
 
 Use `[]T` to declare an array whose length is fixed when you create it. Allocate by length with
