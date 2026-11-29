@@ -29,7 +29,7 @@ Each process warms up three iterations and measures nine. The runner prints thei
 
 ## First release measurement
 
-On an Apple M5 Pro with 18 logical CPUs, Godot .NET 4.7.2 and .NET SDK 10.0.107, the initial concurrency implementation at `c55df545` produced the following times. Each cell is the median of three independent process medians, in **microseconds**. Each process ran three warmups and nine measured iterations. All 99 case/mode runs produced their expected checksums. Other activity on the host can change the timings.
+On an Apple M5 Pro with 18 logical CPUs, Godot .NET 4.7.2 and .NET SDK 10.0.107, the initial signal-stream implementation (measured at `c55df545`, integrated in `5210c4b4`) produced the following times. Each cell is the median of three independent process medians, in **microseconds**. Each process ran three warmups and nine measured iterations. All 99 case/mode runs produced their expected checksums. Other activity on the host can change the timings.
 
 | Workload | C# | AS3 interpreter | AS3 native |
 |---|---:|---:|---:|
@@ -67,7 +67,7 @@ The benchmark still copies the eight-million-byte result between heaps and verif
 and endpoint values after delivery.
 
 On the same Apple M5 Pro and Godot .NET 4.7.2 setup, four fresh process pairs alternated the
-extension at `6de47779` and the extension with `dadd5691` in one release export. Each process
+extension at `6de47779` and the extension with `dadd5691` (integrated in `e2b1681e`) in one release export. Each process
 ran three warmups and nine measured iterations. The table gives the median of its four
 process medians in microseconds. The C# workload ran once per pair.
 
