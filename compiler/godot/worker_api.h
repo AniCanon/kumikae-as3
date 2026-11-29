@@ -37,6 +37,21 @@ constexpr bool allows(std::string_view p_type, std::string_view p_name, bool p_e
 	return false;
 }
 
+constexpr bool resource(std::string_view p_type) {
+	return p_type == "Image" || p_type == "AStar2D";
+}
+
+constexpr bool instance_method(std::string_view p_type, std::string_view p_name) {
+	constexpr std::string_view image[] = { "fill", "set_pixel", "get_pixel", "get_instance_id", "get_width", "get_height" };
+	constexpr std::string_view graph[] = { "add_point", "connect_points", "has_point", "get_instance_id",
+		"get_point_position", "get_point_count", "get_id_path", "get_point_path" };
+	constexpr std::string_view packed[] = { "size", "is_empty", "resize", "get", "set", "push_back", "append", "duplicate", "clear", "fill" };
+	if (p_type == "AStar2D") return contains(graph, p_name);
+	if (p_type == "Image") return contains(image, p_name);
+	if (contains(packed_types, p_type)) return contains(packed, p_name);
+	return (p_type == "Vector2" || p_type == "Vector3") && p_name == "length";
+}
+
 constexpr bool value(std::string_view p_type) {
 	return p_type == "Vector2" || p_type == "Vector3" || p_type == "Color" || contains(packed_types, p_type);
 }

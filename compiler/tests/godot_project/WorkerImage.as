@@ -86,8 +86,8 @@ package {
 		}
 
 		private static function unsafeImageOperation():int {
-			var image:Image = Image.createEmpty(1, 1, false, Image.FORMAT_RGBA8);
-			return image.getDataSize() > 0 ? 1 : 0;
+			var image:Image = Image.createEmpty(1, 1, false, Image.FORMAT_RGB8);
+			return image.getWidth();
 		}
 
 		private static function pixels(position:Vector2, tint:Color):Image {

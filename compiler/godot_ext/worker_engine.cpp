@@ -100,23 +100,17 @@ public:
 		if (!plain_arguments(args, count, error)) return false;
 		const auto &handle = *static_cast<godot::Variant *>(receiver);
 		const auto type = value_name(handle.get_type());
-		if (worker_api::contains(worker_api::packed_types, type)) {
-			for (auto method : { "size", "is_empty", "resize", "get", "set", "push_back", "append", "duplicate", "clear", "fill" })
-				if (method == name) return local_.call(receiver, name, args, count, wanted, out, error);
-		}
+		if (worker_api::instance_method(type, name)) return local_.call(receiver, name, args, count, wanted, out, error);
 		for (size_t i = 0; i < services.size(); ++i) {
 			if (handle.get_type() == godot::Variant::OBJECT && services[i] && handle.get_validated_object() == services[i] &&
 					worker_api::allows(worker_api::singletons[i], name, true)) return local_.call(receiver, name, args, count, wanted, out, error);
 		}
-		bool allowed = (type == "Vector2" || type == "Vector3") && name == "length";
-		if (local_.is_class(receiver, "AStar2D")) {
-			for (auto method : { "add_point", "connect_points", "has_point", "get_instance_id", "get_point_position", "get_point_count", "get_id_path", "get_point_path" })
-				allowed |= name == method;
+		for (auto resource : { "AStar2D", "Image" }) {
+			if (worker_api::instance_method(resource, name) && local_.is_class(receiver, resource)) {
+				return local_.call(receiver, name, args, count, wanted, out, error);
+			}
 		}
-		if (local_.is_class(receiver, "Image")) {
-			for (auto method : { "fill", "set_pixel", "get_pixel", "get_instance_id", "get_width", "get_height" }) allowed |= name == method;
-		}
-		return allowed ? local_.call(receiver, name, args, count, wanted, out, error) : denied(name, error);
+		return denied(name, error);
 	}
 	bool call_static(std::string_view type, std::string_view method, const vm::Argument *args, size_t count,
 			const vm::Wanted &wanted, vm::Slot *out, std::string *error) override {

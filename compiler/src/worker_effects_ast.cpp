@@ -2,6 +2,7 @@
 #include "worker_effects.h"
 
 #include "ast_walk.h"
+#include "builtins.h"
 
 namespace kas3 {
 namespace {
@@ -28,11 +29,26 @@ bool node_type(const Symbol *p_type, const Symbol *p_node) {
 	return false;
 }
 
+bool unavailable_member(const Symbol &p_member, const Member *p_access, const Symbol *p_object, const Package *p_godot) {
+	if (!p_access || !p_member.owner || p_member.owner->package != p_godot || p_member.is_const) return false;
+	if (p_member.is_static()) {
+		return worker_api::resource(p_member.owner->name) &&
+				!(p_member.owner->name == "Image" && p_member.name == "createEmpty");
+	}
+	const auto *type = p_access->object->type;
+	if (!p_member.is_instance_member() || !type || type->kind != Type::Instance || type->symbol->package != p_godot) return false;
+	const auto &receiver = type->symbol->name;
+	if (!node_type(type->symbol, p_object) && !worker_api::contains(worker_api::packed_types, receiver)) return false;
+	const auto name = godot_name(p_member.owner->name, p_member.name);
+	return !name || !worker_api::instance_method(receiver, *name);
+}
+
 } // namespace
 
 WorkerSummary worker_summary(Compilation &p_compilation, Node *p_body) {
 	WorkerSummary result;
 	const Package *godot = p_compilation.find_package("godot");
+	const auto *object = godot ? find_in(godot->definitions, "GodotObject") : nullptr;
 	const auto *node = godot ? find_in(godot->definitions, "Node") : nullptr;
 	std::unordered_map<Expr *, bool> writes; // True for a compound assignment, which also reads the getter.
 	walk(p_body, [&](Node *part) {
@@ -64,6 +80,9 @@ WorkerSummary worker_summary(Compilation &p_compilation, Node *p_body) {
 				auto *make = static_cast<New *>(part);
 				if (auto *klass = resolved(make->callee); klass && klass->kind == SymbolKind::Class) {
 					if (node_type(klass, node)) report(part->offset, "construct a Godot Node");
+					else if (klass->package == godot && node_type(klass, object) && klass->name != "AStar2D") {
+						report(part->offset, "construct Godot " + quoted(klass->name));
+					}
 					result.edges.push_back({ klass, WorkerEdge::Construct });
 				}
 			} break;
@@ -83,6 +102,9 @@ WorkerSummary worker_summary(Compilation &p_compilation, Node *p_body) {
 				} else if (s->is_instance_member() && (node_type(s->owner, node) ||
 						(member && member->object->type && member->object->type->kind == Type::Instance && node_type(member->object->type->symbol, node)))) {
 					report(at, "access a scene object");
+				} else if (unavailable_member(*s, member, object, godot)) {
+					const auto &receiver = s->is_static() ? s->owner->name : member->object->type->symbol->name;
+					report(at, "use Godot " + quoted(receiver + "." + s->name));
 				}
 				if (s->kind == SymbolKind::Property && !s->unit->is_declaration) {
 					const auto write = writes.find(expr);

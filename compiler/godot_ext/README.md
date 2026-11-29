@@ -258,6 +258,7 @@ objects on the main thread at startup. Both the checker and the host use `godot/
 for method names. The Godot 4.7.2 audit covered the clock and CPU count, geometry functions and
 local Base64 buffers in `core/os/time.cpp`, `core/math/` and `core/core_bind.cpp`. The cache query goes
 through the lock in `ResourceCache::has`. File and directory existence checks open their own accessors.
+The compiler reports unsupported resource constructors and typed resource or packed-array members at their AS3 source locations. The isolated host also checks runtime argument values such as the image format.
 The pathfinding methods in `core/math/a_star.cpp` operate on a worker-created graph.
 
 `ResourceSaver` can run custom saver or editor filesystem callbacks, and `ArrayMesh` construction and

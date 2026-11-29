@@ -97,6 +97,24 @@ int main() {
 	} })");
 	services.check();
 	CHECK(services.format_diagnostics(false).find("worker code cannot access Godot singleton 'OS'") != std::string::npos);
+	Compilation engine;
+	engine.add(GODOT_DECLARATIONS_PATH, godot_declarations(), true);
+	engine.add("EngineJob.as", R"(package { import godot.*; public class EngineJob {
+		public static function launch():void { Task.run(bad); }
+		private static function bad():int {
+			var mesh:ArrayMesh = new ArrayMesh();
+			Image.loadFromFile("res://data.png");
+			var pixels:Image = Image.createEmpty(1, 1, false, Image.FORMAT_RGBA8);
+			return pixels.getDataSize() + int(pixels.getInstanceID()) + pixels.getWidth();
+		}
+	} })");
+	engine.check();
+	const auto diagnostics = engine.format_diagnostics(false);
+	CHECK(diagnostics.find("worker code cannot construct Godot 'ArrayMesh'") != std::string::npos);
+	CHECK(diagnostics.find("worker code cannot use Godot 'Image.getDataSize'") != std::string::npos);
+	CHECK(diagnostics.find("worker code cannot use Godot 'Image.loadFromFile'") != std::string::npos);
+	CHECK(diagnostics.find("getInstanceID") == std::string::npos);
+	CHECK(diagnostics.find("getWidth") == std::string::npos);
 	Compilation input;
 	input.add(GODOT_DECLARATIONS_PATH, godot_declarations(), true);
 	input.add("Jobs.as", R"(package { import godot.*; public class Jobs {
