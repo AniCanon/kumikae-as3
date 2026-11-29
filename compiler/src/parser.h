@@ -33,7 +33,7 @@ public:
 	static const int MAX_TYPE_DEPTH = 32;
 
 	Parser(const Source &p_source, Arena &p_arena, Diagnostics &p_diagnostics,
-			std::vector<TextRegion> *p_regions = nullptr);
+			std::vector<TextRegion> *p_regions = nullptr, std::vector<uint32_t> *p_concurrency_keywords = nullptr);
 
 	Program *parse_program();
 	Expr *parse_single_expression();
@@ -55,6 +55,7 @@ private:
 	Arena &arena_;
 	Diagnostics &diagnostics_;
 	Lexer lexer_;
+	std::vector<uint32_t> *concurrency_keywords_; // Optional editor spans for async, await and yield used as syntax.
 
 	Token current_;
 	Token next_;
@@ -89,6 +90,7 @@ private:
 	const Token &peek2();
 	bool at_namespace_attribute();
 	Token advance();
+	Token advance_concurrency_keyword();
 	bool at(TokenKind p_kind) const { return current_.kind == p_kind; }
 	bool at_word(std::string_view p_word) const;
 	bool accept(TokenKind p_kind);

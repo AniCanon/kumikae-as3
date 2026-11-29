@@ -24,6 +24,38 @@ func ask(code: CodeEdit, line: int, column: int, force := true) -> void:
 	code.set_caret_column(column)
 	code.request_code_completion(force)
 
+func check_concurrency(code: CodeEdit, highlighter: SyntaxHighlighter, keyword: Color) -> void:
+	code.text = """package {
+	import kumikae.concurrent.Worker;
+	public class Player {
+		private var worker:Worker.<int,String>;
+		private var await:int;
+		private async function items():Stream.<int> {
+			await Task.delay(0);
+			yield 1;
+		}
+		private async function read():void {
+			for each await (var item:int in items()) trace(item);
+			worker.po
+			Task.ru
+		}
+	}
+}"""
+	var settings := EditorInterface.get_editor_settings()
+	var flow: Color = settings.get_setting("text_editor/theme/highlighting/control_flow_keyword_color")
+	check(highlighter.get_line_syntax_highlighting(5).get(code.get_line(5).find("async"), {}).get("color") == keyword,
+		"async function modifier is highlighted")
+	for entry in [[6, "await"], [7, "yield"], [10, "await"]]:
+		var column := code.get_line(entry[0]).find(entry[1])
+		check(highlighter.get_line_syntax_highlighting(entry[0]).get(column, {}).get("color") == flow,
+			"%s is highlighted as control flow" % entry[1])
+	var legacy := code.get_line(4).find("await")
+	check(not highlighter.get_line_syntax_highlighting(4).has(legacy), "await is still a valid AS3 field name")
+	ask(code, 11, code.get_line(11).length())
+	check(has_completion(code, "post", CodeEdit.KIND_FUNCTION), "typed worker completion offers post")
+	ask(code, 12, code.get_line(12).length())
+	check(has_completion(code, "run", CodeEdit.KIND_FUNCTION), "Task completion offers run")
+
 func run() -> void:
 	var scripts := EditorInterface.get_script_editor()
 	await process_frame
@@ -103,6 +135,7 @@ func run() -> void:
 	check(syntax.get(pattern, {}).get("color") == string_color, "an AS3 regular expression is colored as a literal")
 	check(syntax.get(division, {}).get("color") == symbol, "a division operator is colored as a symbol")
 
+	check_concurrency(code, highlighter, keyword)
 	code.text = script.source_code + "// saved from the Script editor\n"
 	scripts.save_all_scripts()
 	check(FileAccess.get_file_as_string(script.resource_path).ends_with("// saved from the Script editor\n"),

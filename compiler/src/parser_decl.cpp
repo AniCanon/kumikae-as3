@@ -137,7 +137,8 @@ Modifiers Parser::parse_modifiers() {
 			error_at(current_.offset, "only one access modifier is allowed", false);
 		}
 		modifiers.bits |= bit;
-		advance();
+		if (bit == Modifiers::Async) advance_concurrency_keyword();
+		else advance();
 	}
 }
 

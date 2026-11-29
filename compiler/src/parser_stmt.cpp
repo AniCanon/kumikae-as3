@@ -259,13 +259,13 @@ Stmt *Parser::parse_statement_inner() {
 				return parse_labeled(start);
 			}
 			if (at_word("async") && peek2().kind == TokenKind::KwFunction) {
-				advance();
+				advance_concurrency_keyword();
 				return parse_function_statement(start, Modifiers{ Modifiers::Async });
 			}
 			if (sequence_function_ && at_word("yield")) {
 				sequence_function_->is_generator = true;
 				Yield *item = node<Yield>(start);
-				item->value = parse_same_line_operand(advance());
+				item->value = parse_same_line_operand(advance_concurrency_keyword());
 				end_statement();
 				return finish(item);
 			}
@@ -306,7 +306,7 @@ Stmt *Parser::parse_for() {
 		if (!in_async_body_) {
 			error_at(current_.offset, "'for each await' requires an async function", false);
 		}
-		advance();
+		advance_concurrency_keyword();
 	}
 	Token open = expect(TokenKind::LParen, "'('");
 

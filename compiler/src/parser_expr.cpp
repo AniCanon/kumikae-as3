@@ -208,7 +208,7 @@ Expr *Parser::parse_unary() {
 		if (!enter()) {
 			return missing_expression();
 		}
-		Await *wait = node<Await>(advance().offset);
+		Await *wait = node<Await>(advance_concurrency_keyword().offset);
 		wait->value = parse_unary();
 		grow(last_height_ + 1);
 		leave();
@@ -465,7 +465,7 @@ Expr *Parser::parse_primary() {
 			return finish(node<SuperExpr>(advance().offset));
 		case TokenKind::Identifier: {
 			if (at_word("async") && peek2().kind == TokenKind::KwFunction) {
-				advance();
+				advance_concurrency_keyword();
 				return parse_function_expression(Modifiers{ Modifiers::Async });
 			}
 			Name *name = node<Name>(current_.offset);

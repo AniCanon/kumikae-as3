@@ -4,7 +4,7 @@
 #include "completion_keywords.h"
 #include "language.h"
 #include "lexer.h"
-#include "names.h"
+#include "parser.h"
 
 #include <godot_cpp/classes/editor_interface.hpp>
 #include <godot_cpp/classes/editor_settings.hpp>
@@ -65,8 +65,7 @@ Style token_style(const Token &p_token, std::string_view p_spelling) {
 	}
 }
 
-bool regex_at(const Parsed &p_parsed, uint32_t p_offset) {
-	const auto &regions = p_parsed.text_regions;
+bool regex_at(const std::vector<TextRegion> &regions, uint32_t p_offset) {
 	const auto region = std::lower_bound(regions.begin(), regions.end(), p_offset,
 			[](const TextRegion &p_region, uint32_t p_byte) { return p_region.begin < p_byte; });
 	return region != regions.end() && region->begin == p_offset;
@@ -77,18 +76,30 @@ std::vector<ColoredSpan> spans(const Source &p_source) {
 	std::vector<TextRegion> text;
 	Lexer lexer(p_source, diagnostics, &text);
 	std::vector<ColoredSpan> result;
-	std::shared_ptr<Parsed> parsed;
+	std::vector<TextRegion> parsed_regions;
+	std::vector<uint32_t> concurrency_keywords;
+	bool parsed = false;
 	for (Token token = lexer.next(); token.kind != TokenKind::EndOfFile; token = lexer.next()) {
-		if (token.kind == TokenKind::Slash || token.kind == TokenKind::SlashAssign) {
-			// The parser distinguishes regular expressions from division.
-			if (!parsed) {
-				parsed = parse_file(p_source.path(), p_source.text());
-			}
-			if (regex_at(*parsed, token.offset)) {
-				token = lexer.rescan_as_regex(token);
-			}
+		const auto word = lexer.text(token);
+		const bool concurrency_word = token.kind == TokenKind::Identifier && (word == "async" || word == "await" || word == "yield");
+		const bool slash = token.kind == TokenKind::Slash || token.kind == TokenKind::SlashAssign;
+		if ((slash || concurrency_word) && !parsed) {
+			// The parser distinguishes prefixes from user identifiers and regex literals from division.
+			Arena arena;
+			Diagnostics syntax;
+			Parser parser(p_source, arena, syntax, &parsed_regions, &concurrency_keywords);
+			parser.parse_program();
+			parsed = true;
 		}
-		const Style style = token_style(token, lexer.text(token));
+		if (slash && regex_at(parsed_regions, token.offset)) token = lexer.rescan_as_regex(token);
+		Style style = Style::Text;
+		if (concurrency_word) {
+			if (std::binary_search(concurrency_keywords.begin(), concurrency_keywords.end(), token.offset)) {
+				style = word == "async" ? Style::Keyword : Style::ControlFlow;
+			}
+		} else {
+			style = token_style(token, lexer.text(token));
+		}
 		if (style != Style::Text) {
 			result.push_back({ token.offset, token.offset + token.length, style });
 		}

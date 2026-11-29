@@ -50,6 +50,8 @@ nothing differently for the editor, so one library serves both.
 ## How it works
 
 The desktop Script editor registers an ActionScript syntax highlighter based on the front-end lexer.
+For `async`, `await` and `yield`, the parser identifies the uses that introduce language constructs. An
+ordinary AS3 field or local with the same spelling keeps its identifier color.
 Completion uses a separate incremental compilation with open editor buffers overlaid on the project's
 saved sources. It reads files through Godot. Saving or a filesystem change marks the saved sources for
 refresh on the editor thread.

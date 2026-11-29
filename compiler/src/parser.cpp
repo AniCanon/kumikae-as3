@@ -2,8 +2,10 @@
 
 namespace kas3 {
 
-Parser::Parser(const Source &p_source, Arena &p_arena, Diagnostics &p_diagnostics, std::vector<TextRegion> *p_regions) :
-		source_(p_source), arena_(p_arena), diagnostics_(p_diagnostics), lexer_(p_source, p_diagnostics, p_regions) {
+Parser::Parser(const Source &p_source, Arena &p_arena, Diagnostics &p_diagnostics, std::vector<TextRegion> *p_regions,
+		std::vector<uint32_t> *p_concurrency_keywords) :
+		source_(p_source), arena_(p_arena), diagnostics_(p_diagnostics), lexer_(p_source, p_diagnostics, p_regions),
+		concurrency_keywords_(p_concurrency_keywords) {
 	current_ = lexer_.next();
 	note_current();
 }
@@ -24,6 +26,11 @@ const Token &Parser::peek2() {
 		has_next_ = true;
 	}
 	return next_;
+}
+
+Token Parser::advance_concurrency_keyword() {
+	if (concurrency_keywords_) concurrency_keywords_->push_back(current_.offset);
+	return advance();
 }
 
 Token Parser::advance() {
