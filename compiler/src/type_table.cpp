@@ -34,6 +34,22 @@ const Type *Compilation::instance_type(Symbol *p_class) {
 	return type;
 }
 
+const Type *Compilation::worker_type(const Type *p_input, const Type *p_output) {
+	auto &outputs = worker_types_[p_input];
+	const auto found = outputs.find(p_output);
+	if (found != outputs.end()) {
+		return found->second;
+	}
+	types_.emplace_back();
+	Type &type = types_.back();
+	type.kind = Type::Worker;
+	type.symbol = worker_;
+	type.element = p_input;
+	type.second_element = p_output;
+	outputs.emplace(p_output, &type);
+	return &type;
+}
+
 const Type *Compilation::vector_type(const Type *p_element, bool p_fixed_array) {
 	return p_fixed_array ? element_type(p_element, Type::FixedArray, fixed_array_types_)
 						 : element_type(p_element, Type::Vector, vector_types_);
@@ -65,6 +81,22 @@ const Type *Compilation::class_object_type(const Type *p_instance) {
 	return type;
 }
 
+const Type *Compilation::callback_type(std::vector<const Type *> p_parameters, const Type *p_result) {
+	for (const Type *known : callback_types_) {
+		if (known->element == p_result && known->parameters == p_parameters) {
+			return known;
+		}
+	}
+	types_.emplace_back();
+	Type *type = &types_.back();
+	type->kind = Type::Callback;
+	type->symbol = builtin("Function");
+	type->element = p_result;
+	type->parameters = std::move(p_parameters);
+	callback_types_.push_back(type);
+	return type;
+}
+
 // Type arguments nest at most Parser::MAX_TYPE_DEPTH deep.
 const Type *Compilation::type_of(const TypeRef *p_type, const Type *p_element) {
 	if (!p_type || p_type->form == TypeRef::Any) {
@@ -81,26 +113,16 @@ const Type *Compilation::type_of(const TypeRef *p_type, const Type *p_element) {
 		for (TypeRef *part : p_type->parameters) {
 			parameters.push_back(type_of(part));
 		}
-		const Type *result = type_of(p_type->argument);
-		for (const Type *known : callback_types_) {
-			if (known->element == result && known->parameters == parameters) {
-				return known;
-			}
-		}
-		types_.emplace_back();
-		Type *type = &types_.back();
-		type->kind = Type::Callback;
-		type->symbol = p_type->symbol;
-		type->element = result;
-		type->parameters = std::move(parameters);
-		callback_types_.push_back(type);
-		return type;
+		return callback_type(std::move(parameters), type_of(p_type->argument));
 	}
 	if (!p_type->symbol) {
 		return &unknown_;
 	}
 	if (p_type->form == TypeRef::Applied) {
 		const Type *element = type_of(p_type->argument, p_element);
+		if (p_type->symbol == worker_) {
+			return worker_type(element, type_of(p_type->second_argument));
+		}
 		return p_type->symbol == sequence_ ? element_type(element, Type::Sequence, sequence_types_) : vector_type(element);
 	}
 	if (p_type->symbol == element_) {
@@ -142,6 +164,8 @@ std::string Compilation::type_name(const Type *p_type) const {
 			case Type::FixedArray:
 				prefix += "[]";
 				break;
+			case Type::Worker:
+				return prefix + "Worker.<" + type_name(p_type->element) + ", " + type_name(p_type->second_element) + ">" + suffix;
 			case Type::Sequence:
 			case Type::Vector:
 				prefix += p_type->kind == Type::Sequence ? "Sequence.<" : "Vector.<";

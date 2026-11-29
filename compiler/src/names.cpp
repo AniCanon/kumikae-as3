@@ -377,6 +377,9 @@ void Compilation::declare_definition(Unit &p_unit, Node *p_node, bool p_in_block
 void Compilation::declare_package_level(Unit &p_unit, Symbol *p_symbol, bool p_in_block) {
 	p_symbol->package = p_unit.package;
 	p_symbol->file_private = !p_in_block;
+	if (p_unit.is_builtin && p_unit.package->name == "kumikae.concurrent" && p_symbol->name == "Worker") {
+		worker_ = p_symbol;
+	}
 	if (p_unit.is_builtin && p_symbol->name == "Sequence") {
 		sequence_ = p_symbol;
 		return;

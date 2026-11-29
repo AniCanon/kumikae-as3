@@ -59,7 +59,8 @@ struct TypeRef : Node {
 	List<std::string_view> name; // Dotted parts, for Named and Applied.
 	List<uint32_t> name_offsets; // Where each part starts.
 	List<TypeRef *> parameters; // For a callback; argument holds its result.
-	TypeRef *argument = nullptr; // For Applied.
+	TypeRef *argument = nullptr; // First type argument, array element or callback result.
+	TypeRef *second_argument = nullptr;
 	Symbol *symbol = nullptr; // The class or interface, for Named and Applied.
 };
 

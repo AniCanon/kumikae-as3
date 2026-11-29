@@ -128,6 +128,7 @@ class Compilation {
 	Package *top_level_ = nullptr;
 	Symbol *object_ = nullptr;
 	Symbol *vector_ = nullptr;
+	Symbol *worker_ = nullptr;
 	Symbol *sequence_ = nullptr; // Offered only in an unqualified, applied type annotation.
 	Symbol *byte_ = nullptr;
 	Symbol *float_ = nullptr; // Offered only after ordinary AS3 lookup finds nothing.
@@ -144,6 +145,7 @@ class Compilation {
 	std::vector<const Type *> callback_types_;
 	using ElementTypes = std::unordered_map<const Type *, const Type *>;
 	const Type *element_type(const Type *p_element, Type::Kind p_kind, ElementTypes &r_types);
+	std::unordered_map<const Type *, ElementTypes> worker_types_;
 	ElementTypes sequence_types_;
 	ElementTypes vector_types_;
 	ElementTypes fixed_array_types_;
@@ -252,6 +254,8 @@ public:
 	const Type *null_type() const { return &null_; }
 	const Type *unknown_type() const { return &unknown_; }
 	const Type *instance_type(Symbol *p_class); // Vector.<*> for the Vector class itself.
+	const Type *callback_type(std::vector<const Type *> p_parameters, const Type *p_result);
+	const Type *worker_type(const Type *p_input, const Type *p_output);
 	const Type *vector_type(const Type *p_element, bool p_fixed_array = false);
 	const Type *class_object_type(const Type *p_instance);
 	// The type a written type means. p_element is what `T` stands for inside Vector's declaration.
@@ -265,6 +269,7 @@ public:
 	Package *package(const std::string &p_name); // Created if missing.
 	Package *find_package(const std::string &p_name);
 	Package *top_level() const { return top_level_; }
+	Symbol *worker_class() const { return worker_; }
 	Symbol *vector_class() const { return vector_; }
 	Symbol *object_class() const { return object_; }
 	Symbol *element_parameter() const { return element_; }

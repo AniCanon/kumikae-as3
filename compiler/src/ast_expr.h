@@ -85,6 +85,7 @@ struct TypeApply : Expr { // `Vector.<int>` used as a value
 	static const NodeKind KIND = NodeKind::TypeApply;
 	Expr *base = nullptr;
 	TypeRef *argument = nullptr;
+	TypeRef *second_argument = nullptr;
 };
 struct Call : Expr {
 	static const NodeKind KIND = NodeKind::Call;

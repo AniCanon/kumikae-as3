@@ -304,6 +304,9 @@ Expr *Parser::parse_member_tail(Expr *left, bool p_allow_calls) {
 			TypeApply *apply = node<TypeApply>(left->offset);
 			apply->base = left;
 			apply->argument = parse_type();
+			if (accept(TokenKind::Comma)) {
+				apply->second_argument = parse_type();
+			}
 			expect_type_close();
 			link = apply;
 		} else if (at(TokenKind::LBracket)) {

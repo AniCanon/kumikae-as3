@@ -68,6 +68,7 @@ struct Type {
 		Unknown, // Could not be worked out; an error has been reported, or the rule is not built yet.
 		Instance, // An object of a class or interface.
 		Vector, // Vector.<element>
+		Worker, // element is the input, second_element is the output.
 		Sequence, // Sequence.<element>, advanced by for each.
 		FixedArray, // []element
 		Callback, // A Function with a fixed signature.
@@ -84,6 +85,7 @@ struct Type {
 	}
 	Symbol *symbol = nullptr; // For Instance.
 	std::vector<const Type *> parameters; // For Callback; element is its return type.
+	const Type *second_element = nullptr; // Worker reply type.
 	const Type *element = nullptr; // For Vector, FixedArray, Sequence, Callback and ClassObject.
 };
 

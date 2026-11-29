@@ -43,6 +43,14 @@ const Type *Typer::new_type(Expr *p_expression) {
 	list(create->arguments);
 	const Type *callee = expression(create->callee);
 	if (callee->kind == Type::ClassObject) {
+		if (callee->element->kind == Type::Worker) {
+			check_worker(create, callee->element);
+			return callee->element;
+		}
+		if (callee->element->symbol == compilation_.worker_class()) {
+			error(create->offset, "Worker requires an input and an output type");
+			return unknown_;
+		}
 		if (abstract(callee->element)) {
 			error(name_offset(create->callee),
 					quoted(callee->element->symbol->name) + " can't be created with 'new'");
@@ -160,6 +168,18 @@ const Type *Typer::applied_type(TypeApply *p_apply) {
 		return compilation_.class_object_type(compilation_.type_of(p_apply->argument));
 	}
 	const Type *base = expression(p_apply->base);
+	if (base->kind == Type::ClassObject && base->element->symbol && base->element->symbol == compilation_.worker_class()) {
+		if (!p_apply->second_argument) {
+			error(p_apply->offset, "Worker requires an input and an output type");
+			return unknown_;
+		}
+		return compilation_.class_object_type(compilation_.worker_type(compilation_.type_of(p_apply->argument),
+				compilation_.type_of(p_apply->second_argument)));
+	}
+	if (p_apply->second_argument) {
+		error(p_apply->second_argument->offset, "only Worker takes two type arguments");
+		return unknown_;
+	}
 	if (base->kind == Type::ClassObject && base->element->kind == Type::Vector) {
 		return compilation_.class_object_type(compilation_.vector_type(compilation_.type_of(p_apply->argument)));
 	}

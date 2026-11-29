@@ -150,6 +150,7 @@ Symbol *Compilation::resolve_type(const Context &p_from, TypeRef *p_type) {
 	// Type arguments nest at most Parser::MAX_TYPE_DEPTH deep, so this recursion is shallow.
 	if (p_type->form == TypeRef::Applied) {
 		resolve_type(p_from, p_type->argument);
+		resolve_type(p_from, p_type->second_argument);
 	}
 	Diagnostics &diagnostics = p_from.unit->diagnostics;
 	uint32_t last = p_type->name.count - 1;
@@ -184,7 +185,15 @@ Symbol *Compilation::resolve_type(const Context &p_from, TypeRef *p_type) {
 	if (found.first == sequence_ && p_type->argument->form == TypeRef::Void) {
 		diagnostics.error(p_type->argument->offset, "a Sequence element must have a value");
 	}
-	if (p_type->form == TypeRef::Applied && found.first != vector_ && found.first != sequence_) {
+	if (found.first == worker_ && !p_type->second_argument) {
+		diagnostics.error(p_type->offset, "Worker requires an input and an output type");
+		return nullptr;
+	}
+	if (found.first != worker_ && p_type->second_argument) {
+		diagnostics.error(p_type->second_argument->offset, quoted(shown) + " takes at most one type argument");
+		return nullptr;
+	}
+	if (p_type->form == TypeRef::Applied && found.first != worker_ && found.first != vector_ && found.first != sequence_) {
 		diagnostics.error(p_type->offset, "only Vector and Sequence take a type parameter");
 		return nullptr;
 	}

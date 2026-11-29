@@ -104,6 +104,10 @@ void Printer::type_text(const TypeRef *p_type) {
 			if (p_type->argument) {
 				type_text(p_type->argument);
 			}
+			if (p_type->second_argument) {
+				out_ += ", ";
+				type_text(p_type->second_argument);
+			}
 			out_ += '>';
 			break;
 	}

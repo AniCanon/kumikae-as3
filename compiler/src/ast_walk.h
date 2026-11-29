@@ -34,6 +34,7 @@ void walk(Node *p_node, F &&p_visit) {
 				walk(part, p_visit);
 			}
 			walk(static_cast<TypeRef *>(p_node)->argument, p_visit);
+			walk(static_cast<TypeRef *>(p_node)->second_argument, p_visit);
 			break;
 		case NodeKind::NumberLit:
 		case NodeKind::StringLit:
@@ -74,6 +75,7 @@ void walk(Node *p_node, F &&p_visit) {
 		case NodeKind::TypeApply:
 			walk(static_cast<TypeApply *>(p_node)->base, p_visit);
 			walk(static_cast<TypeApply *>(p_node)->argument, p_visit);
+			walk(static_cast<TypeApply *>(p_node)->second_argument, p_visit);
 			break;
 		case NodeKind::Call:
 			walk(static_cast<Call *>(p_node)->callee, p_visit);

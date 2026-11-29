@@ -241,6 +241,7 @@ class Typer {
 	void statement(Stmt *p_statement);
 
 	void returned(Return *p_return);
+	void check_worker(New *p_new, const Type *p_worker);
 
 	void infer_storage(Block *p_body);
 	void prove_local_uses(Block *p_body, const std::unordered_map<Symbol *, Expr *> &p_initial);

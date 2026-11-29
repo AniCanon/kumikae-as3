@@ -147,7 +147,8 @@ auto Typer::fits(const Type *p_from, const Type *p_to) const -> Typer::Fit {
 	if (p_to->kind == Type::ClassObject || p_to->kind == Type::Null) {
 		return Fit::Yes; // Not a type that can be written.
 	}
-	if (p_from->kind == Type::Sequence || p_to->kind == Type::Sequence) {
+	if (p_from->kind == Type::Worker || p_to->kind == Type::Worker ||
+			p_from->kind == Type::Sequence || p_to->kind == Type::Sequence) {
 		return p_from == object_ ? Fit::Cast : Fit::No; // The same instantiation matched above.
 	}
 	if (p_from->vector_or_fixed_array() || p_to->vector_or_fixed_array()) {

@@ -92,6 +92,27 @@ static void test_sequences() {
 			{ UNRELATED("Sequence.<int>", "Sequence.<String>") });
 }
 
+static void test_workers() {
+	const std::string head = "package { import kumikae.concurrent.Worker; public class Main { "
+			"function reply(id:uint, value:String):void {} function fail(id:uint, trace:String):void {} "
+			"function run():void { ";
+	const std::string tail = " } } } interface Handler { function onMessage(n:int):String; } "
+			"class Echo implements Handler { public function onMessage(n:int):String { return String(n); } }";
+	expect(head + "var w:Worker.<int,String> = new Worker.<int,String>(Echo,reply,fail);"
+			"var id:uint = w.post(2); w.drain(); w.close();" + tail, {});
+	expect(head + "var w:Worker.<int,String> = new Worker.<int,String>(Echo,reply,fail); w.post(/*!*/false);" + tail,
+			{ UNRELATED("Boolean", "int") });
+	expect(head + "new Worker.<String,String>(/*!*/Echo,reply,fail);" + tail,
+			{ "a worker handler must implement an interface declaring public onMessage(String):String" });
+	expect(head + "new Worker.<int,String>(Echo,/*!*/wrong,fail);" + tail + "function wrong(id:int,value:String):void {}",
+			{ "worker callback requires (uint, String)=>void" });
+	expect(head + "/*!*/new Worker.<*,String>(Echo,reply,fail);" + tail,
+			{ "'*' cannot be copied between worker interpreters" });
+	expect(head + "var wrong:Worker.<uint,String> = /*!*/new Worker.<int,String>(Echo,reply,fail);" + tail,
+			{ UNRELATED("Worker.<int, String>", "Worker.<uint, String>") });
+	expect("package { public class Main { var value:Worker = new Worker(); } } class Worker {}", {});
+}
+
 static void test_callback_signatures() {
 	expect(program("var f:(int)=>String = /*!*/fn; f = /*!*/any; f = /*!*/function(x:String):int { return 1; };"
 				   "f = /*!*/function(x:int = 1):String { return label; }; f = /*!*/function(...args):String { return label; };"
@@ -604,6 +625,7 @@ int main() {
 	test_conversions_accepted();
 	test_fixed_arrays();
 	test_sequences();
+	test_workers();
 	test_callback_signatures();
 	test_conversions_rejected();
 	test_cast_advice();

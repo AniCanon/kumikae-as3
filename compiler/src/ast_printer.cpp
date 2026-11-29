@@ -88,6 +88,9 @@ void Printer::node(const Node *p_node, int p_depth) {
 			at(p_node->offset);
 			node(apply->base, p_depth + 1);
 			node(apply->argument, p_depth + 1);
+			if (apply->second_argument) {
+				node(apply->second_argument, p_depth + 1);
+			}
 		} break;
 		case NodeKind::Call: {
 			const Call *call = static_cast<const Call *>(p_node);

@@ -108,6 +108,10 @@ const Type *Typer::call(Call *p_call) {
 	} else if (callee->kind == NodeKind::Member) {
 		Member *member = static_cast<Member *>(callee);
 		symbol = member->resolved();
+		if (member->member && member->object && member->object->type &&
+				member->object->type->kind == Type::Worker && member->name == "post" && p_call->arguments.count == 1) {
+			store(p_call->arguments[0], member->object->type->element, true);
+		}
 		if (member->member && member->object && member->object->type && member->object->type->kind == Type::Vector) {
 			element = member->object->type->element;
 		}

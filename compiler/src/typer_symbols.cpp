@@ -174,6 +174,7 @@ const Type *Typer::member_type(const Type *p_object, Member *p_member) {
 			error(p_member->name_offset, quoted(compilation_.type_name(p_object)) + " has no member " + quoted(p_member->name));
 			return unknown_;
 		case Type::Instance:
+		case Type::Worker:
 		case Type::Vector: {
 			bool vector = p_object->kind == Type::Vector;
 			Symbol *owner = vector ? compilation_.vector_class() : p_object->symbol;
