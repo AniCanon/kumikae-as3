@@ -218,7 +218,8 @@ inline bool is_held(Kind p_kind) {
 	/* Buffered stream sources and their pending pulls. Own/end govern a resumable script stream on a node. */ \
 	X(StreamResults, "RR-") X(StreamSignal, "RRR") X(StreamPull, "RR-") X(StreamClose, "RR-") \
 	X(StreamOwn, "RR-") X(StreamEnd, "R--") \
-	X(TaskWorkers, "R--")
+	X(TaskWorkers, "R--") \
+	X(WorkerSupports, "RR-")
 
 enum class Op : uint8_t {
 #define X(name, shape) name,
