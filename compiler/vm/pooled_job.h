@@ -19,8 +19,7 @@ class PooledJobs {
 		WorkerBytes input;
 		WorkerReply reply;
 		uint64_t order;
-		Lane *lane = nullptr; // Protected by mutex_, together with cancellation and selection of the next request.
-		bool cancelled = false;
+		std::atomic<bool> cancelled{ false };
 		Request *next = nullptr; // Links finished results after the worker has stopped using the request.
 		Request(Object *p_task, WorkerBytes p_input, uint64_t p_order) : task(p_task), input(std::move(p_input)), order(p_order) {}
 	};
@@ -30,6 +29,8 @@ class PooledJobs {
 		std::unique_ptr<WorkerSession> session;
 		std::atomic<bool> stopped{ false };
 		std::atomic<bool> active{ false };
+		std::mutex mutex; // Protects switching/cancelling the current request and taking unstarted work.
+		Request *ready = nullptr;
 		Request *current = nullptr;
 		WorkPool::Ticket ticket = WorkPool::INVALID; // The game thread submits and reaps.
 		explicit Lane(PooledJobs &p_jobs) : jobs(p_jobs) {}
@@ -50,7 +51,8 @@ class PooledJobs {
 	std::atomic<Request *> completed_{ nullptr };
 	bool closing_ = false;
 	static void execute(void *p_context);
-	void assign_locked(Lane &p_lane);
+	static bool select_locked(Lane &p_lane);
+	void claim(Lane &p_lane);
 	static void publish(std::atomic<Request *> &p_queue, Request *p_request);
 	static Request *take(std::atomic<Request *> &p_queue);
 	void pump(bool p_reap);

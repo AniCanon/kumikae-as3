@@ -23,7 +23,11 @@ PooledJobs::~PooledJobs() {
 	{
 		std::lock_guard<std::mutex> lock(mutex_);
 		closing_ = true;
-		for (auto &lane : lanes_) lane.stopped.store(true, std::memory_order_relaxed);
+		for (auto &entry : requests_) entry.second.cancelled.store(true, std::memory_order_relaxed);
+		for (auto &lane : lanes_) {
+			std::lock_guard<std::mutex> lane_lock(lane.mutex);
+			lane.stopped.store(true, std::memory_order_relaxed);
+		}
 	}
 	for (auto &lane : lanes_) if (lane.ticket != WorkPool::INVALID) pool_.join(lane.ticket);
 	for (auto &[task, request] : requests_) owner_.owner_.release_object(task);
@@ -36,15 +40,37 @@ void PooledJobs::publish(std::atomic<Request *> &p_queue, Request *p_request) {
 	} while (!p_queue.compare_exchange_weak(head, p_request, std::memory_order_release, std::memory_order_relaxed));
 }
 
-void PooledJobs::assign_locked(Lane &p_lane) {
+bool PooledJobs::select_locked(Lane &p_lane) {
+	if (!p_lane.ready) return false;
+	auto *request = p_lane.ready;
+	p_lane.ready = request->next;
+	p_lane.current = request;
+	p_lane.stopped.store(request->cancelled.load(std::memory_order_relaxed), std::memory_order_relaxed);
+	p_lane.active.store(true, std::memory_order_relaxed);
+	return true;
+}
+
+void PooledJobs::claim(Lane &p_lane) {
+	std::lock_guard<std::mutex> lock(mutex_);
 	if (closing_) return;
 	if (!waiting_) waiting_ = take(submitted_);
+	if (!waiting_) {
+		// An expensive job at the front of a lane must not strand work behind it.
+		for (auto &other : lanes_) {
+			if (&other == &p_lane) continue;
+			std::lock_guard<std::mutex> other_lock(other.mutex);
+			if ((waiting_ = std::exchange(other.ready, nullptr))) break;
+		}
+	}
 	if (!waiting_) return;
-	p_lane.current = waiting_;
-	waiting_ = waiting_->next;
-	p_lane.current->lane = &p_lane;
-	p_lane.stopped.store(p_lane.current->cancelled, std::memory_order_relaxed);
-	p_lane.active.store(true, std::memory_order_relaxed);
+	constexpr size_t BATCH_SIZE = 8;
+	auto *head = waiting_;
+	auto *tail = head;
+	for (size_t n = 1; n < BATCH_SIZE && tail->next; ++n) tail = tail->next;
+	waiting_ = std::exchange(tail->next, nullptr);
+	std::lock_guard<std::mutex> lane_lock(p_lane.mutex);
+	p_lane.ready = head;
+	select_locked(p_lane);
 }
 
 void PooledJobs::execute(void *p_context) {
@@ -58,12 +84,14 @@ void PooledJobs::execute(void *p_context) {
 			request->reply = lane.session->execute(1, request->input);
 		}
 		request->input = {};
-		std::lock_guard<std::mutex> lock(jobs.mutex_);
-		request->lane = nullptr;
-		lane.current = nullptr;
-		publish(jobs.completed_, request); // The owner can now reclaim it while this lane runs the next job.
-		// Yield the host's thread between long jobs so engine work can share a small pool.
-		if (std::chrono::steady_clock::now() - began < jobs.slice_) jobs.assign_locked(lane);
+		{
+			std::lock_guard<std::mutex> lock(lane.mutex);
+			lane.current = nullptr;
+			publish(jobs.completed_, request); // Release to the owner before claiming the next result.
+			if (std::chrono::steady_clock::now() - began >= jobs.slice_) break;
+			if (select_locked(lane)) continue;
+		}
+		jobs.claim(lane);
 	}
 	lane.active.store(false, std::memory_order_release);
 }
@@ -78,14 +106,14 @@ void PooledJobs::pump(bool p_reap) {
 			++vacant_;
 		}
 		{
-			std::lock_guard<std::mutex> lock(mutex_);
-			assign_locked(lane);
+			std::lock_guard<std::mutex> lock(lane.mutex);
+			select_locked(lane);
 		}
+		if (!lane.current) claim(lane);
 		if (!lane.current) continue;
 		lane.ticket = pool_.submit(execute, &lane);
 		if (lane.ticket == WorkPool::INVALID) {
 			auto *request = std::exchange(lane.current, nullptr);
-			request->lane = nullptr;
 			request->reply.error = "Unable to start a worker for Task.run.";
 			publish(completed_, request);
 			lane.active.store(false, std::memory_order_relaxed);
@@ -108,10 +136,12 @@ void PooledJobs::post(Object *p_task, WorkerBytes p_input) {
 void PooledJobs::cancel(Object *p_task) {
 	auto at = requests_.find(p_task);
 	if (at == requests_.end()) return;
-	std::lock_guard<std::mutex> lock(mutex_);
 	auto &request = at->second;
-	request.cancelled = true;
-	if (request.lane) request.lane->stopped.store(true, std::memory_order_relaxed);
+	request.cancelled.store(true, std::memory_order_relaxed);
+	for (auto &lane : lanes_) {
+		std::lock_guard<std::mutex> lock(lane.mutex);
+		if (lane.current == &request) lane.stopped.store(true, std::memory_order_relaxed);
+	}
 }
 
 void PooledJobs::cancel_all() {

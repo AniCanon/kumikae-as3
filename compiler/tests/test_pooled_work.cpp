@@ -1,10 +1,12 @@
 // An embedder controls task completion order and grouping. Only draining may deliver completed results.
 #include "check.h"
 #include "any.h"
+#include "atomic_cell.h"
 #include "interpreter.h"
 #include "lower.h"
 #include "work_pool.h"
 
+#include <future>
 #include <thread>
 
 using namespace kas3;
@@ -110,6 +112,88 @@ static void check_pool() {
 	CHECK(!reloading.has_jobs());
 }
 
+#if !defined(__EMSCRIPTEN__) || defined(__EMSCRIPTEN_PTHREADS__)
+enum class End { Neighbor, Cancel, Shutdown };
+
+static void blocking_neighbor(End p_end) {
+	Compilation source;
+	source.add("Game.as", R"(package { import kumikae.concurrent.AtomicInt; public class Game {
+		public var gate:AtomicInt = new AtomicInt();
+		public var blocked:Task.<int>;
+		private static function work(gate:AtomicInt, i:int):int {
+			if (i == 2) { gate.store(1); while (gate.load() == 1) {} }
+			if (i == 5) gate.store(2);
+			return i;
+		}
+		public async function run():void {
+			var jobs:Vector.<Task.<int>> = new Vector.<Task.<int>>();
+			for (var i:int = 0; i < 8; ++i) {
+				var job:Task.<int> = Task.run(work, gate, i);
+				jobs.push(job);
+				if (i == 2) blocked = job;
+			}
+			try {
+				var values:Vector.<int> = await Task.all(jobs);
+				trace(values.join(","));
+			} catch (c:Cancelled) { trace("cancelled"); }
+		}
+	} })");
+	source.check();
+	ir::Module module;
+	CHECK(ir::lower(source, &module));
+	if (check::failures()) return;
+	struct RunningPool : Pool {
+		std::thread worker;
+		void join(Ticket id) override {
+			if (id == 1 && worker.joinable()) {
+				worker.join();
+				tasks[id].complete = true;
+			}
+			Pool::join(id);
+		}
+	} pool;
+	vm::Interpreter vm(module, pool);
+	vm.set_time_limit(3000);
+	auto *game = vm.construct(module.entry_class);
+	vm::Slot task{}, gate{};
+	CHECK(vm.call_method(game, "run", nullptr, 0, &task));
+	CHECK(vm.get_field(game, "gate", &gate));
+	CHECK(pool.tasks.size() == 2);
+	if (!gate.p || pool.tasks.size() != 2) return;
+	const auto cell = *vm::atomic_cell(static_cast<vm::Object *>(gate.p));
+	std::promise<void> done;
+	auto finished = done.get_future();
+	pool.worker = std::thread([&] { pool.tasks[1].run(pool.tasks[1].data); done.set_value(); });
+	const auto end = std::chrono::steady_clock::now() + std::chrono::seconds(2);
+	while (cell->load() == 0 && std::chrono::steady_clock::now() < end) std::this_thread::yield();
+	CHECK_EQ(cell->load(), 1);
+	if (p_end == End::Cancel) {
+		vm::Slot blocked{};
+		CHECK(vm.get_field(game, "blocked", &blocked) && blocked.p);
+		vm.cancel_task(static_cast<vm::Object *>(blocked.p));
+		vm.drain_tasks();
+		// A running job must observe cancellation without waiting for another pool thread.
+		const bool interrupted = finished.wait_for(std::chrono::seconds(1)) == std::future_status::ready;
+		CHECK(interrupted);
+		if (!interrupted) cell->store(2);
+	}
+	if (p_end == End::Shutdown) {
+		pool.shutting_down = true;
+		vm.cancel_jobs_for_reload(); // Wait for an executing lane and release the unstarted requests.
+		CHECK(!vm.has_jobs() && pool.tasks[0].joined && pool.tasks[1].joined);
+	} else {
+		pool.run(0); // Without cancellation, it must reach job 5 while the other lane is inside job 2.
+		pool.worker.join();
+		pool.tasks[1].complete = true;
+		vm.drain_workers();
+	}
+	vm.drain_tasks();
+	CHECK(pool.output == std::vector<std::string>{ p_end == End::Neighbor ? "0,1,2,3,4,5,6,7" : "cancelled" });
+	vm.release_object(static_cast<vm::Object *>(task.p));
+	vm.release_object(game);
+}
+#endif
+
 static void tagged_pointer_reaches_another_thread() {
 #if !defined(__ANDROID__)
 	if constexpr (sizeof(uintptr_t) == 8 && vm::any::HEAP_TAGGED) {
@@ -126,6 +210,11 @@ int main() {
 	const auto strings_before = vm::live_strings();
 	const auto objects_before = vm::live_objects();
 	check_pool();
+#if !defined(__EMSCRIPTEN__) || defined(__EMSCRIPTEN_PTHREADS__)
+	blocking_neighbor(End::Neighbor);
+	blocking_neighbor(End::Cancel);
+	blocking_neighbor(End::Shutdown);
+#endif
 	tagged_pointer_reaches_another_thread();
 	CHECK_EQ(vm::live_strings(), strings_before);
 	CHECK_EQ(vm::live_objects(), objects_before);
