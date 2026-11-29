@@ -18,7 +18,7 @@ extern "C" {
 
 Instance *kas3_worker_open(const uint8_t *p_bytes, size_t p_length, uint32_t p_handler, uint32_t p_timeout) {
 	auto instance = std::make_unique<Instance>();
-	if (kas3::ir::read_binary(p_bytes, p_length, &instance->module) || p_handler >= instance->module.classes.size()) {
+	if (kas3::ir::read_binary(p_bytes, p_length, &instance->module) || (p_handler != kas3::ir::NONE && p_handler >= instance->module.classes.size())) {
 		return nullptr;
 	}
 	instance->session = std::make_unique<kas3::vm::WorkerSession>(instance->module, p_handler, p_timeout);
