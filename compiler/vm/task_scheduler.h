@@ -16,6 +16,7 @@ namespace vm {
 class Interpreter;
 
 class TaskScheduler {
+	friend class Reload;
 	Interpreter &vm_;
 	TaskGroups groups_;
 	std::unordered_map<Object *, std::unordered_set<Object *>> owned_;

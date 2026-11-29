@@ -1,0 +1,87 @@
+#include "reload.h"
+
+#include "async_protocol.h"
+#include "task_scheduler.h"
+
+namespace kas3 {
+namespace vm {
+
+using namespace ir::async_protocol;
+
+bool Reload::tasks() {
+	if (!from_.tasks_) return true;
+	const TaskScheduler &old = *from_.tasks_;
+	auto &fresh = to_.task_scheduler();
+	fresh.time_ = old.time_;
+	to_.last_task_tick_ = from_.last_task_tick_;
+	// moved_ owns a reference for the duration of the reload. Queues take separate references.
+	auto borrow = [&](Object *original) -> Object * {
+		Object *moved = object(original);
+		if (moved) to_.release_object(moved);
+		return moved;
+	};
+	for (const auto &[due, original] : old.timers_) {
+		if (Object *task = borrow(original)) fresh.delay(task, due - old.time_);
+	}
+	for (const auto &[child, waiters] : old.waiters_) {
+		Object *dependency = borrow(child);
+		if (!dependency) continue;
+		for (Object *original : waiters) {
+			Object *parent = borrow(original);
+			if (parent && own_field(parent, STATUS).i == PENDING && fresh.wait(parent, dependency)) {
+				retain(parent);
+				fresh.ready_.push_back(parent);
+			}
+		}
+	}
+	for (Object *original : old.ready_) {
+		if (Object *parent = borrow(original); parent && own_field(parent, STATUS).i == PENDING) {
+			retain(parent);
+			fresh.ready_.push_back(parent);
+		}
+	}
+	for (Object *original : old.cancellations_) {
+		if (Object *pending = borrow(original)) fresh.cancel(pending);
+	}
+	for (const auto &[original, owner] : old.owners_) {
+		if (Object *frame = borrow(original); frame && own_field(frame, STATUS).i == PENDING) fresh.own(frame, borrow(owner));
+	}
+	auto &groups = fresh.groups_;
+	for (const auto &[original, group] : old.groups_.groups_) {
+		Object *task = object(original);
+		if (!task) continue;
+		TaskGroups::Group next{ {}, static_cast<Vector *>(object(group.values)), group.remaining, group.first };
+		for (Object *child : group.children) next.children.push_back(object(child));
+		groups.groups_.emplace(task, std::move(next));
+	}
+	if (!missing_.empty()) return false;
+	std::vector<Object *> completed;
+	for (const auto &[old_child, old_list] : old.groups_.interests_) {
+		Object *child = borrow(old_child);
+		auto &list = groups.interests_[child];
+		for (const auto &watch : old_list) list.push_back({ borrow(watch.group), watch.index });
+		if (own_field(child, STATUS).i != PENDING) completed.push_back(child);
+	}
+	for (auto *child : completed) groups.notify(child);
+	for (auto *signal : old.signals_) borrow(signal); // Rebind the live connection only after validation.
+	return missing_.empty();
+}
+
+void Reload::commit_task_waits() {
+	if (!from_.tasks_) return;
+	auto &old = *from_.tasks_;
+	auto &fresh = to_.task_scheduler();
+	for (Object *signal : old.signals_) {
+		Object *target = moved_.at(signal);
+		from_.host_.source.move_signal_wait(signal, to_, target);
+		fresh.signal(target);
+		from_.release_object(signal);
+	}
+	old.signals_.clear();
+	for (const auto &name : changed_tasks_) {
+		to_.host_.output.print("Cancelled a waiting async function after its code changed: " + name);
+	}
+}
+
+} // namespace vm
+} // namespace kas3

@@ -14,6 +14,7 @@ class Interpreter;
 class TaskScheduler;
 
 class TaskGroups {
+	friend class Reload;
 	struct Group {
 		std::vector<Object *> children;
 		Vector *values;

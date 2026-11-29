@@ -350,10 +350,11 @@ static bool move_onto(vm::Interpreter &p_running, const ir::Module &p_old, Godot
 		std::vector<uint8_t> lost;
 		{
 			vm::Reload moving(p_running, *fresh);
-			if (instances_can_move(moving) && listeners_can_move(moving) && moving.missing().empty()) {
+			if (instances_can_move(moving) && listeners_can_move(moving) && moving.tasks() && moving.missing().empty()) {
 				moving.globals(statics); // Their constants take the new first values; their variables keep theirs.
 				move_instances(p_running, moving);
 				move_listeners(p_running, moving, Project::generation() + 1);
+				moving.commit_task_waits();
 				// With every object alive moved and the constants as the new code has them: the objects
 				// whose constructors would give them other values now take those, where that can be done.
 				r_moved->in_place = moving.update_in_place(run_once);

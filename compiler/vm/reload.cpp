@@ -1,6 +1,7 @@
 #include "reload.h"
 
 #include "any.h"
+#include "async_protocol.h"
 #include "held.h"
 #include "table.h"
 
@@ -240,9 +241,11 @@ Object *Reload::object(Object *p_old) {
 		retain(fresh);
 		return fresh;
 	}
-	const auto named = classes_.find(old_class.name);
+	auto named = classes_.find(old_class.name);
+	const bool changed_task = named == classes_.end() && old_class.name.compare(0, 6, "$task:") == 0 && old_class.base != ir::NONE;
+	if (changed_task) named = classes_.find(from_.module_.classes[old_class.base].name);
 	if (named == classes_.end()) {
-		return lost(p_old->klass);
+		return lost(changed_task ? old_class.base : p_old->klass);
 	}
 	const ir::Class &new_class = to_.module_.classes[named->second];
 	if (old_class.table || new_class.table) {
@@ -283,6 +286,11 @@ Object *Reload::object(Object *p_old) {
 	moved_.emplace(p_old, fresh);
 	retain(fresh);
 	carry_fields(p_old, fresh);
+	if (changed_task && own_field(fresh, ir::async_protocol::STATUS).i == ir::async_protocol::PENDING) {
+		own_field(fresh, ir::async_protocol::STATUS).i = ir::async_protocol::FAILED;
+		to_.set_field(fresh, ir::async_protocol::ERROR, to_.cancelled_value());
+		changed_tasks_.push_back(old_class.name.substr(6, old_class.name.rfind('#') - 6));
+	}
 	if (callback) {
 		own_field(fresh, ir::FUNCTION_INDEX).i = static_cast<int32_t>(*callback);
 	}

@@ -32,6 +32,9 @@ struct InPlace {
 // the object is not constructed again, so that what the game did to it is not undone. Objects that refer
 // to each other are each moved once.
 class Reload {
+	friend class TaskScheduler;
+	friend class TaskGroups;
+	std::vector<std::string> changed_tasks_;
 	Interpreter &from_;
 	Interpreter &to_;
 	std::unordered_map<std::string_view, uint32_t> classes_; // In the new program, by name.
@@ -103,6 +106,9 @@ public:
 	// field or an untyped value, such an object leaves null there; a host refuses a reload that met one
 	// (a library class made on first use, such as Date, counts: a build that no longer uses it lacks it).
 	Object *object(Object *p_old);
+	// Rebuild timer, task-group and awaiter queues before the new interpreter becomes active.
+	bool tasks();
+	void commit_task_waits();
 	// Static fields and package variables, by name. A class whose static fields had been given their
 	// values is not given them again; one of its fields that is new starts empty. Of the classes named
 	// (those whose static fields' first values changed: ir::static_changes), the constants take the new code's.
