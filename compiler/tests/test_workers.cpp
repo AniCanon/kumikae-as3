@@ -46,5 +46,16 @@ class Echo implements Handler { public function onMessage(value:int):String { re
 	const auto bytes = ir::write_binary(module);
 	ir::Module read;
 	CHECK(!ir::read_binary(bytes.data(), bytes.size(), &read));
+	Compilation unsafe;
+	unsafe.add("Game.as", R"(package { public class Game {
+		private static var shared:int;
+		private static function indirect():int { return shared; }
+		private static function job():int { return indirect(); }
+		public function Game() { Task.run(job); }
+	} })");
+	unsafe.check();
+	ir::Module rejected;
+	CHECK(!ir::lower(unsafe, &rejected));
+	CHECK(unsafe.format_diagnostics(false).find("worker code cannot access mutable global 'Game.shared'") != std::string::npos);
 	return check::finish();
 }

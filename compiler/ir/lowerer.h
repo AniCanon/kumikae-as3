@@ -67,6 +67,8 @@ class Lowerer {
 
 	// The function being lowered.
 	Unit *unit_ = nullptr;
+	std::vector<std::pair<uint32_t, uint32_t>> worker_roots_;
+	void check_worker_code();
 	uint32_t function_index_ = 0; // By index: the list of functions can grow while a body is lowered.
 	Symbol *class_ = nullptr;
 	FunctionDecl *generator_ = nullptr;

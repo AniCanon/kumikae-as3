@@ -20,6 +20,11 @@ uint32_t Expressions::open_worker(New *p_new) {
 		const uint32_t callback = l_.expression(p_new->arguments[i], Kind::Obj);
 		callbacks.push_back(l_.settled(callback, Lowerer::writer(p_new->arguments, i + 1), at));
 	}
+	const auto &handler = l_.module_.classes[handler_class];
+	l_.worker_roots_.emplace_back(handler.constructor, handler_class);
+	for (const auto &[name, slot] : handler.named_methods) {
+		if (name == "onMessage") l_.worker_roots_.emplace_back(handler.methods[slot], handler_class);
+	}
 	l_.emit(Op::WorkerOpen, at, handle, handler_class, l_.arguments(std::move(callbacks)));
 	return handle;
 }
@@ -34,6 +39,7 @@ uint32_t Calls::run_job(Call *p_call) {
 		return l_.default_value(Kind::Obj, at);
 	}
 	const auto target = found->second;
+	l_.worker_roots_.emplace_back(target, l_.module_.functions[target].owner);
 	std::vector<uint32_t> args;
 	call_arguments(job, { given.items + 1, given.count - 1 }, at, args);
 	uint32_t task = l_.reg(Kind::Obj);
