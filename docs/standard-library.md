@@ -131,8 +131,10 @@ queued jobs on the owner when it polls. Call `job.cancel()` to request cancellat
 raises `Cancelled`.
 Workers have private AS3 state and can read plain static constants. Scene nodes stay on the main
 thread. In a game compiled to native code, a job whose entire call chain passes the native
-worker checks runs as generated code in its own context. Other jobs and persistent message
-handlers execute in the isolated interpreter. The desktop Godot calls available to workers are
+worker checks runs as generated code in its own context. Persistent workers can also run generated
+code when their handler, constructor and static initialization paths pass these checks. Each
+worker keeps one handler instance across messages. Other jobs and handlers, including those in
+independent browser workers, execute in the isolated interpreter. The desktop Godot calls available to workers are
 listed below.
 
 On a same-memory native target, a job can take the storage of a large numeric vector at its last

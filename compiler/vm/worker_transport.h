@@ -51,7 +51,7 @@ inline unsigned job_capacity(unsigned p_cores) {
 }
 unsigned worker_capacity();
 
-std::unique_ptr<WorkerTransport> open_worker_transport(const ir::Module &p_module, uint32_t p_handler, uint32_t p_timeout_ms);
+std::unique_ptr<WorkerTransport> open_worker_transport(const ir::Module &p_module, uint32_t p_handler, uint32_t p_timeout_ms, WorkerCode p_code = {});
 
 } // namespace vm
 } // namespace kas3

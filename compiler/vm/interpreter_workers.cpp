@@ -135,7 +135,7 @@ void Interpreter::worker_op(const ir::Function &p_function, const ir::Instructio
 			const auto &list = p_function.argument_lists[p_in.c];
 			if (!workers_) workers_ = std::make_unique<Workers>(*this);
 			if (list.size() != 2 || !workers_->open(handle, p_in.b, static_cast<Object *>(registers[list[0]].p),
-					static_cast<Object *>(registers[list[1]].p))) {
+					static_cast<Object *>(registers[list[1]].p), native_)) {
 				raise(module_.type_error_class, "Cannot start the worker with this handler and callbacks.");
 			}
 			break;

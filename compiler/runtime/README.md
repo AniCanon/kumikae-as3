@@ -194,6 +194,8 @@ loses a fast path fails a test and not only a timing.
 The `native` group, in the normal build and the sanitizer build, and `test_runtime`.
 
 
-### Generated worker jobs
+### Generated jobs and worker handlers
 
 A native `Task.run` request can carry the immutable program library to a worker in the same process. The worker lazily creates its own runtime context, heap, globals and restricted engine adapter. Arithmetic, indexed vector loops, atomics and checked direct calls run as generated code. The runtime checks each reachable direct call and static initializer before selecting the generated path. A job needing dynamic dispatch, a closure call or an engine operation runs in the lane's isolated interpreter. Both paths return through the same transfer and completion queue. Compiled loop backedges poll for cancellation and timeouts on the worker itself.
+
+A persistent worker applies the same checks to `onMessage`, each script constructor and each class initializer in the handler's inheritance chain. All of them must be eligible for the same program library. The worker constructs its handler once and uses one private context until it finishes. The main thread joins its workers before it unloads the program library. Independent Web workers execute the transmitted IR in their own Wasm instance.

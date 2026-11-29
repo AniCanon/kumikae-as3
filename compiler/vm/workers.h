@@ -10,11 +10,12 @@ namespace kas3 {
 namespace vm {
 
 class Interpreter;
+struct NativeCode;
 class Workers {
 public:
 	explicit Workers(Interpreter &p_owner) : owner_(p_owner) {}
 	~Workers();
-	bool open(Object *p_handle, uint32_t p_handler, Object *p_reply, Object *p_error);
+	bool open(Object *p_handle, uint32_t p_handler, Object *p_reply, Object *p_error, NativeCode *p_native);
 	uint32_t post(Object *p_handle, ir::Kind p_kind, Slot p_value);
 	void close(Object *p_handle);
 	void drain(Object *p_handle = nullptr);

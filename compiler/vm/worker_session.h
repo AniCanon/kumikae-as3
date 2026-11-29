@@ -10,7 +10,7 @@ namespace vm {
 
 class WorkerSession {
 public:
-	WorkerSession(const ir::Module &p_module, uint32_t p_handler, uint32_t p_timeout_ms, const std::atomic<bool> *p_shutdown = nullptr);
+	WorkerSession(const ir::Module &p_module, uint32_t p_handler, uint32_t p_timeout_ms, const std::atomic<bool> *p_shutdown = nullptr, WorkerCode p_code = {});
 	~WorkerSession();
 	WorkerReply execute(uint32_t p_id, const WorkerBytes &p_value);
 

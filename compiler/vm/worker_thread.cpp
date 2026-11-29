@@ -29,6 +29,7 @@ class WorkerThread final : public WorkerTransport {
 	ThreadHandle thread_;
 	const ir::Module &module_;
 	uint32_t handler_, timeout_;
+	WorkerCode code_;
 	static void enter(void *p_self) {
 		auto *self = static_cast<WorkerThread *>(p_self);
 		self->run(self->module_, self->handler_, self->timeout_);
@@ -37,7 +38,7 @@ class WorkerThread final : public WorkerTransport {
 	}
 
 	void run(const ir::Module &p_module, uint32_t p_handler, uint32_t p_timeout_ms) {
-		WorkerSession session(p_module, p_handler, p_timeout_ms, &shutdown_);
+		WorkerSession session(p_module, p_handler, p_timeout_ms, &shutdown_, code_);
 		for (;;) {
 			Request request;
 			{
@@ -56,8 +57,8 @@ class WorkerThread final : public WorkerTransport {
 	}
 
 public:
-	WorkerThread(const ir::Module &p_module, uint32_t p_handler, uint32_t p_timeout_ms) :
-			module_(p_module), handler_(p_handler), timeout_(p_timeout_ms) {}
+	WorkerThread(const ir::Module &p_module, uint32_t p_handler, uint32_t p_timeout_ms, WorkerCode p_code) :
+			module_(p_module), handler_(p_handler), timeout_(p_timeout_ms), code_(p_code) {}
 	bool start() { return thread_.start(enter, this); }
 	~WorkerThread() override {
 		interrupt();
@@ -106,8 +107,8 @@ public:
 
 unsigned worker_capacity() { return job_capacity(std::thread::hardware_concurrency()); }
 
-std::unique_ptr<WorkerTransport> open_worker_transport(const ir::Module &p_module, uint32_t p_handler, uint32_t p_timeout_ms) {
-	auto worker = std::make_unique<WorkerThread>(p_module, p_handler, p_timeout_ms);
+std::unique_ptr<WorkerTransport> open_worker_transport(const ir::Module &p_module, uint32_t p_handler, uint32_t p_timeout_ms, WorkerCode p_code) {
+	auto worker = std::make_unique<WorkerThread>(p_module, p_handler, p_timeout_ms, p_code);
 	return worker->start() ? std::move(worker) : nullptr;
 }
 

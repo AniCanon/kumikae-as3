@@ -1,4 +1,4 @@
-// Same-process jobs can carry an immutable program and a factory for an isolated native executor.
+// Same-process jobs and mailboxes can carry an immutable program and a factory for a private native executor.
 #pragma once
 
 #include <atomic>

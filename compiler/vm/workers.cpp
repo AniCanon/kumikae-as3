@@ -35,7 +35,25 @@ Workers::Entry *Workers::find(Object *p_handle) {
 	return nullptr;
 }
 
-bool Workers::open(Object *p_handle, uint32_t p_handler, Object *p_reply, Object *p_error) {
+// Selecting the handler alone would let a constructor or a static initializer enter unchecked code.
+WorkerCode NativeCode::handler_code(const ir::Module &p_module, uint32_t p_class, uint32_t p_method) {
+	if (p_class >= p_module.classes.size() || p_method >= p_module.functions.size()) return {};
+	const auto handler = worker_code(p_method);
+	if (!handler.open) return {};
+	for (auto i = p_class; i != ir::NONE; i = p_module.classes[i].base) {
+		if (i >= p_module.classes.size()) return {};
+		const auto &type = p_module.classes[i];
+		if (!type.native_base.empty()) return {};
+		for (auto fn : { type.constructor, type.static_init }) {
+			if (fn == ir::NONE) continue;
+			const auto code = worker_code(fn);
+			if (code.open != handler.open || code.program != handler.program) return {};
+		}
+	}
+	return handler;
+}
+
+bool Workers::open(Object *p_handle, uint32_t p_handler, Object *p_reply, Object *p_error, NativeCode *p_native) {
 	const auto &module = owner_.module();
 	if (!p_handle || find(p_handle) || p_handler >= module.classes.size()) return false;
 	uint32_t index = owner_.find_method(p_handler, "onMessage");
@@ -43,7 +61,9 @@ bool Workers::open(Object *p_handle, uint32_t p_handler, Object *p_reply, Object
 	const auto &method = module.functions[index];
 	if (method.is_static || method.parameters != 2 || !callback(module, p_reply, method.result) ||
 			!callback(module, p_error, ir::Kind::Str)) return false;
-	auto transport = open_worker_transport(owner_.worker_module(), p_handler, owner_.time_limit());
+	const auto &source = owner_.worker_module();
+	const auto code = p_native ? p_native->handler_code(source, p_handler, index) : WorkerCode{};
+	auto transport = open_worker_transport(source, p_handler, owner_.time_limit(), code);
 	if (!transport) return false;
 	entries_.push_back({ p_handle, p_reply, p_error, method.registers[1], method.result, 0, std::move(transport) });
 	retain(p_handle);

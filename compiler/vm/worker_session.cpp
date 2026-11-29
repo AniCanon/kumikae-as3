@@ -17,6 +17,7 @@ struct WorkerSession::State final : Output {
 	Host host;
 	std::unique_ptr<Interpreter> interpreted;
 	std::unique_ptr<NativeJob> native;
+	Interpreter *handler_vm = nullptr;
 	Object *handler = nullptr;
 	uint32_t method = ir::NONE;
 	bool jobs = false;
@@ -28,7 +29,7 @@ struct WorkerSession::State final : Output {
 			module(p_module), timeout(p_timeout ? p_timeout : Interpreter::FLASH_TIME_LIMIT), shutdown(p_shutdown),
 			engine(make_worker_engine()), host(engine ? Host(*this, *engine, *engine) : Host(*this)) {}
 	~State() override {
-		if (handler) interpreted->release_object(handler);
+		if (handler) handler_vm->release_object(handler);
 	}
 	Interpreter *machine(WorkerCode p_code = {}) {
 		if (p_code.open) {
@@ -47,7 +48,7 @@ struct WorkerSession::State final : Output {
 };
 
 WorkerSession::WorkerSession(const ir::Module &p_module, uint32_t p_handler, uint32_t p_timeout_ms,
-		const std::atomic<bool> *p_shutdown) :
+		const std::atomic<bool> *p_shutdown, WorkerCode p_code) :
 		state_(std::make_unique<State>(p_module, p_timeout_ms, p_shutdown)) {
 	State &state = *state_;
 	if (p_handler == ir::NONE) {
@@ -55,7 +56,8 @@ WorkerSession::WorkerSession(const ir::Module &p_module, uint32_t p_handler, uin
 		return;
 	}
 	if (p_handler < p_module.classes.size() && p_module.classes[p_handler].native_base.empty()) {
-		if (Interpreter *vm = state.machine()) {
+		if (Interpreter *vm = state.machine(p_code)) {
+			state.handler_vm = vm;
 			state.method = vm->find_method(p_handler, "onMessage");
 			if (state.method < p_module.functions.size() && p_module.functions[state.method].parameters == 2) state.handler = vm->construct(p_handler);
 		}
@@ -114,7 +116,7 @@ WorkerReply WorkerSession::execute(uint32_t p_id, const WorkerBytes &p_value) {
 		reply.error = state.error_text;
 		return reply;
 	}
-	auto &vm = *state.interpreted;
+	auto &vm = *state.handler_vm;
 	const auto &function = vm.module().functions[state.method];
 	const auto &parameters = function.parameter_classes;
 	Slot args[2], result;

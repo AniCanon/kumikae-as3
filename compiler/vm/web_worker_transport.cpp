@@ -162,7 +162,7 @@ unsigned worker_capacity() {
 	return cores < 0 ? 0u : job_capacity(static_cast<unsigned>(cores));
 }
 
-std::unique_ptr<WorkerTransport> open_worker_transport(const ir::Module &p_module, uint32_t p_handler, uint32_t p_timeout_ms) {
+std::unique_ptr<WorkerTransport> open_worker_transport(const ir::Module &p_module, uint32_t p_handler, uint32_t p_timeout_ms, WorkerCode) {
 	if (!read_source) {
 		return nullptr;
 	}

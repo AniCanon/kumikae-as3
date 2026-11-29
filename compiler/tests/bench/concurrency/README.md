@@ -268,3 +268,22 @@ In seven paired release processes per build, with five warmups and 21 timed batc
 the 1,000-job median changed from **439 to 283 µs** in native AS3 and from **406 to 256 µs** in
 interpreted AS3. All seven pairs improved. Native AS3 process medians with the new queue ranged
 from 280 to 286 µs. C# measured 467 µs with a 410–493 µs range. Every batch returned 500,500.
+
+## Persistent worker handlers
+
+`WorkerMailbox.as` sends 128 numbered messages to one typed worker. Each message mixes its
+input with the handler's saved state using 8,192 rounds of xorshift. The caller checks FIFO
+delivery and adds each reply to a checksum of 3,758,542,861. The standalone native benchmark
+runner includes this workload.
+
+A headless macOS release export of Godot 4.7.2 on an Apple M5 Pro ran the same mixer with one
+worker kept alive across batches. The game polled replies on process frames at uncapped
+`--fixed-fps 60`. It timed from posting the first request through receiving the final reply
+with `Time.get_ticks_usec()`. Seven pairs of fresh processes alternated the order of two
+runtime builds using the same generated game library. Each process ran three warmup batches
+and seven measured batches, resetting the mixer seed at the start of each batch.
+
+The median of the process medians was **50.251 ms** with the interpreted worker in
+`9ab9bb0a` and **1.667 ms** with the native handler. The respective process medians ranged
+from 41.925 to 52.725 ms and from 1.521 to 1.846 ms. All batches produced the same checksum.
+These times cover the desktop mixer workload and its message delivery.

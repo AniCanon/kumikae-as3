@@ -263,6 +263,14 @@ failures = ["%s\n%s" % (name, why) for name, (what, why) in outcomes.items() if 
 skipped = {name: why for name, (what, why) in outcomes.items() if what == "skipped"}
 passed = sum(1 for what, _ in outcomes.values() if what == "passed")
 
+# The owner always reports its native host. Only an eligible handler opens a second one.
+for name, hosts in (("worker_mailbox", 2), ("worker_fallback", 1), ("worker_shutdown", 2)):
+    if outcomes.get(name, ("", ""))[0] == "passed":
+        run = step(name + " with counted hosts", [os.path.join(work, name, "program")], 10, cwd=folder,
+                   env=dict(environment, KAS3_NATIVE_COUNTS="1"))
+        if run is None or run.returncode or run.stderr.count("kas3: counts thunks=") != hosts:
+            failures.append(name + ": expected %d native hosts, got %s" % (hosts, run.stderr[-600:] if run else "timeout"))
+
 if outcomes.get("append_string", ("", ""))[0] == "passed":
     failed_append = step("append_string with an allocation failure", [os.path.join(work, "append_string", "program"), "--fail-append"],
                          120, cwd=folder, env=environment)

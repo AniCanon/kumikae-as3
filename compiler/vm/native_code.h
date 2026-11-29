@@ -60,6 +60,7 @@ struct NativeCode {
 	// engine, or the interpreter for whoever holds it): the one whose time native code keeps.
 	virtual void call_began() {}
 	virtual WorkerCode worker_code(uint32_t) { return {}; }
+	WorkerCode handler_code(const ir::Module &p_module, uint32_t p_class, uint32_t p_method);
 	virtual uint32_t async_line(uint32_t) const { return 0; }
 	virtual Object *async_context() const { return nullptr; }
 	virtual void append_debug_stack(std::string &) const {}
