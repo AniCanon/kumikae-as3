@@ -74,7 +74,7 @@ struct Type {
 		ClassObject, // The class itself, as in `Math` or `Player`: `element` is the type of its instances.
 	};
 	Kind kind = Any;
-	bool typed_sequence() const { return kind == Vector || kind == FixedArray; }
+	bool vector_or_fixed_array() const { return kind == Vector || kind == FixedArray; }
 	bool contains_fixed_array_or_sequence() const {
 		const Type *type = this;
 		while (type && type->kind == Vector) {

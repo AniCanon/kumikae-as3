@@ -22,7 +22,7 @@ const Type *Typer::join(const Type *p_a, const Type *p_b) const {
 	}
 	auto nullable = [&](const Type *p_type) {
 		return (p_type->kind == Type::Instance && !numeric(p_type) && p_type != boolean_) ||
-				p_type->typed_sequence() || p_type->kind == Type::Sequence || p_type->kind == Type::Callback ||
+				p_type->vector_or_fixed_array() || p_type->kind == Type::Sequence || p_type->kind == Type::Callback ||
 				p_type->kind == Type::ClassObject;
 	};
 	if (p_a->kind == Type::Null && nullable(p_b)) {
@@ -96,7 +96,7 @@ bool Typer::converts_to_engine(const Type *p_from, const Type *p_to) const {
 	}
 	std::string_view name = p_to->symbol->name;
 	if (name == "GodotArray") {
-		return p_from == array_ || p_from->typed_sequence();
+		return p_from == array_ || p_from->vector_or_fixed_array();
 	}
 	if (name == "GodotDictionary") {
 		return p_from == object_ || p_from == dictionary_;
@@ -110,7 +110,7 @@ bool Typer::converts_to_engine(const Type *p_from, const Type *p_to) const {
 	if (p_from == array_) {
 		return true; // Its elements are checked when it is converted.
 	}
-	if (!p_from->typed_sequence()) {
+	if (!p_from->vector_or_fixed_array()) {
 		return false;
 	}
 	std::string_view element = name.substr(head.size(), name.size() - head.size() - tail.size());
@@ -150,8 +150,8 @@ auto Typer::fits(const Type *p_from, const Type *p_to) const -> Typer::Fit {
 	if (p_from->kind == Type::Sequence || p_to->kind == Type::Sequence) {
 		return p_from == object_ ? Fit::Cast : Fit::No; // The same instantiation matched above.
 	}
-	if (p_from->typed_sequence() || p_to->typed_sequence()) {
-		if (p_from->typed_sequence() && p_to->typed_sequence()) {
+	if (p_from->vector_or_fixed_array() || p_to->vector_or_fixed_array()) {
+		if (p_from->vector_or_fixed_array() && p_to->vector_or_fixed_array()) {
 			// Vectors of different element types are unrelated, even when the elements are related.
 			return Fit::No;
 		}

@@ -22,7 +22,7 @@ const Type *Typer::index_type(Expr *p_expression) {
 		error(index->offset, "a Sequence has no index; iterate it with 'for each'");
 		return unknown_;
 	}
-	if (object->typed_sequence()) {
+	if (object->vector_or_fixed_array()) {
 		// Only a number reaches the elements; `v["length"]` is a property.
 		return numeric(key) ? object->element : (key->kind == Type::Unknown ? unknown_ : any_);
 	}
@@ -67,7 +67,7 @@ const Type *Typer::assign_type(Expr *p_expression) {
 		store(assign->value, target);
 		if (assign->target->kind == NodeKind::Index) {
 			const Type *holder = static_cast<Index *>(assign->target)->object ? static_cast<Index *>(assign->target)->object->type : nullptr;
-			no_null_place(assign->value, holder && holder->typed_sequence() ? holder->element : nullptr);
+			no_null_place(assign->value, holder && holder->vector_or_fixed_array() ? holder->element : nullptr);
 		}
 	}
 	if (target->kind == Type::Unknown) {
