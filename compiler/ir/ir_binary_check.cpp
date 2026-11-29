@@ -104,6 +104,9 @@ bool instruction_valid(const Module &p_module, const Function &p_fn, const Instr
 		case Op::TaskChild: case Op::StreamResults: case Op::StreamPull: case Op::StreamClose: case Op::StreamOwn:
 		case Op::TaskOwn: case Op::TaskAll: case Op::TaskAny:
 			return p_fn.registers[p_in.a] == Kind::Obj && p_fn.registers[p_in.b] == Kind::Obj;
+		case Op::TaskSignalRead:
+			return p_in.b < p_fn.registers.size() && p_fn.registers[p_in.b] == Kind::Obj;
+		case Op::TaskSignalWait:
 		case Op::TaskSignal:
 			return p_fn.registers[p_in.a] == Kind::Obj && p_fn.registers[p_in.b] == Kind::Val;
 		case Op::TaskWait:

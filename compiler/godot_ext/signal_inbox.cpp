@@ -29,14 +29,14 @@ void wake_locked(const Registration &p_wait) {
 	state.pending.store(true, std::memory_order_release);
 }
 
-Arguments snapshot(const godot::Variant **p_args, int p_count, bool p_copy) {
+Arguments snapshot(const godot::Variant **p_args, int p_count) {
 	Arguments result;
 	result.reserve(p_count);
 	for (int i = 0; i < p_count; ++i) {
 		const auto &value = *p_args[i];
-		if (p_copy && value.get_type() == godot::Variant::ARRAY) {
+		if (value.get_type() == godot::Variant::ARRAY) {
 			result.emplace_back(godot::Array(value).duplicate(true));
-		} else if (p_copy && value.get_type() == godot::Variant::DICTIONARY) {
+		} else if (value.get_type() == godot::Variant::DICTIONARY) {
 			result.emplace_back(godot::Dictionary(value).duplicate(true));
 		} else {
 			result.push_back(value);
@@ -80,24 +80,25 @@ public:
 		auto wait = wait_.lock();
 		if (!wait) return;
 		const bool main = on_main_thread();
-		auto values = snapshot(p_args, p_count, !main);
 		{
 			std::lock_guard<std::mutex> held(wait->mutex);
 			if (wait->closed || wait->overflow || (wait->fired && !wait->stream)) return;
 			wait->fired = true;
 			if (!main) {
-				if (wait->capacity > 0 && wait->pending.size() >= static_cast<size_t>(wait->capacity)) {
-					wait->pending.pop_front();
-				} else if (wait->pending.size() >= ir::stream_protocol::MAX_SIGNAL_BACKLOG) {
-					wait->pending.clear();
+				if (!wait->pending) wait->pending = std::make_unique<std::deque<Arguments>>();
+				auto &pending = *wait->pending;
+				if (wait->capacity > 0 && pending.size() >= static_cast<size_t>(wait->capacity)) {
+					pending.pop_front();
+				} else if (pending.size() >= ir::stream_protocol::MAX_SIGNAL_BACKLOG) {
+					pending.clear();
 					wait->overflow = true;
 				}
-				if (!wait->overflow) wait->pending.emplace_back(std::move(values));
+				if (!wait->overflow) pending.emplace_back(snapshot(p_args, p_count));
 				wake_locked(wait);
 				return;
 			}
 		}
-		deliver(wait, values);
+		deliver(wait, { p_args, nullptr, static_cast<size_t>(p_count) });
 	}
 };
 } // namespace

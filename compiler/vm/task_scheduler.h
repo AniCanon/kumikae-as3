@@ -41,6 +41,11 @@ class TaskScheduler {
 	std::unordered_map<Object *, decltype(timers_)::iterator> alarms_;
 	std::deque<Object *> ready_;
 	std::unordered_set<Object *> signals_;
+	struct FrameSignal { Object *frame; uint32_t field; uint32_t line; };
+	std::vector<FrameSignal> frame_signals_; // The frame holds its one-based index until emission or cancellation.
+	bool has_frame_signal(Object *p_frame) const;
+	void add_frame_signal(Object *p_frame, uint32_t p_field, uint32_t p_line);
+	FrameSignal remove_frame_signal(Object *p_frame);
 	std::deque<Object *> cancellations_;
 	std::unordered_set<Object *> cancelled_;
 	bool draining_ = false;
@@ -68,6 +73,8 @@ public:
 	void escape(Object *p_task);
 	void end_scope(Object *p_scope);
 	void signal(Object *p_task);
+	bool start_frame_signal(Object *p_frame, void *p_signal, uint32_t p_field);
+	void deliver_frame_signal(Object *p_frame, bool p_failed, Slot p_value);
 	StreamBuffers &streams() { return streams_; }
 	TaskGroups &groups() { return groups_; }
 	void cancel(Object *p_task);

@@ -65,7 +65,8 @@ void take_error(Host &r_host, Slot p_error, uint32_t p_function) {
 	// the program reads stacks, it is given the generated functions'.
 	Object *object = vm::any::tag(error) == vm::AnyTag::Object ? static_cast<Object *>(vm::any::pointer(error)) : nullptr;
 	const uint32_t thunk = p_function - r_host.program.function_count;
-	const bool awaited = thunk < r_host.program.thunk_count && r_host.program.thunks[thunk].op == static_cast<uint8_t>(ir::Op::TaskRead);
+	const bool awaited = thunk < r_host.program.thunk_count && (r_host.program.thunks[thunk].op == static_cast<uint8_t>(ir::Op::TaskRead) ||
+			r_host.program.thunks[thunk].op == static_cast<uint8_t>(ir::Op::TaskSignalRead));
 	if (!awaited && r_host.program.keeps_stack && object && is_class(&r_host.context, object, r_host.program.known.error)) {
 		Str *&stack = field<Str *>(object, ir::ERROR_STACK);
 		put(&r_host.context, stack, vm::new_string(r_host.stack_text(object, false)));

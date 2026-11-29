@@ -84,7 +84,8 @@ void Interpreter::task_op(const ir::Function &p_function, const ir::Instruction 
 		return;
 	}
 	Slot *r = stack_.data() + frames_.back().base;
-	const bool reads = p_in.op == Op::TaskRead || p_in.op == Op::TaskWait;
+	const bool signal_read = p_in.op == Op::TaskSignalRead;
+	const bool reads = signal_read || p_in.op == Op::TaskRead || p_in.op == Op::TaskWait;
 	auto task_at = [&](uint32_t index) -> Object * {
 		auto *object = static_cast<Object *>(r[index].p);
 		if (object && p_function.registers[index] == Kind::Obj) {
@@ -95,7 +96,7 @@ void Interpreter::task_op(const ir::Function &p_function, const ir::Instruction 
 		return nullptr;
 	};
 	Object *task = task_at(reads ? p_in.b : p_in.a);
-	const bool has_child = reads && p_in.c != ir::NONE;
+	const bool has_child = reads && !signal_read && p_in.c != ir::NONE;
 	Object *child = task && has_child ? task_at(p_in.c) : nullptr;
 	if (!task || (has_child && !child)) return;
 	if (p_in.op == Op::TaskRead && !child) {
@@ -107,6 +108,31 @@ void Interpreter::task_op(const ir::Function &p_function, const ir::Instruction 
 	}
 	task_scheduler();
 	switch (p_in.op) {
+		case Op::TaskSignalWait: case Op::TaskSignalRead: {
+			const auto &fields = module_.classes[task->klass].fields;
+			if (p_in.c >= fields.size() || p_in.c <= SIGNAL_INDEX || fields[SIGNAL_INDEX].name != "$signalIndex" ||
+					fields[p_in.c].name.compare(0, 7, "$signal") != 0) {
+				raise(module_.type_error_class, "Invalid signal frame.");
+				break;
+			}
+			const auto kind = fields[p_in.c].kind;
+			if (tasks_->take_cancellation(task)) {
+				pending_ = cancelled_value();
+				failing_ = true;
+			} else if (!signal_read) {
+				if (!tasks_->start_frame_signal(task, r[p_in.b].p, p_in.c)) raise(module_.type_error_class, "Cannot await this signal.");
+				break;
+			} else if (own_field(task, ERROR).bits) {
+				pending_ = share(Kind::Any, own_field(task, ERROR));
+				failing_ = true;
+				AsyncDebug(*this).propagate(task, task, pending_);
+			} else if (p_in.a != ir::NONE) {
+				if (p_function.registers[p_in.a] != kind) raise(module_.type_error_class, "Unexpected signal result type.");
+				else put(kind, r[p_in.a], share(kind, own_field(task, p_in.c)));
+			}
+			set_field(task, ERROR, {});
+			set_field(task, p_in.c, {});
+		} break;
 		case Op::TaskWait:
 			r[p_in.a].bits = 0;
 			r[p_in.a].b = tasks_->wait(task, child);

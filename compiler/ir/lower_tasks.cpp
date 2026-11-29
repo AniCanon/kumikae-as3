@@ -119,15 +119,22 @@ uint32_t Tasks::await(Expr *p_operand, const Type *p_result, uint32_t p_position
 			}
 		}
 	}
-	const uint32_t child = l_.reg(Kind::Obj);
 	if (signal) {
-		l_.vector_class(l_.compilation_.instance_type(l_.array_)); // Multiple emitted arguments arrive as an Array.
-		const uint32_t value = l_.expression(p_operand, Kind::Val);
-		l_.emit(Op::New, p_position, child, base(l_.compilation_.task_type(p_result)));
-		l_.emit(Op::TaskSignal, p_position, child, value);
-	} else {
-		l_.emit(Op::Move, p_position, child, l_.expression(p_operand, Kind::Obj));
+		l_.vector_class(l_.compilation_.instance_type(l_.array_)); // Several arguments arrive in an Array.
+		const uint32_t input = l_.expression(p_operand, Kind::Val);
+		Kind kind = Kind::Void;
+		l_.kind_of(p_result, &kind);
+		const uint32_t value = kind == Kind::Void ? NONE : l_.engine_reg(kind, p_result);
+		// The frame transform replaces the Task result descriptor with a typed payload field.
+		const uint32_t descriptor = base(l_.compilation_.task_type(p_result));
+		l_.emit(Op::TaskSignalWait, p_position, input, input, descriptor);
+		const uint32_t pending = l_.emit(Op::ReturnVoid, p_position);
+		l_.awaits_.emplace_back(pending, l_.here());
+		l_.emit(Op::TaskSignalRead, p_position, value, NONE, descriptor);
+		return value == NONE ? 0 : value;
 	}
+	const uint32_t child = l_.reg(Kind::Obj);
+	l_.emit(Op::Move, p_position, child, l_.expression(p_operand, Kind::Obj));
 	return wait(child, p_result, p_position);
 }
 

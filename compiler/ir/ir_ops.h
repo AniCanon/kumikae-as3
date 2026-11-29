@@ -221,7 +221,9 @@ inline bool is_held(Kind p_kind) {
 	X(TaskWorkers, "R--") \
 	X(WorkerSupports, "RR-") \
 	X(TaskChild, "RR-") X(TaskEscape, "R--") \
-	X(CaughtStack, "RR-")
+	X(CaughtStack, "RR-") \
+	/* Await a signal into a field of the current frame and consume it on resumption. */ \
+	X(TaskSignalWait, "RRD") X(TaskSignalRead, "rrD")
 
 enum class Op : uint8_t {
 #define X(name, shape) name,
@@ -240,7 +242,7 @@ inline bool first_is_read(Op p_op) {
 	switch (p_op) {
 		case Op::WorkerOpen: case Op::WorkerClose: case Op::WorkerDrain:
 		case Op::TaskComplete: case Op::TaskFail: case Op::TaskDelay: case Op::TaskCancel:
-		case Op::TaskSignal: case Op::TaskOwn: case Op::TaskAll: case Op::TaskAny: case Op::TaskRun:
+		case Op::TaskSignalWait: case Op::TaskSignal: case Op::TaskOwn: case Op::TaskAll: case Op::TaskAny: case Op::TaskRun:
 		case Op::ParallelEach: case Op::AtomicStore:
 		case Op::StreamResults: case Op::StreamSignal: case Op::StreamPull: case Op::StreamClose:
 		case Op::TaskChild: case Op::TaskEscape: case Op::StreamOwn: case Op::StreamEnd:

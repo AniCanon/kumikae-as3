@@ -215,7 +215,7 @@ void FunctionWriter::by_thunk(const Instruction &p_in) {
 }
 
 void FunctionWriter::raw_thunk(const Instruction &p_in) {
-	const bool async = p_in.op == Op::TaskRead || p_in.op == Op::TaskWait || p_in.op == Op::TaskFail || p_in.op == Op::CaughtStack;
+	const bool async = p_in.op == Op::TaskSignalWait || p_in.op == Op::TaskSignalRead || p_in.op == Op::TaskRead || p_in.op == Op::TaskWait || p_in.op == Op::TaskFail || p_in.op == Op::CaughtStack;
 	const ThunkUse use = thunks_.use(function_, p_in, async ? line_of(module_, function_.file, p_in.position) : 0);
 	// One statement, the line it is at set inside it: it may be what follows an `else`.
 	line("{");

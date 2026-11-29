@@ -2,6 +2,8 @@
 #include "async_protocol.h"
 #include "lower_frame_code.h"
 
+#include <map>
+
 namespace kas3 {
 namespace ir {
 
@@ -83,8 +85,21 @@ void body(Code &code, const Function &p_original, const Awaits &p_awaits, const 
 
 void make_task_frame(Module &p_module, uint32_t p_function, uint32_t p_base, const Awaits &p_awaits, std::string_view p_source) {
 	Function original = std::move(p_module.functions[p_function]);
-	const auto spills = sequence_spills(original, p_awaits, SAVED);
+	std::map<uint32_t, uint32_t> payloads;
+	for (const auto &in : original.code) {
+		if (in.op == Op::TaskSignalWait) payloads.emplace(in.c, 0);
+	}
+	const auto spills = sequence_spills(original, p_awaits, SAVED + !payloads.empty());
 	Class frame = frames::layout(p_module, original, p_base, spills, p_source, "$task:");
+	if (!payloads.empty()) {
+		frame.fields.insert(frame.fields.begin() + SAVED, { "$signalIndex", Kind::U32 });
+		for (auto &[descriptor, slot] : payloads) {
+			slot = static_cast<uint32_t>(frame.fields.size());
+			Field payload = p_module.classes[descriptor].fields[async_protocol::RESULT];
+			payload.name = "$signal" + std::to_string(slot);
+			frame.fields.push_back(std::move(payload));
+		}
+	}
 	const uint32_t index = static_cast<uint32_t>(p_module.classes.size());
 	const uint32_t target = static_cast<uint32_t>(p_module.functions.size());
 	Function resume;
@@ -97,6 +112,12 @@ void make_task_frame(Module &p_module, uint32_t p_function, uint32_t p_base, con
 	resume.parameter_classes = { index };
 	resume.registers = { Kind::Obj, Kind::Bool };
 	frames::copy_body(resume, original);
+	for (auto &in : resume.code) {
+		if (in.op == Op::TaskSignalWait || in.op == Op::TaskSignalRead) {
+			(in.op == Op::TaskSignalWait ? in.a : in.b) = 0;
+			in.c = payloads.at(in.c);
+		}
+	}
 	Code code{ resume, original.position };
 	body(code, original, p_awaits, spills);
 	frame.methods = { target };

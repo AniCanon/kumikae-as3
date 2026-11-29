@@ -21,21 +21,21 @@ auto &waits() {
 	return registrations;
 }
 
-std::optional<vm::Slot> payload(vm::Interpreter &p_vm, const ir::Field &p_field, const Arguments &p_arguments) {
+std::optional<vm::Slot> payload(vm::Interpreter &p_vm, const ir::Field &p_field, ArgumentView p_arguments) {
 	const auto p_kind = p_field.kind;
-	if (p_arguments.empty()) {
+	if (!p_arguments.count) {
 		return p_kind == ir::Kind::Any ? vm::any::null() : vm::Slot{};
 	}
-	if (p_arguments.size() == 1) {
-		if (p_kind == ir::Kind::Any) return untyped_from_variant(p_arguments.front());
-		if (!arrives(p_kind, p_field.engine_type, p_arguments.front())) return std::nullopt;
-		return from_variant(p_kind, p_arguments.front());
+	if (p_arguments.count == 1) {
+		if (p_kind == ir::Kind::Any) return untyped_from_variant(p_arguments[0]);
+		if (!arrives(p_kind, p_field.engine_type, p_arguments[0])) return std::nullopt;
+		return from_variant(p_kind, p_arguments[0]);
 	}
 	const uint32_t klass = p_vm.module().array_class;
 	if ((p_kind != ir::Kind::Any && p_kind != ir::Kind::Obj) || klass >= p_vm.module().classes.size()) {
 		return std::nullopt;
 	}
-	auto *array = vm::new_vector_of(p_vm.module().classes[klass], klass, static_cast<uint32_t>(p_arguments.size()), false, p_vm.heap().list_for(klass));
+	auto *array = vm::new_vector_of(p_vm.module().classes[klass], klass, static_cast<uint32_t>(p_arguments.count), false, p_vm.heap().list_for(klass));
 	if (!array) {
 		return std::nullopt;
 	}
@@ -59,11 +59,12 @@ void fail(const Registration &p_wait, bool p_overflow) {
 	auto *object = vm::new_error(vm.heap(), klass, vm::new_string(message));
 	const auto error = object ? vm::any::object(object) : vm::any::string(vm::new_string(message));
 	if (p_wait->stream) vm.fail_stream(p_wait->recipient, error);
+	else if (p_wait->frame_field != ir::NONE) vm.deliver_frame_signal(p_wait->recipient, true, error);
 	else vm.settle_task(p_wait->recipient, true, error);
 	vm.discard(ir::Kind::Any, error);
 }
 
-bool connect(vm::Interpreter &p_vm, vm::Object *p_recipient, void *p_signal, bool p_stream, int32_t p_capacity) {
+bool connect(vm::Interpreter &p_vm, vm::Object *p_recipient, void *p_signal, bool p_stream, int32_t p_capacity, uint32_t p_field = ir::NONE) {
 	const auto *value = static_cast<const godot::Variant *>(p_signal);
 	if (!on_main_thread() || !value || value->get_type() != godot::Variant::SIGNAL || waits().count(p_recipient)) return false;
 	static uint64_t next_id = 0;
@@ -73,6 +74,7 @@ bool connect(vm::Interpreter &p_vm, vm::Object *p_recipient, void *p_signal, boo
 	wait->recipient = p_recipient;
 	wait->stream = p_stream;
 	wait->capacity = p_capacity;
+	wait->frame_field = p_field;
 	wait->signal = static_cast<godot::Signal>(*value);
 	if (!watch_source(wait)) return false;
 	if (wait->signal.connect(listener(wait, true), p_stream ? 0 : godot::Object::CONNECT_ONE_SHOT) != godot::OK) {
@@ -93,7 +95,7 @@ void drop(vm::Object *p_recipient) {
 	{
 		std::lock_guard<std::mutex> held(wait->mutex);
 		wait->closed = true;
-		wait->pending.clear();
+		wait->pending.reset();
 	}
 	if (godot::ObjectDB::get_instance(wait->signal.get_object_id())) {
 		const godot::Callable key = listener(wait, false);
@@ -104,18 +106,19 @@ void drop(vm::Object *p_recipient) {
 
 } // namespace
 
-void deliver(const Registration &p_wait, const Arguments &p_values) {
+void deliver(const Registration &p_wait, ArgumentView p_values) {
 	if (!p_wait->recipient) return;
 	auto &vm = *p_wait->vm;
 	auto *recipient = p_wait->recipient;
 	vm::retain(recipient);
-	const auto index = p_wait->stream ? static_cast<uint32_t>(ir::stream_protocol::CURRENT) : ir::async_protocol::RESULT;
+	const auto index = p_wait->frame_field != ir::NONE ? p_wait->frame_field : p_wait->stream ? static_cast<uint32_t>(ir::stream_protocol::CURRENT) : ir::async_protocol::RESULT;
 	const auto &field = vm.module().classes[recipient->klass].fields[index];
 	const auto result = payload(vm, field, p_values);
 	if (!result) {
 		fail(p_wait, false);
 	} else {
 		if (p_wait->stream) vm.emit_stream(recipient, *result);
+		else if (p_wait->frame_field != ir::NONE) vm.deliver_frame_signal(recipient, false, *result);
 		else vm.settle_task(recipient, false, *result);
 		vm.discard(field.kind, *result);
 	}
@@ -125,7 +128,7 @@ void deliver(const Registration &p_wait, const Arguments &p_values) {
 }
 
 void flush(const Registration &p_wait) {
-	std::deque<Arguments> pending;
+	std::unique_ptr<std::deque<Arguments>> pending;
 	bool closed, overflow;
 	{
 		std::lock_guard<std::mutex> held(p_wait->mutex);
@@ -135,7 +138,7 @@ void flush(const Registration &p_wait) {
 		p_wait->queued = false;
 	}
 	if (p_wait->recipient && overflow) fail(p_wait, true);
-	for (const auto &values : pending) deliver(p_wait, values);
+	if (pending) for (const auto &values : *pending) deliver(p_wait, { nullptr, &values, values.size() });
 	if (p_wait->recipient && closed) {
 		if (p_wait->stream) p_wait->vm->end_stream(p_wait->recipient);
 		else p_wait->vm->cancel_task(p_wait->recipient);
@@ -146,6 +149,10 @@ void flush(const Registration &p_wait) {
 
 bool GodotHost::await_signal(vm::Interpreter &p_vm, vm::Object *p_task, void *p_signal) {
 	return signal_inbox::connect(p_vm, p_task, p_signal, false, 0);
+}
+
+bool GodotHost::await_frame_signal(vm::Interpreter &p_vm, vm::Object *p_frame, void *p_signal, uint32_t p_field) {
+	return signal_inbox::connect(p_vm, p_frame, p_signal, false, 0, p_field);
 }
 
 bool GodotHost::stream_signal(vm::Interpreter &p_vm, vm::Object *p_stream, void *p_signal, int32_t p_capacity) {

@@ -72,7 +72,7 @@ Str *AsyncDebug::stack(Object *p_error) const {
 AsyncCounts AsyncDebug::counts() const {
 	AsyncCounts counts;
 	if (auto &tasks = vm_.tasks_) {
-		counts.waiting = tasks->waiting_.size();
+		counts.waiting = tasks->waiting_.size() + tasks->frame_signals_.size();
 		counts.timers = tasks->timers_.size();
 	}
 	if (vm_.jobs_) counts.jobs = vm_.jobs_->running();
@@ -94,6 +94,7 @@ std::vector<std::string> AsyncDebug::waits() const {
 		else reason = std::string(ir::source_function(child.name));
 		lines.push_back(site(parent, wait.line) + " waiting for " + reason);
 	}
+	for (const auto &wait : tasks.frame_signals_) lines.push_back(site(wait.frame, wait.line) + " waiting for signal");
 	std::sort(lines.begin(), lines.end());
 	return lines;
 }

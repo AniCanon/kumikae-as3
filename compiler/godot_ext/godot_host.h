@@ -166,6 +166,7 @@ private:
 
 public:
 	[[nodiscard]] bool await_signal(vm::Interpreter &p_vm, vm::Object *p_task, void *p_signal) override;
+	bool await_frame_signal(vm::Interpreter &p_vm, vm::Object *p_frame, void *p_signal, uint32_t p_field) override;
 	void drop_signal_wait(vm::Object *p_task) override;
 	void move_signal_wait(vm::Object *p_old, vm::Interpreter &p_fresh, vm::Object *p_new) override;
 	void drain_signal_waits();

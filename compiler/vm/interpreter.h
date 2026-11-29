@@ -399,6 +399,7 @@ public:
 	void drain_tasks(double p_time_scale = 1.0);
 	double next_task_delay() const;
 	void finish_standalone_tasks(bool p_advance_time = false);
+	void deliver_frame_signal(Object *p_task, bool p_failed, Slot p_value);
 	void settle_task(Object *p_task, bool p_failed, Slot p_value);
 	void resume_tasks();
 	void emit_stream(Object *p_stream, Slot p_value);

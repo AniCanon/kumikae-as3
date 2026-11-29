@@ -20,6 +20,8 @@ struct EngineSource {
 	// Settle this task on the interpreter's thread when the signal emits. The host drops the
 	// connection on cancellation or disconnect, before it can call back into a destroyed interpreter.
 	[[nodiscard]] virtual bool await_signal(Interpreter &, Object *, void *) { return false; }
+	// Register the frame itself. Deliver into its typed field on the interpreter's thread.
+	[[nodiscard]] virtual bool await_frame_signal(Interpreter &, Object *, void *, uint32_t) { return false; }
 	virtual void drop_signal_wait(Object *) {}
 	[[nodiscard]] virtual bool stream_signal(Interpreter &, Object *, void *, int32_t) { return false; }
 	virtual void drop_signal_stream(Object *) {}

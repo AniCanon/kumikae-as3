@@ -95,6 +95,7 @@ bool Reload::tasks() {
 		if (own_field(child, STATUS).i != PENDING) fresh.streams_.notify(child);
 	}
 	for (auto *stream : old.streams_.signals_) borrow(stream);
+	for (const auto &wait : old.frame_signals_) borrow(wait.frame);
 	for (auto *signal : old.signals_) borrow(signal); // Rebind the live connection only after validation.
 	return missing_.empty();
 }
@@ -103,6 +104,17 @@ void Reload::commit_task_waits() {
 	if (!from_.tasks_) return;
 	auto &old = *from_.tasks_;
 	auto &fresh = to_.task_scheduler();
+	for (const auto &wait : old.frame_signals_) {
+		Object *target = moved_.at(wait.frame);
+		if (own_field(target, STATUS).i == PENDING) {
+			from_.host_.source.move_signal_wait(wait.frame, to_, target);
+			fresh.add_frame_signal(target, wait.field, wait.line);
+		} else {
+			from_.host_.source.drop_signal_wait(wait.frame); // Its source or suspension point changed.
+		}
+		from_.release_object(wait.frame);
+	}
+	old.frame_signals_.clear();
 	for (Object *signal : old.signals_) {
 		Object *target = moved_.at(signal);
 		from_.host_.source.move_signal_wait(signal, to_, target);

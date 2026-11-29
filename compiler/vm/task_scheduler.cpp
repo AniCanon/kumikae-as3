@@ -13,6 +13,10 @@ using namespace ir::async_protocol;
 
 TaskScheduler::~TaskScheduler() {
 	for (const auto &entry : parents_) vm_.release_object(entry.first);
+	for (const auto &wait : frame_signals_) {
+		vm_.host_.source.drop_signal_wait(wait.frame);
+		vm_.release_object(wait.frame);
+	}
 	for (Object *signal : signals_) {
 		vm_.host_.source.drop_signal_wait(signal);
 		vm_.release_object(signal);
@@ -106,6 +110,12 @@ void TaskScheduler::cancel_now(Object *p_task) {
 	if (!cancelled_.count(p_task)) return; // A synchronous await already consumed this request.
 	if (own_field(p_task, STATUS).i != PENDING) {
 		cancelled_.erase(p_task);
+		return;
+	}
+	if (has_frame_signal(p_task)) {
+		vm_.host_.source.drop_signal_wait(p_task);
+		remove_frame_signal(p_task);
+		ready_.push_back(p_task); // The ready queue takes the registration's reference.
 		return;
 	}
 	auto waiting = waiting_.find(p_task);
