@@ -303,7 +303,7 @@ median of 16 process runs after two warmup pairs. Build order alternated, and ev
 was checked. The native ranges overlapped.
 
 `AwaitDispatch.as` calls scalar and occasionally suspended implementations through an interface,
-400,000 calls in total. All 11 paired processes per mode printed 51,587,712. Native medians
+400,000 calls in total. Each mode ran eleven before/after pairs, and every process printed 51,587,712. Native medians
 were 68.41 and 25.73 ms, and interpreter medians were 129.99 and 57.25 ms.
 Run the native comparison from the repository root.
 

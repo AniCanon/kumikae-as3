@@ -18,7 +18,7 @@ For a numeric or Boolean leaf that returns a constant, a parameter or simple ari
 factory evaluates the result directly from its arguments. The returned Task records the result
 and its completion order. It has no argument spills and shares the base Task’s empty resume
 method. This also applies when a caller invokes an override, stores the Task in a field, awaits
-it repeatedly or passes it to a group. Its named class and result survive hot reload.
+it repeatedly or passes it to a group. Reload preserves the named class and result when the function is unchanged.
 
 A directly awaited typed method can use the same scalar or stack-first entry as a private method when
 its implementation is known. A direct construction or a local with exactly one construction and no
