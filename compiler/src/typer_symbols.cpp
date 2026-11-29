@@ -169,6 +169,8 @@ const Type *Typer::member_type(const Type *p_object, Member *p_member) {
 			if (p_member->name == "length") {
 				return uint_;
 			}
+			[[fallthrough]];
+		case Type::Sequence:
 			error(p_member->name_offset, quoted(compilation_.type_name(p_object)) + " has no member " + quoted(p_member->name));
 			return unknown_;
 		case Type::Instance:

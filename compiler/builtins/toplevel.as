@@ -117,6 +117,9 @@ package {
 		public native function valueOf():Int64;
 	}
 
+	/** The values produced on demand by a synchronous generator. Written Sequence.<T>. */
+	public final native class Sequence {}
+
 	/** An unsigned eight-bit integer. Numeric stores keep the low eight bits. */
 	public final native class byte {
 		public native function byte(num:Object = 0);

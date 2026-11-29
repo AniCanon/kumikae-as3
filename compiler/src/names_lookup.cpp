@@ -159,6 +159,10 @@ Symbol *Compilation::resolve_type(const Context &p_from, TypeRef *p_type) {
 	std::string shown = dotted_name(p_type->name, p_type->name.count);
 	Found found = last == 0 ? lookup_package_level(p_from, p_type->name[0])
 							: lookup_qualified(p_from, dotted_name(p_type->name, last), p_type->name[last]);
+	if (!found.first && !found.hidden && !found.suppressed && last == 0 &&
+			p_type->form == TypeRef::Applied && p_type->name[0] == "Sequence") {
+		found.first = sequence_;
+	}
 	if (!found.first) {
 		if (found.hidden && last > 0) {
 			diagnostics.unresolved(p_type->offset, quoted(shown) + " is not public");
@@ -177,8 +181,11 @@ Symbol *Compilation::resolve_type(const Context &p_from, TypeRef *p_type) {
 		diagnostics.error(p_type->offset, quoted(shown) + " is not a type");
 		return nullptr;
 	}
-	if (p_type->form == TypeRef::Applied && found.first != vector_) {
-		diagnostics.error(p_type->offset, "only Vector takes a type parameter");
+	if (found.first == sequence_ && p_type->argument->form == TypeRef::Void) {
+		diagnostics.error(p_type->argument->offset, "a Sequence element must have a value");
+	}
+	if (p_type->form == TypeRef::Applied && found.first != vector_ && found.first != sequence_) {
+		diagnostics.error(p_type->offset, "only Vector and Sequence take a type parameter");
 		return nullptr;
 	}
 	p_type->symbol = found.first;

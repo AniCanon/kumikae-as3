@@ -35,16 +35,20 @@ const Type *Compilation::instance_type(Symbol *p_class) {
 }
 
 const Type *Compilation::vector_type(const Type *p_element, bool p_fixed_array) {
-	auto &types = p_fixed_array ? fixed_array_types_ : vector_types_;
-	auto found = types.find(p_element);
-	if (found != types.end()) {
+	return p_fixed_array ? element_type(p_element, Type::FixedArray, fixed_array_types_)
+						 : element_type(p_element, Type::Vector, vector_types_);
+}
+
+const Type *Compilation::element_type(const Type *p_element, Type::Kind p_kind, ElementTypes &r_types) {
+	auto found = r_types.find(p_element);
+	if (found != r_types.end()) {
 		return found->second;
 	}
 	types_.emplace_back();
 	Type *type = &types_.back();
-	type->kind = p_fixed_array ? Type::FixedArray : Type::Vector;
+	type->kind = p_kind;
 	type->element = p_element;
-	types.emplace(p_element, type);
+	r_types.emplace(p_element, type);
 	return type;
 }
 
@@ -96,7 +100,8 @@ const Type *Compilation::type_of(const TypeRef *p_type, const Type *p_element) {
 		return &unknown_;
 	}
 	if (p_type->form == TypeRef::Applied) {
-		return vector_type(type_of(p_type->argument, p_element));
+		const Type *element = type_of(p_type->argument, p_element);
+		return p_type->symbol == sequence_ ? element_type(element, Type::Sequence, sequence_types_) : vector_type(element);
 	}
 	if (p_type->symbol == element_) {
 		return p_element ? p_element : &unknown_;
@@ -137,8 +142,9 @@ std::string Compilation::type_name(const Type *p_type) const {
 			case Type::FixedArray:
 				prefix += "[]";
 				break;
+			case Type::Sequence:
 			case Type::Vector:
-				prefix += "Vector.<";
+				prefix += p_type->kind == Type::Sequence ? "Sequence.<" : "Vector.<";
 				suffix = ">" + suffix;
 				break;
 			case Type::Callback:

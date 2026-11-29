@@ -82,7 +82,7 @@ class Typer {
 	Fit fits(const Type *p_from, const Type *p_to) const;
 
 	// Reports a value that does not fit where it is stored or passed.
-	void store(Expr *p_value, const Type *p_to);
+	void store(Expr *p_value, const Type *p_to, bool p_check_assignment = false);
 
 	// Reports a write to something that can't be written: `x = ...`, `x += ...`, `x++`.
 	void written(Expr *p_target);

@@ -211,6 +211,11 @@ void test_directed() {
 					{ "/p/p/Missin.as", file("p", "public class Missin {}") }, { "/p/B.as", file("", "public class B {") } },
 			{ { "/p/p/Missin.as", file("p", "public class Missing {}") }, { "/p/p/Missin.as", file("p", "public class Missin {}") } },
 			"/p/C.as", "x:");
+	directed("sequence types after edits", false,
+			{ { "/p/Main.as", file("", "public class Main { function values():Sequence.<int> { yield 1; } }") } },
+			{ { "/p/Sequence.as", file("", "public class Sequence {}") }, { "/p/Sequence.as", "" },
+					{ "/p/Main.as", file("", "public class Main { function values():Sequence.<String> { yield 1; } }") } },
+			"/p/Main.as", "yield ");
 	// A type argument in a field's type is looked up too: another file defining the name makes it ambiguous.
 	directed("type argument", false,
 			{ { "/p/A.as", file("", "public class A { var v:Vector.<P> = new Vector.<P>(); }") + "class P {}\n" },

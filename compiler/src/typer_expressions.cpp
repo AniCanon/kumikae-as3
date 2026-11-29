@@ -18,6 +18,10 @@ const Type *Typer::index_type(Expr *p_expression) {
 	Index *index = static_cast<Index *>(p_expression);
 	const Type *object = expression(index->object);
 	const Type *key = expression(index->index);
+	if (object->kind == Type::Sequence) {
+		error(index->offset, "a Sequence has no index; iterate it with 'for each'");
+		return unknown_;
+	}
 	if (object->typed_sequence()) {
 		// Only a number reaches the elements; `v["length"]` is a property.
 		return numeric(key) ? object->element : (key->kind == Type::Unknown ? unknown_ : any_);
@@ -138,7 +142,7 @@ const Type *Typer::literal_type(Expr *p_expression) {
 			const Type *type = compilation_.type_of(literal->element_type);
 			const Type *element = literal->fixed_array ? type->element : type;
 			for (Expr *each : literal->elements) {
-				if (literal->fixed_array || element->contains_fixed_array() || (each && each->type && each->type->contains_fixed_array())) {
+				if (literal->fixed_array || element->contains_fixed_array_or_sequence() || (each && each->type && each->type->contains_fixed_array_or_sequence())) {
 					store(each, element);
 				}
 				no_null_place(each, element);

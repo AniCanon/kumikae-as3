@@ -128,6 +128,7 @@ class Compilation {
 	Package *top_level_ = nullptr;
 	Symbol *object_ = nullptr;
 	Symbol *vector_ = nullptr;
+	Symbol *sequence_ = nullptr; // Offered only in an unqualified, applied type annotation.
 	Symbol *byte_ = nullptr;
 	Symbol *float_ = nullptr; // Offered only after ordinary AS3 lookup finds nothing.
 	Symbol *element_ = nullptr; // `T`, the element type inside the built-in Vector.
@@ -141,8 +142,11 @@ class Compilation {
 	std::deque<Type> types_;
 	std::unordered_map<const Symbol *, const Type *> instance_types_;
 	std::vector<const Type *> callback_types_;
-	std::unordered_map<const Type *, const Type *> vector_types_;
-	std::unordered_map<const Type *, const Type *> fixed_array_types_;
+	using ElementTypes = std::unordered_map<const Type *, const Type *>;
+	const Type *element_type(const Type *p_element, Type::Kind p_kind, ElementTypes &r_types);
+	ElementTypes sequence_types_;
+	ElementTypes vector_types_;
+	ElementTypes fixed_array_types_;
 	std::unordered_map<const Type *, const Type *> class_object_types_;
 	Type any_, void_, null_, unknown_;
 

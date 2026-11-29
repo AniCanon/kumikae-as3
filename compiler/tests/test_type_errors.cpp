@@ -65,6 +65,33 @@ static void test_fixed_arrays() {
 					UNRELATED("Other", "Base"), UNRELATED("Other", "Base"), UNRELATED("[]int", "Vector.<int>") });
 }
 
+static void test_sequences() {
+	expect(program("var numbers:Sequence.<int> = values(3); for each (var v:int in numbers) { trace(v); }",
+				   "function values(n:int):Sequence.<int> { if (n < 0) return; yield n; yield count; }"
+				   "function forwarded():Sequence.<int> { return values(1); }"), {});
+	expect(program("", "function values(n:int):Sequence.<int> { return /*!*/values(n); yield /*!*/label; }"),
+			{ "a sequence generator ends with a bare 'return'", UNRELATED("String", "int") });
+	expect(program("", "function /*!*/empty():Sequence.<int> { return; }"),
+			{ "'empty' is declared to return 'Sequence.<int>' but never returns a value" });
+	expect(program("var xs:Sequence.<int>; var ys:Sequence.<String> = /*!*/xs; var vs:Vector.<int> = /*!*/xs;"
+				   "for each (var s:String in /*!*/xs) {} for (var k:* in /*!*/xs) {}"
+				   "trace(/*!*/xs[0], xs./*!*/length); var invalid:Sequence.</*!*/void>;"),
+			{ UNRELATED("Sequence.<int>", "Sequence.<String>"), UNRELATED("Sequence.<int>", "Vector.<int>"),
+					UNRELATED("int", "String"), "iterate a Sequence with 'for each'",
+					"a Sequence has no index; iterate it with 'for each'", "'Sequence.<int>' has no member 'length'",
+					"a Sequence element must have a value" });
+	expect(program("", "function values():Sequence.<int> { yield /*!*/label = \"item\"; }"),
+			{ UNRELATED("String", "int") });
+	expect(program("var xs:Sequence.<int>; var ys:Sequence.<String>; xs = /*!*/ys = null;"
+				   "var nested:Vector.<Sequence.<int>> = new <Sequence.<int>>[/*!*/ys];"),
+			{ UNRELATED("Sequence.<String>", "Sequence.<int>"), UNRELATED("Sequence.<String>", "Sequence.<int>") });
+	expect("package { public class Main implements Values { public function values():Sequence.<int> { yield 1; } } }"
+		   "interface Values { function values():Sequence.<int>; }", {});
+	expect(program("var item:Sequence = new Sequence(); item.yield();", "", "class Sequence { public function yield():void {} }"), {});
+	expect(program("", "function outer():Sequence.<String> { function inner():Sequence.<int> { yield 1; } return /*!*/inner(); }"),
+			{ UNRELATED("Sequence.<int>", "Sequence.<String>") });
+}
+
 static void test_callback_signatures() {
 	expect(program("var f:(int)=>String = /*!*/fn; f = /*!*/any; f = /*!*/function(x:String):int { return 1; };"
 				   "f = /*!*/function(x:int = 1):String { return label; }; f = /*!*/function(...args):String { return label; };"
@@ -576,6 +603,7 @@ int main() {
 					"an untyped float is a Number; use 'is Number' to test it or 'float(value)' to round it" });
 	test_conversions_accepted();
 	test_fixed_arrays();
+	test_sequences();
 	test_callback_signatures();
 	test_conversions_rejected();
 	test_cast_advice();

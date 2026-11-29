@@ -50,14 +50,17 @@ void Typer::loop_statement(Stmt *p_statement) {
 void Typer::for_in(ForIn *p_loop) {
 	expression(p_loop->target);
 	const Type *collection = expression(p_loop->collection);
+	if (collection && collection->kind == Type::Sequence && !p_loop->each) {
+		error(p_loop->collection->offset, "iterate a Sequence with 'for each'");
+	}
 	if (p_loop->each && collection) {
-		// Over one of Godot's collections that says what it holds: each element is stored in the
-		// variable as an assignment stores it, and checked as one is.
+		// Each yielded or indexed element is assigned to the loop variable.
 		const Described *rules = described(collection);
 		const Type *variable = p_loop->declaration && p_loop->declaration->declarators.count == 1
 				? compilation_.type_of(p_loop->declaration->declarators[0].type)
 				: p_loop->target ? p_loop->target->type : nullptr;
-		if (collection->typed_sequence() && (collection->contains_fixed_array() || (variable && variable->contains_fixed_array()))) {
+		if (collection->kind == Type::Sequence || (collection->typed_sequence() &&
+				(collection->contains_fixed_array_or_sequence() || (variable && variable->contains_fixed_array_or_sequence())))) {
 			p_loop->element = collection->element;
 		} else if (rules && rules->element && !rules->keyed && rules->element->kind != Type::Any) {
 			p_loop->element = rules->element;
@@ -121,6 +124,14 @@ void Typer::statement(Stmt *p_statement) {
 		case NodeKind::Switch:
 			switch_statement(static_cast<Switch *>(p_statement));
 			break;
+		case NodeKind::Yield: {
+			Expr *value = static_cast<Yield *>(p_statement)->value;
+			shown(value);
+			const Type *result = compilation_.type_of(current_->return_type);
+			if (result->kind == Type::Sequence) {
+				store(value, result->element, true);
+			}
+		} break;
 		case NodeKind::Return:
 			returned(static_cast<Return *>(p_statement));
 			break;
@@ -152,7 +163,9 @@ void Typer::returned(Return *p_return) {
 	leaves_ = true;
 	bool constructor = class_ && class_->klass->constructor && class_->klass->constructor->node == current_;
 	TypeRef *declared = current_->return_type;
-	if (constructor) {
+	if (current_->is_generator) {
+		error(p_return->value->offset, "a sequence generator ends with a bare 'return'");
+	} else if (constructor) {
 		error(p_return->value->offset, "a constructor can't return a value");
 	} else if (declared && declared->form == TypeRef::Void) {
 		// Passing on the result of another function that returns nothing is left alone, and so is a
@@ -188,8 +201,8 @@ void Typer::function(FunctionDecl *p_function) {
 	// Paths are not followed: only a body with no `return <value>` and no `throw` anywhere is reported.
 	TypeRef *declared = p_function->return_type;
 	bool constructor = class_ && class_->klass->constructor && class_->klass->constructor->node == p_function;
-	if (p_function->body && !leaves_ && !constructor && declared && declared->form != TypeRef::Void &&
-			declared->form != TypeRef::Any) {
+	if (p_function->body && !p_function->is_generator && !leaves_ && !constructor && declared &&
+			declared->form != TypeRef::Void && declared->form != TypeRef::Any) {
 		const Type *type = compilation_.type_of(declared);
 		if (type->kind != Type::Unknown) {
 			bool named = !p_function->name.empty();

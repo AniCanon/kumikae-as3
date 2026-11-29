@@ -22,7 +22,8 @@ const Type *Typer::join(const Type *p_a, const Type *p_b) const {
 	}
 	auto nullable = [&](const Type *p_type) {
 		return (p_type->kind == Type::Instance && !numeric(p_type) && p_type != boolean_) ||
-				p_type->typed_sequence() || p_type->kind == Type::Callback || p_type->kind == Type::ClassObject;
+				p_type->typed_sequence() || p_type->kind == Type::Sequence || p_type->kind == Type::Callback ||
+				p_type->kind == Type::ClassObject;
 	};
 	if (p_a->kind == Type::Null && nullable(p_b)) {
 		return p_b;
@@ -146,6 +147,9 @@ auto Typer::fits(const Type *p_from, const Type *p_to) const -> Typer::Fit {
 	if (p_to->kind == Type::ClassObject || p_to->kind == Type::Null) {
 		return Fit::Yes; // Not a type that can be written.
 	}
+	if (p_from->kind == Type::Sequence || p_to->kind == Type::Sequence) {
+		return p_from == object_ ? Fit::Cast : Fit::No; // The same instantiation matched above.
+	}
 	if (p_from->typed_sequence() || p_to->typed_sequence()) {
 		if (p_from->typed_sequence() && p_to->typed_sequence()) {
 			// Vectors of different element types are unrelated, even when the elements are related.
@@ -191,13 +195,13 @@ bool Typer::callback_fits(Expr *p_value, const Type *p_to) {
 	return matches;
 }
 
-void Typer::store(Expr *p_value, const Type *p_to) {
-	// Which type Adobe's compiler gives `a = b` used as a value is not known, so it is not judged.
+void Typer::store(Expr *p_value, const Type *p_to, bool p_check_assignment) {
+	// Adobe's assignment-expression type is unverified. Kumikae's typed extensions check the stored value.
 	if (!p_value || !p_value->type || !p_to) {
 		return;
 	}
-	if (p_value->kind == NodeKind::Assign && p_to->kind != Type::Callback &&
-			!p_to->contains_fixed_array() && !p_value->type->contains_fixed_array()) {
+	if (!p_check_assignment && p_value->kind == NodeKind::Assign && p_to->kind != Type::Callback &&
+			!p_to->contains_fixed_array_or_sequence() && !p_value->type->contains_fixed_array_or_sequence()) {
 		return;
 	}
 	if (p_to->kind == Type::Callback) {
