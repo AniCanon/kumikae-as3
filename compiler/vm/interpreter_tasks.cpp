@@ -68,6 +68,10 @@ double Interpreter::next_task_delay() const {
 void Interpreter::task_op(const ir::Function &p_function, const ir::Instruction &p_in) {
 	using ir::Kind;
 	using ir::Op;
+	if (isolated_) {
+		raise(module_.error_class, "A worker cannot start an asynchronous operation.");
+		return;
+	}
 	Slot *r = stack_.data() + frames_.back().base;
 	const bool reads = p_in.op == Op::TaskRead || p_in.op == Op::TaskWait;
 	auto task_at = [&](uint32_t index) -> Object * {

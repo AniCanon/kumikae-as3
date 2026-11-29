@@ -13,6 +13,7 @@ bool Reload::tasks() {
 	const TaskScheduler &old = *from_.tasks_;
 	auto &fresh = to_.task_scheduler();
 	fresh.time_ = old.time_;
+	fresh.completed_order_ = old.completed_order_;
 	to_.last_task_tick_ = from_.last_task_tick_;
 	// moved_ owns a reference for the duration of the reload. Queues take separate references.
 	auto borrow = [&](Object *original) -> Object * {
@@ -63,6 +64,20 @@ bool Reload::tasks() {
 		if (own_field(child, STATUS).i != PENDING) completed.push_back(child);
 	}
 	for (auto *child : completed) groups.notify(child);
+	for (const auto &[stream, owner] : old.streams_.owners_) {
+		auto *target = borrow(stream);
+		if (target) fresh.streams_.own(target, borrow(owner));
+	}
+	for (const auto &[original, watches] : old.streams_.interests_) {
+		auto *child = borrow(original);
+		if (!child) continue;
+		auto &listeners = fresh.streams_.interests_[child];
+		for (auto *stream : watches) {
+			if (auto *target = object(stream)) listeners.push_back(target);
+		}
+		if (own_field(child, STATUS).i != PENDING) fresh.streams_.notify(child);
+	}
+	for (auto *stream : old.streams_.signals_) borrow(stream);
 	for (auto *signal : old.signals_) borrow(signal); // Rebind the live connection only after validation.
 	return missing_.empty();
 }
@@ -78,6 +93,14 @@ void Reload::commit_task_waits() {
 		from_.release_object(signal);
 	}
 	old.signals_.clear();
+	for (Object *stream : old.streams_.signals_) {
+		Object *target = moved_.at(stream);
+		from_.host_.source.move_signal_wait(stream, to_, target);
+		retain(target);
+		fresh.streams_.signals_.insert(target);
+		from_.release_object(stream);
+	}
+	old.streams_.signals_.clear();
 	if (auto &failures = from_.heap_.task_failures) {
 		for (auto it = failures->pending.begin(); it != failures->pending.end();) {
 			auto moved = moved_.find(it->first);
