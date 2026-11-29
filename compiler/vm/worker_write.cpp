@@ -12,6 +12,7 @@ struct Writer {
 	WorkerBytes &bytes;
 	EngineHandles *handles;
 	std::unordered_map<const Object *, uint32_t> ids;
+	bool job_inputs = false;
 
 	void raw(const void *p_data, size_t p_size) {
 		if (p_size) {
@@ -62,6 +63,7 @@ struct Writer {
 
 	bool value(ir::Kind p_kind, Slot p_value, unsigned p_depth) {
 		if (p_kind == ir::Kind::Any) return any_value(p_value, p_depth);
+		if (job_inputs && p_kind == ir::Kind::Ref) return false;
 		if (ir::is_engine(p_kind)) {
 			const size_t start = bytes.size();
 			word(0);
@@ -144,7 +146,7 @@ bool write_job_arguments(const ir::Module &p_module, uint32_t p_function, const 
 	if (!job.is_static || job.rest || p_count < job.required || p_count > job.parameters) return false;
 	r_bytes.clear();
 	r_bytes.atomics.clear();
-	Writer writer{ p_module, r_bytes, p_handles, {} };
+	Writer writer{ p_module, r_bytes, p_handles, {}, true };
 	writer.word(p_function);
 	writer.word(static_cast<uint32_t>(p_count));
 	for (size_t i = 0; i < p_count; ++i) {

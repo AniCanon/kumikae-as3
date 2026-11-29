@@ -199,6 +199,8 @@ bool allocation_fails(); // True, and one fewer to fail, while any are still to 
 // How many strings and objects are alive on this thread, for finding leaks in its own heaps.
 size_t live_strings();
 size_t live_objects();
+void leave_heap(size_t p_objects, size_t p_strings);
+void enter_heap(size_t p_objects, size_t p_strings);
 
 Str *new_string(std::string_view p_text); // One reference, the caller's. Null if out of memory.
 // The two, one after the other, made at once: nothing else is allocated. Two halves of a character that

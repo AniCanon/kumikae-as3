@@ -88,8 +88,7 @@ void Jobs::finish(Object *p_task, WorkerReply &p_reply) {
 		value.bits = 0;
 		const auto &field = owner_.module().classes[p_task->klass].fields[ir::async_protocol::RESULT];
 		ir::Kind kind = field.kind;
-		if (p_reply.error.empty() && (p_reply.value.empty() ? kind != ir::Kind::Any :
-				!read_worker_value(owner_.heap(), kind, p_reply.value, value, field.klass, field.engine_type))) {
+		if (p_reply.error.empty() && !take_job_result(owner_.heap(), kind, p_reply, value, field.klass, field.engine_type)) {
 			p_reply.error = "The job returned a value that does not match its Task.";
 		}
 		if (!p_reply.error.empty()) {

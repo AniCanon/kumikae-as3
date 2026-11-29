@@ -27,9 +27,12 @@ package {
 			var vectorCopy:Vector2 = mixed[0] as Vector2;
 			var colorCopy:Color = mixed[1] as Color;
 			var image:Image = await Task.run(pixels, position, tint);
+			var refusedImage:Boolean;
+			try { await Task.run(unbox, [{ resource: image }]); }
+			catch (e:Error) { refusedImage = e.message.indexOf("Cannot copy the arguments") >= 0; }
 			var pixel:Color = image.getPixel(1, 0);
 			var copied:Boolean = position.x == 3 && image.getWidth() == 5 && image.getHeight() == 1;
-			status = services && packed && blocked && refusedContainer && copied && vectorCopy.x == 3 && colorCopy.r == 1 && pixel.r == 1 && pixel.g == 0 && pixel.a == 1 ? "ok" : "wrong";
+			status = services && packed && blocked && refusedImage && refusedContainer && copied && vectorCopy.x == 3 && colorCopy.r == 1 && pixel.r == 1 && pixel.g == 0 && pixel.a == 1 ? "ok" : "wrong";
 		}
 
 		private static function computePath(data:PackedInt32Array):PackedInt32Array {
@@ -57,6 +60,8 @@ package {
 			var c:Color = mixed[1] as Color;
 			return p.x == points[0].x && c.r == colors[0].r ? [points[0], colors[0]] : [];
 		}
+
+		private static function unbox(list:Array):int { return list.length; }
 
 		private static function unsafeConstructorArgument():int {
 			var list:* = [1, 2];

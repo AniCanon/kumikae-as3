@@ -14,6 +14,7 @@ struct Reader {
 	const WorkerBytes &bytes;
 	size_t cursor = 0;
 	std::vector<Object *> objects;
+	bool job_inputs = false;
 
 	~Reader() {
 		for (Object *object : objects) heap.release_object(object);
@@ -86,6 +87,7 @@ struct Reader {
 		}
 		uint32_t tag;
 		if (!word(tag)) return false;
+		if (job_inputs && p_kind == ir::Kind::Ref) return false;
 		if (ir::is_engine(p_kind)) {
 			if (!tag) return true;
 			if (tag > bytes.size() - cursor ||
@@ -187,8 +189,13 @@ bool read_worker_value(Heap &p_heap, ir::Kind p_kind, const WorkerBytes &p_bytes
 	return false;
 }
 
+bool take_job_result(Heap &heap, ir::Kind kind, WorkerReply &reply, Slot &value, uint32_t klass, std::string_view engine) {
+	if (reply.owned) return kind == ir::Kind::Obj && reply.owned->adopt(heap, klass, value);
+	return reply.value.empty() ? kind == ir::Kind::Any : read_worker_value(heap, kind, reply.value, value, klass, engine);
+}
+
 bool read_job_arguments(Heap &p_heap, const WorkerBytes &p_bytes, uint32_t &r_function, std::vector<Slot> &r_arguments) {
-	Reader reader{ p_heap, p_bytes, 0, {} };
+	Reader reader{ p_heap, p_bytes, 0, {}, true };
 	uint32_t count;
 	if (!reader.word(r_function) || r_function >= p_heap.module.functions.size() || !reader.word(count)) return false;
 	const auto &job = p_heap.module.functions[r_function];

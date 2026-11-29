@@ -59,13 +59,19 @@ WorkerReply WorkerSession::execute(uint32_t p_id, const WorkerBytes &p_value) {
 		state.error_text.clear();
 		Slot result;
 		result.bits = 0;
-		if (!state.vm.call_function(job, arguments.data(), arguments.size(), &result)) {
+		const bool called = state.vm.call_function(job, arguments.data(), arguments.size(), &result);
+		for (size_t i = 0; i < arguments.size(); ++i) state.vm.discard(callee.registers[i], arguments[i]);
+		if (!called) {
 			reply.error = state.error_text.empty() ? "The worker job failed." : state.error_text;
 		} else if (callee.result != ir::Kind::Void) {
-			if (!write_worker_value(state.vm.module(), callee.result, result, reply.value, &state.vm.heap().handles)) reply.error = "Cannot transfer the job result.";
-			state.vm.discard(callee.result, result);
+			if (callee.result == ir::Kind::Obj && p_value.result != WorkerBytes::Result::Copy) {
+				reply.owned = WorkerGraph::take(state.vm.heap(), static_cast<Object *>(result.p), p_value.result == WorkerBytes::Result::Plain);
+			}
+			if (!reply.owned) {
+				if (!write_worker_value(state.vm.module(), callee.result, result, reply.value, &state.vm.heap().handles)) reply.error = "Cannot transfer the job result.";
+				state.vm.discard(callee.result, result);
+			}
 		}
-		for (size_t i = 0; i < arguments.size(); ++i) state.vm.discard(callee.registers[i], arguments[i]);
 		state.vm.collect_step(10000);
 		return reply;
 	}

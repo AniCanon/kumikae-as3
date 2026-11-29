@@ -71,6 +71,9 @@ void Interpreter::run_job(const ir::Function &p_function, const ir::Instruction 
 		raise(module_.type_error_class, "Cannot copy the arguments to Task.run.");
 		return;
 	}
+#if !defined(__EMSCRIPTEN__) || defined(__EMSCRIPTEN_PTHREADS__)
+	bytes.result = heap_.constructions ? WorkerBytes::Result::Containers : WorkerBytes::Result::Plain;
+#endif
 	if (!jobs_) jobs_ = std::make_unique<Jobs>(*this);
 	jobs_->post(task, std::move(bytes));
 }

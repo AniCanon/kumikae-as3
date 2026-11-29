@@ -3,6 +3,7 @@
 
 #include "ir_module.h"
 #include "atomic_cell.h"
+#include "worker_graph.h"
 
 #include <memory>
 
@@ -13,6 +14,8 @@ struct WorkerBytes : std::vector<uint8_t> {
 	using std::vector<uint8_t>::vector;
 	WorkerBytes() = default;
 	WorkerBytes(std::vector<uint8_t> p_bytes) : std::vector<uint8_t>(std::move(p_bytes)) {}
+	enum class Result { Copy, Containers, Plain };
+	Result result = Result::Copy;
 	std::vector<AtomicCell> atomics; // Only same-process transports can carry these shared cells.
 };
 
@@ -22,6 +25,7 @@ struct WorkerReply {
 	uint32_t id = 0;
 	WorkerBytes value;
 	std::string error;
+	std::unique_ptr<WorkerGraph> owned = nullptr;
 };
 
 class WorkerTransport {

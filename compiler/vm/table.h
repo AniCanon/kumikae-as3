@@ -39,6 +39,8 @@ public:
 	// and only here: each key that is an object, and each value.
 	const std::vector<Entry> &all() const { return entries_; }
 	std::vector<Entry> &all() { return entries_; } // For visiting: a key's place is never changed through it.
+	// A detached graph copied an immutable string key. Refresh the borrowed string_views.
+	void rebuild_keys() { pack(); }
 	uint32_t size() const { return live_; }
 	std::optional<uint32_t> find_text(std::string_view p_text) const;
 	std::optional<uint32_t> find_object(const void *p_object) const;

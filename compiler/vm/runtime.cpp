@@ -49,6 +49,16 @@ bool allocation_fails() {
 size_t live_strings() {
 	return strings_alive;
 }
+void leave_heap(size_t p_objects, size_t p_strings) {
+	objects_alive -= p_objects;
+	strings_alive -= p_strings;
+}
+
+void enter_heap(size_t p_objects, size_t p_strings) {
+	objects_alive += p_objects;
+	strings_alive += p_strings;
+}
+
 size_t live_objects() {
 	return objects_alive;
 }
