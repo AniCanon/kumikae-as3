@@ -52,8 +52,12 @@ bool Reload::tasks() {
 	for (Object *original : old.cancellations_) {
 		if (Object *pending = borrow(original)) fresh.cancel(pending);
 	}
-	for (const auto &[original, owner] : old.owners_) {
-		if (Object *frame = borrow(original); frame && own_field(frame, STATUS).i == PENDING) fresh.own(frame, borrow(owner));
+	for (const auto &owner : old.owners_) {
+		if (owner.frames.empty()) continue;
+		Object *node = borrow(owner.node);
+		for (Object *original : owner.frames) {
+			if (Object *frame = borrow(original); frame && own_field(frame, STATUS).i == PENDING) fresh.own(frame, node);
+		}
 	}
 	for (const auto &[original, parent] : old.parents_) {
 		auto *child = borrow(original);

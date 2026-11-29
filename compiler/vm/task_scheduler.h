@@ -27,8 +27,14 @@ class TaskScheduler {
 	uint64_t completed_order_ = 0;
 	std::unordered_map<Object *, std::unordered_set<Object *>> children_;
 	std::unordered_map<Object *, Object *> parents_; // A local task is owned by exactly one scope until it escapes.
-	std::unordered_map<Object *, std::unordered_set<Object *>> owned_;
-	std::unordered_map<Object *, Object *> owners_;
+	struct Owner { Object *node = nullptr; std::vector<Object *> frames; };
+	std::vector<Owner> owners_;
+	std::unordered_map<Object *, uint32_t> owner_ids_;
+	std::vector<uint32_t> free_owner_ids_;
+	std::unordered_map<Object *, uint64_t> legacy_owner_slots_; // Older modules have no in-frame index.
+	uint64_t owner_slot(Object *p_frame) const;
+	void set_owner_slot(Object *p_frame, uint64_t p_slot);
+	void retire_owner(uint32_t p_id);
 	using Waiters = std::list<Object *>;
 	struct Wait {
 		Object *child;

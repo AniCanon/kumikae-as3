@@ -131,6 +131,7 @@ void make_task_frame(Module &p_module, uint32_t p_function, uint32_t p_base, con
 	frame.methods = { target };
 	p_module.functions.push_back(std::move(resume));
 	const bool owned = !original.is_static && original.owner != NONE && !p_module.classes[original.owner].native_base.empty();
+	if (owned) frame.fields.push_back({ async_protocol::OWNER_SLOT, Kind::I64 });
 	p_module.functions[p_function] = frames::factory(original, index, spills, target, owned);
 	if (p_start != NONE) {
 		p_module.functions[p_start] = task_start(original, frame, index, target, static_cast<uint32_t>(p_awaits.size()) + 1, plan, spills);

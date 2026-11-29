@@ -23,7 +23,7 @@ TaskScheduler::~TaskScheduler() {
 		vm_.host_.source.drop_signal_wait(signal);
 		vm_.release_object(signal);
 	}
-	for (const auto &entry : owners_) vm_.release_object(entry.first);
+	for (const auto &owner : owners_) for (auto *frame : owner.frames) vm_.release_object(frame);
 	for (const auto &[parent, wait] : waiting_) {
 		vm_.release_object(parent);
 		vm_.release_object(wait.child);
