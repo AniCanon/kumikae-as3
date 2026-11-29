@@ -25,6 +25,7 @@ const Type *Typer::signal_result(Expr *p_signal) {
 const Type *Typer::task_call(Symbol *p_symbol, Call *p_call) {
 	const auto &given = p_call->arguments;
 	const auto name = p_symbol->name;
+	if (name == "supportsWorkerType") return boolean_;
 	if (name == "delay") {
 		return compilation_.task_type(compilation_.void_type());
 	}
