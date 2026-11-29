@@ -94,7 +94,7 @@ void TaskScheduler::owner_freed(Object *p_owner) {
 	// Detach the whole batch before cancellation can settle another task on this owner.
 	for (Object *frame : frames) set_owner_slot(frame, 0);
 	for (Object *frame : frames) {
-		cancelled_.insert(frame);
+		mark_cancelled(frame);
 		cancel_now(frame);
 		vm_.release_object(frame);
 	}

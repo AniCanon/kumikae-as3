@@ -9,7 +9,11 @@ using namespace kas3;
 
 namespace {
 struct Output : vm::NoEngine, vm::Output {
-	void print(std::string_view) override {}
+	vm::Interpreter *vm = nullptr;
+	vm::Object *deleting = nullptr;
+	void print(std::string_view text) override {
+		if (text == "delete owner" && vm && deleting) vm->cancel_owned_tasks(deleting);
+	}
 	void error(std::string_view text) override { CHECK_EQ(std::string(text), std::string()); }
 };
 
@@ -42,6 +46,19 @@ void cancel_owners(const ir::Module &p_module) {
 	for (auto *object : { a, b, c, d, e, first, second }) vm.release_object(object);
 }
 
+void reentrant_delete(const ir::Module &p_module) {
+	Output output;
+	vm::Interpreter vm(p_module, output);
+	output.vm = &vm;
+	output.deleting = vm.construct(p_module.entry_class, &output);
+	vm::Slot task{};
+	CHECK(vm.call_method(output.deleting, "deleting", nullptr, 0, &task));
+	auto *frame = static_cast<vm::Object *>(task.p);
+	CHECK_EQ(vm::own_field(frame, ir::async_protocol::RESULT).i, -7);
+	vm.release_object(frame);
+	vm.release_object(output.deleting);
+}
+
 void reload_owners(const ir::Module &p_module) {
 	Output output;
 	vm::Interpreter before(p_module, output), after(p_module, output);
@@ -71,6 +88,11 @@ int main() {
 	Compilation source;
 	source.add(GODOT_DECLARATIONS_PATH, godot_declarations(), true);
 	source.add("Owner.as", R"(package { import godot.Node; public class Owner extends Node {
+		private static async function instantValue():int { return 7; }
+		public async function deleting():int {
+			trace("delete owner");
+			try { return await instantValue(); } catch (c:Cancelled) { return -7; }
+		}
 		public async function work(id:int):int {
 			try { await Task.delay(60); } catch (c:Cancelled) { return -id; }
 			return id;
@@ -81,6 +103,7 @@ int main() {
 	ir::Module module;
 	CHECK(ir::lower(source, &module));
 	const auto live = vm::live_objects();
+	reentrant_delete(module);
 	cancel_owners(module);
 	reload_owners(module);
 	bool indexed = false;

@@ -60,6 +60,7 @@ class TaskScheduler {
 
 	void remove_timer(Object *p_task);
 	void detach_wait(Object *p_parent, const Wait &p_wait);
+	bool mark_cancelled(Object *p_task);
 	void cancel_now(Object *p_task);
 	void forget_owner(Object *p_task);
 	void resume_ready();

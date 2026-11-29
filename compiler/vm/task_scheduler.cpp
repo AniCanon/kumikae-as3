@@ -124,11 +124,16 @@ bool TaskScheduler::take_cancellation(Object *p_task) {
 	return true;
 }
 
+bool TaskScheduler::mark_cancelled(Object *p_task) {
+	if (own_field(p_task, STATUS).i != PENDING || !cancelled_.insert(p_task).second) return false;
+	// A pending task has no completion order yet. Its inline await checks this slot.
+	if (vm_.module().classes[p_task->klass].fields.size() > COMPLETION_ORDER) own_field(p_task, COMPLETION_ORDER).bits = 1;
+	return true;
+}
+
 void TaskScheduler::cancel(Object *p_task) {
-	if (own_field(p_task, STATUS).i == PENDING && cancelled_.insert(p_task).second) {
+	if (mark_cancelled(p_task)) {
 		if (vm_.jobs_) vm_.jobs_->cancel(p_task);
-		// A pending task has no completion order yet. The same slot supports an inline cancellation test.
-		if (vm_.module().classes[p_task->klass].fields.size() > COMPLETION_ORDER) own_field(p_task, COMPLETION_ORDER).bits = 1;
 		retain(p_task);
 		cancellations_.push_back(p_task);
 	}
