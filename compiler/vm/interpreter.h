@@ -1,7 +1,7 @@
 // Interprets AS3 using a separate stack of inspectable frames.
 #pragma once
 
-#include <atomic>
+#include "concurrency_state.h"
 #include "constructions.h"
 #include "counted_loops.h"
 #include "heap.h"
@@ -26,11 +26,7 @@ namespace vm {
 namespace regex {
 struct Program;
 }
-class ParallelLoop;
-class Jobs;
-class Workers;
-class TaskScheduler;
-class Interpreter {
+class Interpreter : private ConcurrencyState {
 	friend class TaskScheduler;
 	friend class TaskGroups;
 	friend class Reload; // Moves a running program's objects onto a newer build.
@@ -61,17 +57,10 @@ private:
 
 	const ir::Module &module_;
 	Host host_;
-	std::unique_ptr<Workers> workers_;
-	std::unique_ptr<Jobs> jobs_;
-	std::unique_ptr<ParallelLoop> parallel_;
-	int32_t parallel_index_ = -1;
-	std::unique_ptr<TaskScheduler> tasks_;
-	double last_task_tick_ = 0;
 	TaskScheduler &task_scheduler();
 	Slot cancelled_value();
 	void stream_op(const ir::Function &p_function, const ir::Instruction &p_in);
 	void task_op(const ir::Function &p_function, const ir::Instruction &p_in);
-	const ir::Module *worker_module_ = nullptr;
 	uint64_t random_state_ = 0; // Seeded the first time this interpreter runs Math.random().
 	NamedSites named_sites_;
 	CountedLoops loops_{ module_ };
@@ -120,8 +109,6 @@ private:
 	size_t trace_lines_ = 0;
 	bool stopped_ = false; // Nothing more is to run.
 	bool halted_ = false; // Because the statement hook said so, not because of an error.
-	bool isolated_ = false;
-	const std::atomic<bool> *shutdown_ = nullptr;
 	bool worker_global(uint32_t p_index);
 	bool started_ = false; // The package-level initializers have run.
 	std::vector<uint8_t> class_used_; // Per class: its static fields have been (or are being) given values.
