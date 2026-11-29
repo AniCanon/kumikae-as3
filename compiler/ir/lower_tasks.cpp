@@ -106,8 +106,15 @@ uint32_t Tasks::await(Expr *p_operand, const Type *p_result, uint32_t p_position
 			auto found = l_.ready_bodies_.find(static_cast<FunctionDecl *>(symbol->node));
 			if (found != l_.ready_bodies_.end()) {
 				const uint32_t result = Calls(l_).script_call(call, symbol, found->second, p_result);
-				// The transform replaces b with the active frame. A childless read only checks cancellation.
+				// The frame transform resolves this field to the running task. Only a requested cancellation
+				// enters the scheduler. The ordinary await stays a load and branch in generated code.
+				const uint32_t flag = l_.reg(Kind::I64);
+				const uint32_t cancel = l_.reg(Kind::Bool);
+				l_.emit(Op::GetField, p_position, flag, result, NONE);
+				l_.emit(Op::I64ToBool, p_position, cancel, flag);
+				const uint32_t ready = l_.emit(Op::JumpIfNot, p_position, cancel);
 				l_.emit(Op::TaskRead, p_position, NONE, result, NONE);
+				l_.patch(ready, l_.here());
 				return result;
 			}
 		}

@@ -86,14 +86,23 @@ void TaskScheduler::delay(Object *p_task, double p_seconds) {
 	alarms_[p_task] = timers_.emplace(time_ + std::max(0.0, p_seconds), p_task);
 }
 
+bool TaskScheduler::take_cancellation(Object *p_task) {
+	if (!cancelled_.erase(p_task)) return false;
+	if (vm_.module().classes[p_task->klass].fields.size() > COMPLETION_ORDER) own_field(p_task, COMPLETION_ORDER).bits = 0;
+	return true;
+}
+
 void TaskScheduler::cancel(Object *p_task) {
 	if (own_field(p_task, STATUS).i == PENDING && cancelled_.insert(p_task).second) {
+		// A pending task has no completion order yet. The same slot supports an inline cancellation test.
+		if (vm_.module().classes[p_task->klass].fields.size() > COMPLETION_ORDER) own_field(p_task, COMPLETION_ORDER).bits = 1;
 		retain(p_task);
 		cancellations_.push_back(p_task);
 	}
 }
 
 void TaskScheduler::cancel_now(Object *p_task) {
+	if (!cancelled_.count(p_task)) return; // A synchronous await already consumed this request.
 	if (own_field(p_task, STATUS).i != PENDING) {
 		cancelled_.erase(p_task);
 		return;

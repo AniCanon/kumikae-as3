@@ -36,7 +36,10 @@ void body(Code &code, const Function &p_original, const Awaits &p_awaits, const 
 		const Instruction original = p_original.code[i];
 		const Op op = original.op;
 		code.position = original.position;
-		if (op == Op::TaskChild && original.a == original.b) {
+		if (op == Op::GetField && original.c == NONE) {
+			code.fn.code[i + 1].b = 0;
+			code.fn.code[i + 1].c = async_protocol::COMPLETION_ORDER;
+		} else if (op == Op::TaskChild && original.a == original.b) {
 			code.fn.code[i + 1].a = 0; // The running task owns a locally started child.
 		} else if (op == Op::TaskWait || op == Op::TaskRead) {
 			code.fn.code[i + 1].b = 0;

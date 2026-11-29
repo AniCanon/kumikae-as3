@@ -67,7 +67,7 @@ public:
 	TaskGroups &groups() { return groups_; }
 	void cancel(Object *p_task);
 	bool cancellation_requested(Object *p_task) const { return cancelled_.count(p_task) != 0; }
-	bool take_cancellation(Object *p_task) { return cancelled_.erase(p_task) != 0; }
+	bool take_cancellation(Object *p_task);
 	void drain(double p_seconds);
 	void resume();
 	bool has_timers() const { return !timers_.empty(); }

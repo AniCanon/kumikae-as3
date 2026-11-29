@@ -7,6 +7,8 @@ package {
 			trace(await ready(2));
 			try { trace(await ready(stop())); }
 			catch (c:Cancelled) { trace("cancelled at await"); }
+			await Task.delay(0.001);
+			trace("continued");
 			var stored:Task.<int> = ready(5);
 			trace(await stored);
 			trace(await new Derived().value());
