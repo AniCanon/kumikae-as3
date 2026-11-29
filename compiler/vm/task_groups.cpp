@@ -11,6 +11,21 @@ namespace vm {
 
 using namespace ir::async_protocol;
 
+void TaskGroups::Interests::add(Interest p_interest) {
+	if (!first.group) first = p_interest;
+	else additional.push_back(p_interest);
+}
+
+bool TaskGroups::Interests::remove(Object *p_group) {
+	additional.erase(std::remove_if(additional.begin(), additional.end(), [&](const Interest &i) { return i.group == p_group; }), additional.end());
+	if (first.group == p_group) {
+		if (additional.empty()) return true;
+		first = additional.front();
+		additional.erase(additional.begin());
+	}
+	return false;
+}
+
 TaskGroups::~TaskGroups() {
 	for (auto &[task, group] : groups_) {
 		release(task, group);
@@ -19,11 +34,11 @@ TaskGroups::~TaskGroups() {
 
 void TaskGroups::release(Object *p_task, Group &p_group) {
 	for (Object *child : p_group.children) {
-		auto entry = interests_.find(child);
-		if (entry != interests_.end()) {
-			auto &list = entry->second;
-			list.erase(std::remove_if(list.begin(), list.end(), [&](const Interest &i) { return i.group == p_task; }), list.end());
-			if (list.empty()) interests_.erase(entry);
+		// A successful all() received every registration already. Cancelled, failed and first()
+		// joins can still have pending children that the other joins must continue to observe.
+		if (p_group.remaining) {
+			auto entry = interests_.find(child);
+			if (entry != interests_.end() && entry->second.remove(p_task)) interests_.erase(entry);
 		}
 		vm_.release_object(child);
 	}
@@ -61,7 +76,7 @@ bool TaskGroups::start(Object *p_task, Vector *p_tasks, bool p_first) {
 	for (uint32_t i = 0; i < group.children.size(); ++i) {
 		Object *child = group.children[i];
 		retain(child);
-		if (own_field(child, STATUS).i == PENDING) interests_[child].push_back({ p_task, i });
+		if (own_field(child, STATUS).i == PENDING) interests_[child].add({ p_task, i });
 		else completed.push_back(i);
 	}
 	if (p_first && !completed.empty()) {
@@ -100,19 +115,24 @@ void TaskGroups::receive(Object *p_task, uint32_t p_index) {
 }
 
 void TaskGroups::notify(Object *p_child) {
-	if (!interests_.count(p_child)) return;
-	retain(p_child);
-	notifications_.push_back(p_child);
-	if (delivering_) return;
-	delivering_ = true;
-	while (!notifications_.empty()) {
-		Object *child = notifications_.front();
-		notifications_.pop_front();
-		auto entry = interests_.extract(child);
-		if (entry) {
-			for (const Interest &interest : entry.mapped()) receive(interest.group, interest.index);
+	if (delivering_) {
+		if (interests_.count(p_child)) {
+			retain(p_child);
+			notifications_.push_back(p_child);
 		}
-		vm_.release_object(child);
+		return;
+	}
+	auto entry = interests_.extract(p_child);
+	if (!entry) return;
+	delivering_ = true;
+	retain(p_child);
+	for (;;) {
+		if (entry) entry.mapped().each([&](const Interest &watch) { receive(watch.group, watch.index); });
+		vm_.release_object(p_child);
+		if (notifications_.empty()) break;
+		p_child = notifications_.front();
+		notifications_.pop_front();
+		entry = interests_.extract(p_child);
 	}
 	delivering_ = false;
 }

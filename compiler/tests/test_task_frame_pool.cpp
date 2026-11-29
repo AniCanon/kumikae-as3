@@ -68,6 +68,40 @@ void frames(const ir::Module &p_module) {
 	vm.release_object(suspended);
 	vm.release_object(scene);
 }
+void raw_tasks(const ir::Module &p_module) {
+	Output out;
+	vm::Interpreter vm(p_module, out);
+	uint32_t which = 0;
+	while (which < p_module.classes.size() && p_module.classes[which].name != "Task.<int>") ++which;
+	CHECK(which < p_module.classes.size());
+	if (which == p_module.classes.size()) return;
+	constexpr size_t count = 1000;
+	std::vector<vm::Object *> batch;
+	for (size_t i = 0; i < count; ++i) {
+		auto *task = vm.heap().allocate_object(which);
+		vm::own_field(task, ir::async_protocol::STATUS).i = ir::async_protocol::FAILED;
+		vm::own_field(task, ir::async_protocol::RESULT).i = 91;
+		vm::own_field(task, ir::async_protocol::ERROR) = vm::any::string(vm::new_string("old failure"));
+		batch.push_back(task);
+	}
+	for (auto *task : batch) vm.release_object(task);
+	batch.clear();
+	vm::fail_allocations(1);
+	bool clean = true;
+	for (size_t i = 0; i < count; ++i) {
+		auto *task = vm.heap().allocate_object(which);
+		if (!task) break;
+		batch.push_back(task);
+		clean &= vm::own_field(task, ir::async_protocol::STATUS).i == ir::async_protocol::PENDING &&
+				vm::own_field(task, ir::async_protocol::RESULT).i == 0 &&
+				vm::own_field(task, ir::async_protocol::ERROR).bits == vm::any::undefined().bits;
+	}
+	vm::fail_allocations(0);
+	CHECK_EQ(batch.size(), count);
+	CHECK(clean);
+	for (auto *task : batch) vm.release_object(task);
+}
+
 void caps(const ir::Module &p_module) {
 	Output out;
 	vm::Interpreter vm(p_module, out);
@@ -101,6 +135,7 @@ int main() {
 	const auto objects = vm::live_objects(), strings = vm::live_strings();
 	frames(module);
 	caps(module);
+	raw_tasks(module);
 	CHECK_EQ(vm::live_objects(), objects);
 	CHECK_EQ(vm::live_strings(), strings);
 	return check::finish();

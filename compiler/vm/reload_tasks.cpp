@@ -87,7 +87,7 @@ bool Reload::tasks() {
 	for (const auto &[old_child, old_list] : old.groups_.interests_) {
 		Object *child = borrow(old_child);
 		auto &list = groups.interests_[child];
-		for (const auto &watch : old_list) list.push_back({ borrow(watch.group), watch.index });
+		old_list.each([&](const auto &watch) { list.add({ borrow(watch.group), watch.index }); });
 		if (own_field(child, STATUS).i != PENDING) completed.push_back(child);
 	}
 	for (auto *child : completed) groups.notify(child);

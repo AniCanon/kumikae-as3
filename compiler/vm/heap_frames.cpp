@@ -6,7 +6,6 @@ namespace kas3::vm {
 
 namespace {
 constexpr size_t MAX_FRAME_BYTES = 256 * 1024;
-constexpr uint16_t MAX_FRAMES_PER_CLASS = 32;
 
 size_t bytes_for(size_t p_slots) {
 	return sizeof(Object) + p_slots * sizeof(Slot);
@@ -44,7 +43,7 @@ Object *Heap::allocate_object(uint32_t p_class) {
 bool Heap::keep_frame(Object *p_object) {
 	if (frame_bins_.empty()) return false;
 	auto &bin = frame_bins_[p_object->klass];
-	if (!bin.eligible || bin.count >= MAX_FRAMES_PER_CLASS) return false;
+	if (bin.count >= bin.limit) return false;
 	const size_t bytes = bytes_for(object_slots(p_object->klass));
 	if (bytes > MAX_FRAME_BYTES - frame_bytes_) return false;
 	retire_object(p_object);

@@ -52,6 +52,41 @@ void reload(int p_new_value) {
 	if (!host.lines.empty()) CHECK_EQ(host.lines.back(), std::string(p_new_value == 5 ? "5" : "cancelled"));
 }
 
+void overlapping_groups() {
+	Compilation source;
+	source.add("Scene.as", R"(package { public class Scene {
+		public function Scene() { watch(); }
+		private async function value(n:int):int { await Task.delay(1); return n; }
+		private async function watch():void {
+			var a:Task.<int> = value(6);
+			var b:Task.<int> = value(8);
+			var list:Vector.<Task.<int>> = new <Task.<int>>[a, a, b];
+			var race:Task.<int> = Task.any(list);
+			var all:Task.<Vector.<int>> = Task.all(list);
+			var shared:Task.<Vector.<int>> = Task.all(new <Task.<int>>[b, a]);
+			var nested:Task.<Vector.<int>> = Task.all(new <Task.<int>>[race, a]);
+			trace(await race, (await all).join(","), (await shared).join(","), (await nested).join(","));
+		}
+	} })");
+	source.check();
+	ir::Module module;
+	CHECK(ir::lower(source, &module));
+	if (check::failures()) return;
+	Host host;
+	vm::Interpreter old(module, host), fresh(module, host);
+	CHECK(old.run_program());
+	CHECK(host.lines.empty());
+	{
+		vm::Reload moving(old, fresh);
+		CHECK(moving.tasks());
+		CHECK(moving.missing().empty());
+	}
+	host.time = 1001;
+	fresh.drain_tasks();
+	CHECK_EQ(host.lines.size(), size_t(1));
+	if (!host.lines.empty()) CHECK_EQ(host.lines.front(), std::string("0 6,6,8 8,6 0,6"));
+}
+
 void timer_after_idle() {
 	Host host;
 	auto module = build(5);
@@ -166,6 +201,7 @@ int main() {
 	reload(5);
 	reload(6);
 	timer_after_idle();
+	overlapping_groups();
 	reload_iterators(false);
 	reload_iterators(true);
 	deleted_producers();

@@ -99,7 +99,8 @@ Each interpreter owns the state of `Math.random()`. Generated C++ draws from its
   When hot reload remembers constructor arguments, each object has room for them after its own slots.
 - A generated async frame holds its own Task identity until the last reference disappears. After
   releasing its fields and unregistering failure traces, the heap may keep its empty memory block.
-  Each interpreter retains up to 32 blocks per frame class and 256 KiB across classes. Reuse starts
+  Each interpreter retains up to 32 blocks per frame class or 1,024 per plain Task class, with one
+  256 KiB cap across all classes. Reuse starts
   a new lifetime on the collector's young list and initializes every field to its AS3 default.
 - Untyped values use three low address bits for pointer kinds. On 64-bit targets one more bit records
   a tag in the top byte. On wasm32 that fourth bit belongs to the address.

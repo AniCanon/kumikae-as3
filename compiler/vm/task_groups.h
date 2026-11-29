@@ -25,10 +25,21 @@ class TaskGroups {
 		Object *group;
 		uint32_t index;
 	};
+	// The common case is one join observing a child. Only shared/duplicate children need a list.
+	struct Interests {
+		Interest first{};
+		std::vector<Interest> additional;
+		void add(Interest p_interest);
+		bool remove(Object *p_group);
+		template <class Visit> void each(Visit p_visit) const {
+			if (first.group) p_visit(first);
+			for (const auto &watch : additional) p_visit(watch);
+		}
+	};
 	Interpreter &vm_;
 	TaskScheduler &scheduler_;
 	std::unordered_map<Object *, Group> groups_;
-	std::unordered_map<Object *, std::vector<Interest>> interests_;
+	std::unordered_map<Object *, Interests> interests_;
 	std::deque<Object *> notifications_;
 	bool delivering_ = false;
 

@@ -99,7 +99,7 @@ private:
 	struct FrameBin {
 		Object *spare = nullptr;
 		uint16_t count = 0;
-		bool eligible = false;
+		uint16_t limit = 0;
 	};
 	std::vector<FrameBin> frame_bins_; // Empty for a program with no async frames.
 	size_t frame_bytes_ = 0;
