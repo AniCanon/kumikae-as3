@@ -32,6 +32,7 @@ Reload::Reload(Interpreter &p_from, Interpreter &p_to) :
 	}
 	// The new program does not start over: what ran at the start of the old one has run.
 	to_.started_ = from_.started_;
+	to_.random_state_ = from_.random_state_;
 	if (from_.constructions_) {
 		to_.remember_constructions(); // Before anything is made there.
 	}

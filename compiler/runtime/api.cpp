@@ -95,8 +95,8 @@ double math_max(Context *, double p_a, double p_b) {
 	return vm::math_max(p_a, p_b);
 }
 
-double math_random(Context *) {
-	return vm::math_random();
+double math_random(Context *c) {
+	return c->host->interpreter->math_random();
 }
 
 const Api *runtime_api() {

@@ -2185,6 +2185,32 @@ static void compile(const char *p_source, ir::Module *r_module, const char *p_fi
 	CHECK(ir::lower(compilation, r_module, ir::LowerMode::Library));
 }
 
+// A reload continues the same random stream. Drawing in the original must not advance its successor.
+static void test_random_isolation() {
+	ir::Module module;
+	compile("package { public class Dice { public function roll():Number { return Math.random(); } } }", &module, "Dice.as");
+	Recorder output;
+	vm::Interpreter running(module, output), fresh(module, output);
+	const uint32_t dice = class_named(module, "Dice");
+	vm::Object *first = running.construct(dice);
+	vm::Slot value{}, replay{};
+	CHECK(running.call_method(first, "roll", nullptr, 0, &value));
+	vm::Reload reload(running, fresh);
+	vm::Object *second = fresh.construct(dice);
+	bool same_stream = true;
+	bool in_range = true;
+	for (int i = 0; i < 1000; ++i) {
+		CHECK(running.call_method(first, "roll", nullptr, 0, &value));
+		CHECK(fresh.call_method(second, "roll", nullptr, 0, &replay));
+		same_stream &= value.d == replay.d;
+		in_range &= value.d >= 0 && value.d < 1;
+	}
+	CHECK(same_stream);
+	CHECK(in_range);
+	running.release_object(first);
+	fresh.release_object(second);
+}
+
 // Which classes changed code that runs once (a constructor, the field values it sets, `_ready`, and what
 // those call), so that a reload knows the running objects will not show it.
 static void test_run_once_changes() {
@@ -4956,6 +4982,7 @@ int main() {
 	test_statement_hook();
 	test_refused_program();
 	test_host_clock();
+	test_random_isolation();
 	test_json_script_object();
 	test_json_out_of_memory();
 	return check::finish();

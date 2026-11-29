@@ -59,6 +59,7 @@ private:
 
 	const ir::Module &module_;
 	Host host_;
+	uint64_t random_state_ = 0; // Seeded the first time this interpreter runs Math.random().
 	NamedSites named_sites_;
 	CountedLoops loops_{ module_ };
 	Heap heap_; // Who holds what, and the cycle collector (vm/heap.h). After the module: it reads the classes.
@@ -351,6 +352,8 @@ private:
 public:
 	Interpreter(const ir::Module &p_module, Host p_host);
 	~Interpreter();
+	// Shared by interpreted and generated Math.random() calls in this interpreter.
+	double math_random();
 	// Empties every static field and package variable: what they held is let go. For a host that is
 	// shutting down and must let go of the engine's objects while the engine can still free them.
 	void clear_globals();

@@ -1,5 +1,7 @@
+#include "interpreter.h"
 #include "numeric.h"
 
+#include <atomic>
 #include <chrono>
 #include <cmath>
 
@@ -78,16 +80,19 @@ double math_pow(double p_base, double p_power) {
 	return std::pow(p_base, p_power);
 }
 
-double math_random() {
+double Interpreter::math_random() {
 	// xorshift64*: small, quick, and good enough for a game's dice. Not for secrets.
-	static uint64_t state = 0;
-	if (state == 0) {
-		state = static_cast<uint64_t>(std::chrono::steady_clock::now().time_since_epoch().count()) | 1;
+	if (random_state_ == 0) {
+		// Two interpreters can take their first draw in the same clock tick. Offset each seed once.
+		static std::atomic<uint32_t> next_stream{ 0 };
+		const uint64_t stream = next_stream.fetch_add(1, std::memory_order_relaxed);
+		const auto ticks = std::chrono::steady_clock::now().time_since_epoch().count();
+		random_state_ = (static_cast<uint64_t>(ticks) + 2 * stream) | 1;
 	}
-	state ^= state >> 12;
-	state ^= state << 25;
-	state ^= state >> 27;
-	const uint64_t mixed = state * 0x2545F4914F6CDD1Dull;
+	random_state_ ^= random_state_ >> 12;
+	random_state_ ^= random_state_ << 25;
+	random_state_ ^= random_state_ >> 27;
+	const uint64_t mixed = random_state_ * 0x2545F4914F6CDD1Dull;
 	return static_cast<double>(mixed >> 11) * (1.0 / 9007199254740992.0); // 53 bits over 2^53.
 }
 

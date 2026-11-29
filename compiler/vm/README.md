@@ -65,6 +65,8 @@ A constant member name can keep four resolved receiver shapes at its instruction
 
 ## Rules
 
+Each interpreter owns the state of `Math.random()`. Generated C++ draws from its host interpreter's stream. A hot reload continues from the next draw.
+
 ### Speed
 
 - **Nothing is allocated for each instruction, and no text is built on the path that succeeds.**
