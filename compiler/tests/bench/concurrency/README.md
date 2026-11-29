@@ -26,3 +26,23 @@ Each process warms up three iterations and measures nine. The runner prints thei
 | ParallelSaxpy | Perform a parallel element-wise `y[i] = 2*x[i] + y[i]` over a million doubles. Input preparation happens outside the timed interval. |
 
 `EmptyFrame` provides a quiet-frame baseline alongside `PendingAwaits`. For both rows the runner also samples the entire Godot process's resident size using `ps`, before and after setup, and reports the difference in KiB. This includes runtime and allocator activity. It is a process measurement, so repeat it across fresh processes before drawing conclusions about the cost of each wait.
+
+## First release measurement
+
+On an Apple M5 Pro with 18 logical CPUs, Godot .NET 4.7.2 and .NET SDK 10.0.107, the initial concurrency implementation at `c55df545` produced the following times. Each cell is the median of three independent process medians, in **microseconds**. Each process ran three warmups and nine measured iterations. All 99 case/mode runs produced their expected checksums. Other activity on the host can change the timings.
+
+| Workload | C# | AS3 interpreter | AS3 native |
+|---|---:|---:|---:|
+| AwaitDone | 32 | 3,980 | 5,378 |
+| AwaitSignal | 14,440 | 1,718 | 1,498 |
+| AwaitChain | 2,949 | 4,214 | 3,677 |
+| EmptyFrame | 2 | 2 | 2 |
+| PendingAwaits | 2 | 24 | 25 |
+| Generator | 61 | 2,086 | 25 |
+| StreamItems | 524 | 5,171 | 3,800 |
+| SignalStream | 14,558 | 1,152 | 684 |
+| Jobs | 538 | 4,334 | 4,295 |
+| JobResult | 684 | 21,578 | 20,962 |
+| ParallelSaxpy | 402 | 20,434 | 23,105 |
+
+Adding 50,000 pending signal waits increased the process RSS by **22,768 KiB** for C#, **47,232 KiB** for the AS3 interpreter and **47,856 KiB** for AS3 native. The empty setup changed RSS by 16 KiB, 0 KiB and 0 KiB respectively. The Jobs case submitted all 1,000 requests to a four-lane AS3 worker pool. These runs measured submission through collection, without instrumenting individual thread occupancy.
