@@ -206,7 +206,9 @@ inline bool is_held(Kind p_kind) {
 	/* Open attaches a private interpreter to a new handle: handle, handler class, [reply, failure]. */ \
 	X(WorkerOpen, "RCA") \
 	/* Post copies the request and returns a uint ID. Drain delivers ready callbacks on the owner. */ \
-	X(WorkerPost, "RRR") X(WorkerDrain, "R--") X(WorkerClose, "R--")
+	X(WorkerPost, "RRR") X(WorkerDrain, "R--") X(WorkerClose, "R--") \
+	/* A continuation registers only when its child is still pending. Read rethrows at the await. */ \
+	X(TaskWait, "RRR") X(TaskRead, "rRR") X(TaskComplete, "Rr-") X(TaskFail, "RR-") X(TaskDelay, "RR-") X(TaskCancel, "R--")
 
 enum class Op : uint8_t {
 #define X(name, shape) name,
@@ -224,6 +226,7 @@ inline constexpr uint8_t OP_COUNT = 0
 inline bool first_is_read(Op p_op) {
 	switch (p_op) {
 		case Op::WorkerOpen: case Op::WorkerClose: case Op::WorkerDrain:
+		case Op::TaskComplete: case Op::TaskFail: case Op::TaskDelay: case Op::TaskCancel:
 		case Op::VecSet:
 		case Op::VecSetLength:
 		case Op::VecSetFixed:
