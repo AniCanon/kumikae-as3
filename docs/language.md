@@ -234,7 +234,13 @@ A failed job throws when you await it. In a `catch (error:Error)` block,
 `error.getStackTrace()` includes the originating AS3 frames and the awaits that propagated
 the error. A persistent worker passes its handler's failure stack directly to
 `onFailure(id, stack)`. Godot reports an unobserved task failure at its originating AS3
-source location.
+source location. Catching `Cancelled` stays cheap. Calling `getStackTrace()` on it formats the
+stack where cancellation is observed.
+
+For a standalone timer test, run `KAS3_NOW=0 kas3c run ClockProbe.as`. With no jobs or open
+worker mailboxes, the scheduler advances to each timer deadline immediately, so a test can await
+a minute of game time in one run. The variable also fixes the time read by `Date` in milliseconds
+since the Unix epoch.
 
 ### Fixed-length typed arrays
 
