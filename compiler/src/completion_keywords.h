@@ -25,6 +25,8 @@ inline constexpr Keyword KW_IMPORT{ TokenKind::KwImport, "Makes a definition or 
 
 inline constexpr Keyword KW_THIS{ TokenKind::KwThis, "The current instance of the class." };
 
+inline constexpr Keyword KW_YIELD{ "yield", "Produces one value and pauses until the next iteration." };
+
 inline constexpr Keyword IN_FUNCTION[] = {
 	KW_VAR,
 	KW_CONST,

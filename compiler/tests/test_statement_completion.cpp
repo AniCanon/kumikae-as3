@@ -72,7 +72,44 @@ static void test_layout_and_range() {
 	}
 }
 
+static void test_sequence_completion() {
+	const std::string sequence = "package { public class Player { function values():Sequence.<int> { ";
+	for (const auto &body : { "|", "yi|", "if (true) yi|", "yield 1; |",
+			"function nested():void {} yi|", "function nested():Sequence.<int> { yi| }" }) {
+		const auto offered = complete(sequence + body + TAIL);
+		const auto *item = offered.find("yield");
+		CHECK(item && item->is_keyword);
+	}
+	for (const auto &body : { "trace(yi|);", "return yi|;", "var n:int = yi|;", "function plain():void { yi| }" }) {
+		CHECK(!complete(sequence + body + TAIL).has("yield"));
+	}
+	CHECK(!complete(HEAD + "yi|" + TAIL).has("yield"));
+	CHECK(complete(HEAD + "function nested():Sequence.<int> { yi| }" + TAIL).has("yield"));
+
+	const std::string field = "package { public class Player { var values:Seq|; } }";
+	const auto offered = complete(field);
+	const auto *item = offered.find("Sequence");
+	CHECK(item && item->edit && !item->tab_stops.empty());
+	if (item && item->edit) {
+		CHECK_EQ(item->edit->text, std::string("Sequence.<*>"));
+	}
+	CHECK(complete(HEAD + "var nested:Vector.<Seq|>;" + TAIL).has("Sequence"));
+	CHECK(!complete(HEAD + "new Seq|();" + TAIL).has("Sequence"));
+	CHECK(!complete(HEAD + "trace(Seq|);" + TAIL).has("Sequence"));
+	CHECK(!complete("package { public class Player extends Seq| {} }").has("Sequence"));
+	CHECK(!complete("package { public class Player implements A, Seq| {} }").has("Sequence"));
+	CHECK(!complete("package { public interface Player extends A, Seq| {} }").has("Sequence"));
+	CHECK_EQ(apply_completion("package { public class Player { var xs:Seq|.<int>; } }", "Sequence"),
+			std::string("package { public class Player { var xs:Sequence.<int>; } }"));
+	CHECK_EQ(complete(field, "package other { public class Sequence {} }").count("Sequence"), size_t{ 2 });
+	const auto shadow = complete(field, "package { public class Sequence {} }");
+	const auto *ordinary = shadow.find("Sequence");
+	CHECK(ordinary && !ordinary->edit);
+	CHECK(!complete(sequence + "yi|" + TAIL, "package { public class Sequence {} }").has("yield"));
+}
+
 int main() {
+	test_sequence_completion();
 	test_blocks();
 	test_try_context();
 	test_layout_and_range();

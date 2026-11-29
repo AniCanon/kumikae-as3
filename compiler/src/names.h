@@ -278,7 +278,7 @@ public:
 	Context context_of(Unit &p_unit, bool p_in_block);
 	Context context_of(Symbol *p_class);
 	bool visible(const Symbol *p_definition, const Context &p_from) const;
-	Found lookup_package_level(const Context &p_from, std::string_view p_name) const;
+	Found lookup_package_level(const Context &p_from, std::string_view p_name, bool p_applied_type = false) const;
 	// A definition named by its package: `a.b` and `C`.
 	Found lookup_qualified(const Context &p_from, const std::string &p_package, std::string_view p_name) const;
 	// Resolves a written type, recording the reference and reporting what is wrong. Returns the class or

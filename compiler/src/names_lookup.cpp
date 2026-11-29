@@ -53,7 +53,7 @@ static void add_match(const Compilation &p_compilation, const Context &p_from, S
 //
 // A declaration file is different: its own package comes first, then its imports, then the top level, so that
 // a library's `Object` is the library's.
-Found Compilation::lookup_package_level(const Context &p_from, std::string_view p_name) const {
+Found Compilation::lookup_package_level(const Context &p_from, std::string_view p_name, bool p_applied_type) const {
 	Found found;
 	if (p_from.unit->is_builtin && (p_name == "float" || p_name == "byte")) {
 		found.first = builtin(p_name);
@@ -90,8 +90,12 @@ Found Compilation::lookup_package_level(const Context &p_from, std::string_view 
 			}
 		}
 	}
-	if (!found.first && !found.hidden && !found.suppressed && (p_name == "float" || p_name == "byte")) {
-		found.first = builtin(p_name);
+	if (!found.first && !found.hidden && !found.suppressed) {
+		if (p_name == "float" || p_name == "byte") {
+			found.first = builtin(p_name);
+		} else if (p_applied_type && p_name == "Sequence") {
+			found.first = sequence_;
+		}
 	}
 	return found;
 }
@@ -157,12 +161,8 @@ Symbol *Compilation::resolve_type(const Context &p_from, TypeRef *p_type) {
 		return element_;
 	}
 	std::string shown = dotted_name(p_type->name, p_type->name.count);
-	Found found = last == 0 ? lookup_package_level(p_from, p_type->name[0])
+	Found found = last == 0 ? lookup_package_level(p_from, p_type->name[0], p_type->form == TypeRef::Applied)
 							: lookup_qualified(p_from, dotted_name(p_type->name, last), p_type->name[last]);
-	if (!found.first && !found.hidden && !found.suppressed && last == 0 &&
-			p_type->form == TypeRef::Applied && p_type->name[0] == "Sequence") {
-		found.first = sequence_;
-	}
 	if (!found.first) {
 		if (found.hidden && last > 0) {
 			diagnostics.unresolved(p_type->offset, quoted(shown) + " is not public");
