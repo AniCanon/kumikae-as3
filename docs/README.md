@@ -5,6 +5,9 @@
 | [Using AS3 in Godot](godot.md) | How to set up a project, and how Godot's API, signals and values read in AS3 |
 | [The AS3 standard library](standard-library.md) | How to use collections, numbers, text, JSON, workers and parallel loops |
 | [The AS3 language](language.md) | Which AS3 the compiler accepts and runs, what it adds, and where it differs from Flash |
+| [Async, generators and streams](language.md#async-functions-and-streams) | How to await a Godot signal, collect tasks, cancel them and inspect their AS3 traces |
+| [Background work](standard-library.md#concurrency) | When to use a one-off job, a typed worker with an `onMessage` interface, or a parallel loop on desktop, mobile and Web |
+| [Editor completion](../editors/completion.md#concurrency) | How to complete async syntax, generic types, worker methods and imports |
 | [How it works](how-it-works.md) | How a script goes from an `.as` file to a running game |
 | [Performance](performance.md) | The numbers against Godot C#, and the techniques behind them |
 | [Hot reload](hot-reload.md) | What happens when you save a script while the game runs |

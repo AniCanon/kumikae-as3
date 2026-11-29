@@ -42,6 +42,29 @@ value has: the members of `Object`.
   imported. The item's description names the import. Accepting it adds the `import` line and completes the
   name in one undoable step.
 
+### Concurrency
+
+Inside an `async function`, type `aw` for `await`. A `Sequence.<T>` generator or an async
+`Stream.<T>` producer also offers `yield`. To consume a stream, complete `for each await`
+inside the enclosing async function.
+
+| Cursor position | What to look for |
+| --- | --- |
+| `import kumikae.concurrent.` | `AtomicInt`, `Parallel` and `Worker` |
+| `Task.` | `delay`, `run`, `all`, `any`, `results`, `workers` and `supportsWorkerType` |
+| `timer.` where `timer:Task` | `cancel` |
+| `worker.` where `worker:Worker.<int,String>` | `post` takes an `int` and returns a request ID. The list also offers `close` and `drain` |
+| `counter.` where `counter:AtomicInt` | `load`, `store`, `add` and `compareExchange` |
+
+When a class implements your worker interface, type `public function onM` in its body and select
+`onMessage` in Rider, IntelliJ IDEA or VS Code. The inserted method uses the interface’s parameter
+and return types. Selecting `Worker` in a type annotation supplies separate input and output type
+placeholders in editors that support snippets.
+
+In the Godot Script editor, import `kumikae.concurrent.Worker` before choosing a worker member.
+Rider, IntelliJ IDEA and VS Code can insert an import as part of a completion.
+[Typed worker example](../docs/standard-library.md#keep-a-worker-alive).
+
 ### Overrides
 
 Inside a class, type `override` to see the methods and properties you can override. Typing more narrows the

@@ -63,8 +63,18 @@ and `GodotDictionary`. Their declarations and calling conventions are in [Using 
 
 ## Concurrency
 
-`Task` is a top-level type. Import `Worker`, `Parallel` and `AtomicInt` from
-`kumikae.concurrent`. Godot types such as `Image` and `Color` stay in `godot`.
+`Task`, `Cancelled`, `Sequence` and `Stream` are top-level types. Import `Worker`, `Parallel`
+and `AtomicInt` from `kumikae.concurrent`. Godot types such as `Image` and `Color` stay in `godot`.
+
+| What your game needs | AS3 |
+| --- | --- |
+| Wait for a timer or signal and let the game continue drawing | `await Task.delay(seconds)` or `await signal` |
+| Compute one independent result off the main thread | `await Task.run(staticMethod, argument)` |
+| Keep state on a dedicated worker and send it typed messages over time | `Worker.<Input,Output>` and a handler that implements `onMessage` |
+| Finish independent numeric updates before the next line executes | `Parallel.each(count, body)` |
+
+An `async` method begins on the caller’s thread. Move expensive calculations into a job or a worker
+handler to keep the game responsive. [Waiting, streams and cancellation](language.md#async-functions-and-streams).
 
 ### Keep a worker alive
 
@@ -72,30 +82,46 @@ A `Worker.<Input,Output>` constructs one handler in a private execution context.
 interface with a public `onMessage(value:Input):Output` method and implement it in a class that
 can be constructed without arguments. The runtime calls that method once for each message, in order.
 
+Attach the following `ScoreCounter.as` to a Godot `Node`. Each call to `addPoints` sends a
+message to the same counter. The reply callback runs on the game thread.
+
 ```actionscript
 package {
+    import godot.Node;
     import kumikae.concurrent.Worker;
 
-    public class ScoreCounter {
-        private var worker:Worker.<int,int>;
+    public class ScoreCounter extends Node {
+        private var worker:Worker.<Points,int>;
 
-        public function start():void {
-            worker = new Worker.<int,int>(Counter, onReply, onFailure);
-            worker.post(4);  // Request 1
-            worker.post(3);  // Request 2
-            worker.close();
+        override public function _ready():void {
+            worker = new Worker.<Points,int>(Counter, onReply, onFailure);
+            addPoints(4);
+            addPoints(3);
+        }
+
+        public function addPoints(amount:int):uint {
+            return worker.post(new Points(amount));
         }
 
         private function onReply(id:uint, total:int):void { trace(id, total); }
         private function onFailure(id:uint, stack:String):void { trace(id, stack); }
+        override public function _exitTree():void { worker.close(); }
     }
 }
 
-interface CounterHandler { function onMessage(points:int):int; }
+class Points {
+    public var amount:int;
+    public function Points(amount:int) { this.amount = amount; }
+}
+
+interface CounterHandler { function onMessage(message:Points):int; }
 
 class Counter implements CounterHandler {
     private var total:int;
-    public function onMessage(points:int):int { return total += points; }
+    public function onMessage(message:Points):int {
+        total += message.amount;
+        return total;
+    }
 }
 ```
 
@@ -134,7 +160,7 @@ thread. In a game compiled to native code, a job whose entire call chain passes 
 worker checks runs as generated code in its own context. Persistent workers can also run generated
 code when their handler, constructor and static initialization paths pass these checks. Each
 worker keeps one handler instance across messages. Other jobs and handlers, including those in
-independent browser workers, execute in the isolated interpreter. The desktop Godot calls available to workers are
+independent browser workers, execute in the isolated interpreter. The native Godot calls available to workers are
 listed below.
 
 On a same-memory native target, a job can take the storage of a large numeric vector at its last
@@ -195,14 +221,14 @@ Godot's supported packed values are `PackedByteArray`, `PackedInt32Array`, `Pack
 `PackedFloat32Array`, `PackedFloat64Array`, `PackedStringArray`, `PackedVector2Array`,
 `PackedVector3Array`, `PackedVector4Array` and `PackedColorArray`. AS3 code imports their
 classes from `godot`.
-A desktop worker can construct vectors and colors, access their components, and call `length()` on
+A native Godot worker can construct vectors and colors, access their components, and call `length()` on
 `Vector2` and `Vector3`. Packed arrays can be constructed, read and updated in a worker. A job can
 build a private `AStar2D` graph with `addPoint` and `connectPoints` and return `getIDPath` or
 `getPointPath` as a packed array. A `Task.run` parameter declared as a Godot reference object, including `Image` or `AStar2D`,
 fails the type check. A reference hidden inside an `Array` or `Object` raises an error when
 the caller submits the job.
 
-Desktop jobs can use these engine services.
+Native Godot jobs can use these engine services.
 
 | Service | Available calls |
 |---|---|

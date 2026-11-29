@@ -165,6 +165,36 @@ starts detached work. Godot cancels an attached script’s waiting tasks when it
 | `await signal` | Resumes with the signal payload. A signal with no arguments gives `null` when read dynamically, one gives the argument, and several give an `Array`. |
 | `signal.stream(n)` | A stream of emissions. A positive capacity keeps the most recent `n` buffered emissions. The default FIFO reports overflow at 65,536 buffered emissions. |
 
+Start both jobs before awaiting the group to give the pool two independent pieces of work.
+The position of each result matches the input task’s position.
+
+```actionscript
+private static function square(value:int):int { return value * value; }
+
+private async function collectScores():void {
+    var jobs:Vector.<Task.<int>> = new <Task.<int>>[Task.run(square, 3), Task.run(square, 4)];
+    var scores:Vector.<int> = await Task.all(jobs);
+    trace(scores[0], scores[1]); // 9 16
+}
+```
+
+Use a typed catch when cancellation is a normal outcome. `Cancelled` is a separate AS3 type.
+Cleanup in `finally` runs on both cancellation and ordinary completion.
+
+```actionscript
+private async function watch(delay:Task):void {
+    try { await delay; }
+    catch (stopped:Cancelled) { trace("stopped"); }
+    finally { trace("finished"); }
+}
+
+private function stopTimer():void {
+    var delay:Task = Task.delay(10);
+    watch(delay);
+    delay.cancel();
+}
+```
+
 A one-shot signal emitted on the owning thread resumes its awaiters inline. An emission from
 another thread reaches them on the owner during a game frame. Data from Godot’s API supplies the
 payload type for statically known signals. A stream starts listening on its first read.
@@ -177,53 +207,14 @@ private async function watchDoor(gate:Area2D):void {
 
 ### Persistent typed workers
 
-Import `kumikae.concurrent.Worker` when a game needs a dedicated message handler that retains state.
-Define the message contract as an ordinary AS3 interface. The runtime constructs the handler once and
-calls its `onMessage` method for each request in order.
+A `Worker.<Input,Output>` keeps one handler alive across messages. The handler implements an
+ordinary AS3 interface with a public `onMessage(input:Input):Output` method. `worker.post(input)`
+returns a request ID. The worker processes messages in arrival order and delivers a reply or an AS3
+error trace to the owner for each request. The owner can continue drawing while it waits.
 
-```actionscript
-package {
-    import kumikae.concurrent.Worker;
-
-    public class Scores {
-        private var worker:Worker.<int,int>;
-
-        public function start():void {
-            worker = new Worker.<int,int>(Counter, onReply, onFailure);
-            worker.post(3);   // request 1, reply 3
-            worker.post(5);   // request 2, reply 8
-        }
-
-        private function onReply(id:uint, total:int):void { trace(id, total); }
-        private function onFailure(id:uint, stack:String):void { trace(id, stack); }
-        public function finish():void { worker.close(); }
-    }
-}
-
-interface ICounter { function onMessage(amount:int):int; }
-class Counter implements ICounter {
-    private var total:int;
-    public function onMessage(amount:int):int { total += amount; return total; }
-}
-```
-
-`post` returns the request ID immediately. Messages and replies cross heaps as snapshots. Repeated
-references within one snapshot retain their identity. A thrown handler error goes to the failure
-callback with that ID and the AS3 stack. The next request can still use the same handler.
-`close()` rejects new posts and lets accepted requests finish. Godot delivers callbacks on the
-owner thread during the game frame. A standalone host can call `drain()` to deliver ready replies.
-
-The editor and `kas3c check` diagnose access to mutable globals, scene nodes and unsupported
-Godot operations in a handler or job, including through statically known helper calls. A desktop
-worker can call the listed CPU services, such as `Time.getTicksUsec()`. The isolated host checks
-calls made through dynamically typed values at runtime.
-
-The desktop extension hosts the worker on a native thread. A Web export with GDExtension support
-and thread support turned off uses a dedicated browser Worker with its own Wasm instance. The
-exporter packs the matching `bin/web/kas3_worker.js` when the game's compiled program uses workers.
-This path runs without cross-origin isolation. The package also supplies `Parallel.each` for
-indexed loops and `AtomicInt` for counters shared on native targets and cross-origin-isolated Web pages. Execution modes, transferable values
-and the supported Godot image operations are listed in the [standard library](standard-library.md).
+The complete Godot scene example uses a custom `Points` message, a stateful handler and two
+callbacks. The same guide explains which values can cross a worker boundary and how to check a Web
+export’s capabilities. [Worker example and platform support](standard-library.md#keep-a-worker-alive).
 
 ### Inspect waiting tasks and failures
 
