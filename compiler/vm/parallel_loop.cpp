@@ -1,4 +1,5 @@
 #include "parallel_loop.h"
+#include "parallel_numbers.h"
 
 #include "interpreter.h"
 #include "thread_handle.h"
@@ -15,6 +16,7 @@ namespace {
 
 struct Range {
 	const ParallelCapture &environment;
+	const std::optional<ParallelNumbers> &numbers;
 	uint32_t function;
 	int32_t count;
 	int32_t chunk;
@@ -41,8 +43,8 @@ public:
 	void run(Range &p_range) {
 		const auto &fn = vm_.module().functions[p_range.function];
 		Slot args[2], result;
-		args[0].p = restore_environment(vm_.heap(), p_range.environment);
-		if (p_range.environment.klass != ir::NONE && !args[0].p) {
+		args[0].p = p_range.numbers ? nullptr : restore_environment(vm_.heap(), p_range.environment);
+		if (!p_range.numbers && p_range.environment.klass != ir::NONE && !args[0].p) {
 			p_range.fail("Could not copy the parallel closure's environment.");
 			return;
 		}
@@ -52,6 +54,10 @@ public:
 			const int64_t start = p_range.next.fetch_add(p_range.chunk, std::memory_order_relaxed);
 			if (start >= p_range.count) break;
 			const auto end = std::min<int64_t>(p_range.count, start + p_range.chunk);
+			if (p_range.numbers) {
+				p_range.numbers->run(static_cast<uint32_t>(start), static_cast<uint32_t>(end));
+				continue;
+			}
 			for (int64_t i = start; i < end; ++i) {
 				args[1].i = static_cast<int32_t>(i);
 				vm_.set_parallel_index(args[1].i);
@@ -122,7 +128,8 @@ ParallelLoop::ParallelLoop(const ir::Module &p_module, uint32_t p_timeout) : tea
 ParallelLoop::~ParallelLoop() = default;
 
 std::string ParallelLoop::run(uint32_t p_function, int32_t p_count, const ParallelCapture &p_environment) {
-	Range range{ p_environment, p_function, p_count, p_count, 0, false, {} };
+	auto numbers = ParallelNumbers::prepare(team_->module, team_->module.functions[p_function], p_environment, p_count);
+	Range range{ p_environment, numbers, p_function, p_count, p_count, 0, false, {} };
 #if !defined(__EMSCRIPTEN__)
 	if (p_count > 1 && team_->threads.empty()) team_->start();
 	if (!team_->threads.empty()) {

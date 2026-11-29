@@ -35,6 +35,7 @@ A constant member name can keep four resolved receiver shapes at its instruction
 |---|---|
 | `interpreter.h`, `interpreter.cpp`, `interpreter_records.h` | Frames, calls, and the public entry points |
 | `interpreter_library` | The standard library's callbacks into the interpreter |
+| `parallel_loop`, `parallel_capture`, `parallel_numbers` | Parallel worker lanes, captured vector views and block execution for checked same-index arithmetic on Number vectors |
 | `interpreter_run.cpp` | The loop: one case for each operation |
 | `interpreter_errors.cpp`, `interpreter_time_limit.cpp` | Raising and catching errors, stack traces, and the time limit (Error #1502) |
 | `interpreter_host.cpp`, `interpreter_godot_refuses.cpp` | Requests to the engine, and the checks made before one |
