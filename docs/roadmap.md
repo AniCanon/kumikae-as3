@@ -95,8 +95,7 @@ state of the project changes.
 1. **Run signed native builds on iOS and Android hardware, and extend native export to Windows and Linux.**
 2. **Hot reload for native code.**
 3. **Godot's larger values inline:** `Vector3`, `Color` and the rest in vectors, fields and parameters.
-4. **Concurrency performance.** Reduce the cost of tiny jobs, immediately yielding streams, and
-   memory per waiting task. Measure cold worker startup and frame gaps under contention on more
+4. **Concurrency performance.** Reduce the cost of tiny jobs and memory per waiting task. Measure cold worker startup and frame gaps under contention on more
    devices. The [release benchmarks](../compiler/tests/bench/concurrency/README.md) cover
    steady-state Web delivery and paired desktop C# workloads.
 5. **A restart action in the IDE,** to go with hot reload.

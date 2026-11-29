@@ -57,6 +57,18 @@ stored for later still use the full task representation.
 
 The checked block implementation for straight-line `Parallel.each` arithmetic reduced ParallelSaxpy to **373 µs** in the interpreter and **353 µs** in native AS3. C# measured **450 µs** in the same three-run comparison. The AS3 fast path requires full-length Number vectors, an unchanged index and operations it can execute across independent elements. Other callbacks retain the worker interpreter's ordinary range checks and error locations.
 
+## Immediately yielding streams
+
+A stream body with no suspension sites runs its next step synchronously. Consecutive successful
+reads reuse the same fulfilled Boolean task. A fulfilled await reads its typed result directly
+when the caller has no pending cancellation. Failed reads retain their own task and AS3 error.
+
+In four alternating pairs of macOS Godot 4.7.2 release exports, each process ran three warmups and
+nine measured samples of the 20,000-item `StreamItems` case. The median of the four process
+medians fell from **3,508 to 92 µs** in generated AS3 and from **5,115.5 to 3,384 µs** in the
+interpreter. C# measured 515.5 and 510.5 µs in the corresponding exports. Each run checked the sum
+of 199,990,000.
+
 ## Worker vector initialization
 
 The JobResult worker initializes a million doubles with `data[i] = i`. The original worker spent its

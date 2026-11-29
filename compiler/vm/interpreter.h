@@ -467,8 +467,7 @@ public:
 	bool in_call() const { return entries_ > 0; } // A call from outside is in progress, the interpreter's or native code's.
 	void report_native(NativeError p_error);
 
-	// The cycle collector (vm/collector.h), which frees objects that refer to each other in a loop. A host
-	// that keeps the interpreter calls collect_step() often (Godot's side, once a frame) with a budget of
+	// The host calls the cycle collector (vm/collector.h) once a frame with a budget of
 	// work, about as many objects and references to look at; it does nothing while a call from outside is
 	// in progress. True if a collection ended. collect() makes a whole collection at once: between calls, or
 	// at a statement (from the statement hook). When the interpreter goes, it collects once more.

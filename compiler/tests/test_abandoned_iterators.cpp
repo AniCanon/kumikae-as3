@@ -1,4 +1,5 @@
 #include "builtins.h"
+#include "async_protocol.h"
 #include "check.h"
 #include "interpreter.h"
 #include "lower.h"
@@ -71,6 +72,24 @@ void drop_at(const ir::Module &p_module, const char *p_method, int p_reads, bool
 	vm.release_object(producer);
 }
 
+void immediate_pulls(const ir::Module &p_module) {
+	Host host;
+	vm::Interpreter vm(p_module, host);
+	auto *owner = vm.construct(p_module.entry_class);
+	vm::Slot stream{}, one{}, two{}, end{};
+	CHECK(vm.call_method(owner, "items", nullptr, 0, &stream));
+	const auto method = p_module.classes[static_cast<vm::Object *>(stream.p)->klass].methods[0];
+	CHECK(vm.call_function(method, &stream, 1, &one));
+	CHECK(vm.call_function(method, &stream, 1, &two));
+	CHECK(one.p == two.p); // Both reads were ready, with their own ownership of the same immutable result.
+	CHECK(vm.call_function(method, &stream, 1, &end));
+	CHECK(end.p != one.p);
+	CHECK(vm::own_field(static_cast<vm::Object *>(one.p), ir::async_protocol::RESULT).b);
+	CHECK(!vm::own_field(static_cast<vm::Object *>(end.p), ir::async_protocol::RESULT).b);
+	for (auto value : { one, two, end, stream }) vm.discard(ir::Kind::Obj, value);
+	vm.release_object(owner);
+}
+
 void reload_cleanup(const ir::Module &p_module) {
 	Host host;
 	vm::Interpreter before(p_module, host), after(p_module, host);
@@ -138,6 +157,7 @@ int main() {
 	}
 	drop_at(plain, "delayed", 1, false, false);
 	drop_at(owned, "items", 1, false, true);
+	immediate_pulls(plain);
 	reload_cleanup(plain);
 	no_cleanup(plain);
 	cycle(plain);

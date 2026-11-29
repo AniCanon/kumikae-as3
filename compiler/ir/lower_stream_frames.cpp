@@ -5,6 +5,8 @@
 #include "lower_streams.h"
 #include "lower_task_frames.h"
 
+#include <algorithm>
+
 namespace kas3 {
 namespace ir {
 
@@ -63,14 +65,26 @@ uint32_t step(Code &c, uint32_t p_function, bool p_close) {
 	return task;
 }
 
-Function advance(Module &p_module, uint32_t p_stream, uint32_t p_step) {
+Function advance(Module &p_module, uint32_t p_stream, uint32_t p_step, bool p_immediate) {
 	Function f = method(p_module, p_stream, p_step, false);
 	Code c{ f, f.position };
 	const auto &fields = p_module.classes[p_stream].fields;
 	if (fields.back().name == "$ownerScript") {
+		const uint32_t state = c.reg(Kind::I32);
+		const uint32_t started = c.reg(Kind::Bool);
+		const auto base = p_module.classes[p_stream].base;
+		c.emit(Op::GetField, state, 0, static_cast<uint32_t>(p_module.classes[base].fields.size()));
+		c.emit(Op::I32ToBool, started, state);
+		const uint32_t known = c.emit(Op::JumpIf, started);
 		const uint32_t owner = c.reg(Kind::Obj);
 		c.emit(Op::GetField, owner, 0, static_cast<uint32_t>(fields.size() - 1));
 		c.emit(Op::StreamOwn, 0, owner);
+		f.code[known].b = c.pc();
+	}
+	if (p_immediate) {
+		const uint32_t result = step(c, p_step, false);
+		c.emit(Op::Return, result);
+		return f;
 	}
 	const auto active = pending(c);
 	// Two outstanding reads could otherwise both observe the same current field.
@@ -126,19 +140,76 @@ Function close(Module &p_module, uint32_t p_stream, uint32_t p_step, Awaits &r_p
 	return f;
 }
 
+// A producer that always yields synchronously can share its last completed Boolean task.
+// Its AS3 body still runs once per pull, and an exception still produces a fresh failed task.
+Function ready_pull(const Function &p_body, uint32_t p_step, uint32_t p_task) {
+	Function f;
+	f.name = p_body.name;
+	f.file = p_body.file;
+	f.position = p_body.position;
+	f.is_static = true;
+	f.parameters = f.required = 2;
+	f.parameter_classes = p_body.parameter_classes;
+	f.registers = { Kind::Obj, Kind::Bool };
+	f.result = Kind::Obj;
+	f.argument_lists = { { 0, 1 } };
+	Code c{ f, f.position };
+	const uint32_t more = c.reg(Kind::Bool);
+	const uint32_t task = c.reg(Kind::Obj);
+	const uint32_t matches = c.reg(Kind::Bool);
+	const uint32_t status = c.reg(Kind::I32);
+	const uint32_t compare = c.reg(Kind::I32);
+	Handler handler;
+	handler.start = c.pc();
+	c.emit(Op::Call, more, p_step, 0);
+	handler.end = c.pc();
+	c.emit(Op::GetField, task, 0, Streams::ACTIVE);
+	c.emit(Op::ObjToBool, matches, task);
+	const uint32_t empty = c.emit(Op::JumpIfNot, matches);
+	c.emit(Op::GetField, status, task, async_protocol::STATUS);
+	const uint32_t failed = frames::none_again(c, status, compare, matches, async_protocol::FULFILLED);
+	c.emit(Op::GetField, matches, task, async_protocol::RESULT);
+	c.emit(Op::EqBool, matches, matches, more);
+	const uint32_t same = c.emit(Op::JumpIf, matches);
+	f.code[empty].b = f.code[failed].b = c.pc();
+	c.emit(Op::New, task, p_task);
+	c.emit(Op::TaskComplete, task, more);
+	f.code[same].b = c.pc();
+	c.emit(Op::Return, task);
+	handler.target = c.pc();
+	handler.reg = c.reg(Kind::Any);
+	f.handlers.push_back(handler);
+	c.emit(Op::New, task, p_task);
+	c.emit(Op::TaskFail, task, handler.reg);
+	c.emit(Op::Return, task);
+	return f;
+}
+
 } // namespace
 
 void stream_entries(Module &p_module, uint32_t p_stream, uint32_t p_step, uint32_t p_pull_task, uint32_t p_close_task,
 		const Awaits &p_awaits) {
 	Awaits closes;
-	p_module.functions.push_back(advance(p_module, p_stream, p_step));
+	// A directly awaited scalar leaf may have no suspension sites but still checks its parent for cancellation.
+	const auto &body = p_module.functions[p_step];
+	const bool immediate = p_awaits.empty() && std::none_of(body.code.begin(), body.code.end(), [](const Instruction &in) {
+		return in.op == Op::TaskRead || (in.op == Op::GetField && in.c == NONE);
+	});
+	p_module.functions.push_back(advance(p_module, p_stream, p_step, immediate));
 	const uint32_t close_index = static_cast<uint32_t>(p_module.functions.size());
 	p_module.functions.push_back(close(p_module, p_stream, p_step, closes));
 	Awaits shifted;
 	for (const auto &[pending, read] : p_awaits) {
 		shifted.emplace_back(pending + 1, read + 1); // The generator dispatch jump precedes its original body.
 	}
-	make_task_frame(p_module, p_step, p_pull_task, shifted, "");
+	if (immediate) {
+		Function sync = std::move(p_module.functions[p_step]);
+		p_module.functions[p_step] = ready_pull(sync, static_cast<uint32_t>(p_module.functions.size()), p_pull_task);
+		sync.name += "$yield";
+		p_module.functions.push_back(std::move(sync));
+	} else {
+		make_task_frame(p_module, p_step, p_pull_task, shifted, "");
+	}
 	make_task_frame(p_module, close_index, p_close_task, closes, "");
 }
 

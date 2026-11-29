@@ -143,6 +143,24 @@ uint32_t Tasks::wait(uint32_t child, const Type *p_result, uint32_t p_position) 
 	l_.kind_of(p_result, &kind);
 	const uint32_t value = kind == Kind::Void ? NONE : l_.engine_reg(kind, p_result);
 	const uint32_t ready = l_.reg(Kind::Bool);
+	// A fulfilled child's typed result is already in its frame. Pending, failed and cancelled
+	// awaits use the scheduler path below, which also owns the diagnostic for a null Task.
+	l_.emit(Op::ObjToBool, p_position, ready, child);
+	const uint32_t absent = l_.emit(Op::JumpIfNot, p_position, ready);
+	const uint32_t status = l_.reg(Kind::I32);
+	const uint32_t expected = l_.reg(Kind::I32);
+	l_.emit(Op::GetField, p_position, status, child, async_protocol::STATUS);
+	l_.emit(Op::ConstI32, p_position, expected, async_protocol::FULFILLED);
+	l_.emit(Op::BitXor, p_position, status, status, expected);
+	l_.emit(Op::I32ToBool, p_position, ready, status);
+	const uint32_t unfinished = l_.emit(Op::JumpIf, p_position, ready);
+	const uint32_t flag = l_.reg(Kind::I64);
+	l_.emit(Op::GetField, p_position, flag, child, NONE); // Rewritten to the running frame's cancellation flag.
+	l_.emit(Op::I64ToBool, p_position, ready, flag);
+	const uint32_t cancelled = l_.emit(Op::JumpIf, p_position, ready);
+	if (value != NONE) l_.emit(Op::GetField, p_position, value, child, async_protocol::RESULT);
+	const uint32_t fulfilled = l_.emit(Op::Jump, p_position);
+	for (auto branch : { absent, unfinished, cancelled }) l_.patch(branch, l_.here());
 	// The transform replaces the second operand with the running frame after source registers are shifted.
 	l_.emit(Op::TaskWait, p_position, ready, child, child);
 	const uint32_t immediate = l_.emit(Op::JumpIf, p_position, ready, 0);
@@ -150,6 +168,7 @@ uint32_t Tasks::wait(uint32_t child, const Type *p_result, uint32_t p_position) 
 	l_.patch(immediate, l_.here());
 	l_.awaits_.emplace_back(pending, l_.here());
 	l_.emit(Op::TaskRead, p_position, value, child, child);
+	l_.patch(fulfilled, l_.here());
 	return value == NONE ? 0 : value;
 }
 
