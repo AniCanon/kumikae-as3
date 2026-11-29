@@ -12,8 +12,14 @@
 namespace kas3 {
 namespace vm {
 
+class Interpreter;
+
 struct EngineSource {
 	virtual ~EngineSource() {}
+	// Settle this task on the interpreter's thread when the signal emits. The host drops the
+	// connection on cancellation or disconnect, before it can call back into a destroyed interpreter.
+	[[nodiscard]] virtual bool await_signal(Interpreter &, Object *, void *) { return false; }
+	virtual void drop_signal_wait(Object *) {}
 	// A new value of one of Godot's value types, or (with no arguments) a new object of one of its classes.
 	[[nodiscard]] virtual void *construct(std::string_view p_type, const Argument *p_arguments, size_t p_count, std::string *r_error) = 0;
 	// `new` of a script class that extends one of Godot's classes: a new object of that Godot class, with the
