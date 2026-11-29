@@ -102,7 +102,9 @@ state of the project changes.
    and time through delivery of the result. A worker failure should identify the request and keep
    the AS3 stack from the worker. [Sequence syntax](language.md#checking-sequence-generators).
 5. **A restart action in the IDE,** to go with hot reload.
-6. **Debugger:** breakpoints and stepping from Rider, in the editor and on a device.
+6. **Debugger.** Set breakpoints and step from Rider, in the editor and on a device. For a suspended
+   call, inspect its locals and step to the line reached after `yield` or `await`. When a worker
+   fails, show its AS3 stack and the site that submitted the request.
 7. **Windows and Linux.** Neither has been built or run.
 8. **Consoles.** Console support lives in a separate repository, because console SDKs are confidential.
 
