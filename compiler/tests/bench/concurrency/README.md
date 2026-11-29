@@ -77,7 +77,10 @@ establish a repeatable regression in those scenes.
 The raw source check covers 944 combinations of pre-existing programs and C++ output modes.
 Against release `29820399`, eight comparisons differ in one program fingerprint each. The two
 affected Godot fixtures use constants whose source location now points to the AS3 expression.
-Against the same release with that independent location fix, all 4,688 generated files match.
+For example, moving a constant expression four columns within one line leaves its native
+instructions and line numbers unchanged. The module fingerprint distinguishes the two AS3 source
+maps so Godot can reject a library built for the previous map. Against the same release with that
+independent location fix, all 4,688 generated files match.
 The [compiler test guide](../../README.md) includes the offline comparison command.
 
 ## First release measurement
