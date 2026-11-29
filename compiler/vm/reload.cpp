@@ -243,9 +243,11 @@ Object *Reload::object(Object *p_old) {
 	}
 	auto named = classes_.find(old_class.name);
 	const bool changed_task = named == classes_.end() && old_class.name.compare(0, 6, "$task:") == 0 && old_class.base != ir::NONE;
-	if (changed_task) named = classes_.find(from_.module_.classes[old_class.base].name);
+	const bool changed_iterator = named == classes_.end() && old_class.base != ir::NONE &&
+			(old_class.name.find("$sequence:") == 0 || old_class.name.find("$stream:") == 0);
+	if (changed_task || changed_iterator) named = classes_.find(from_.module_.classes[old_class.base].name);
 	if (named == classes_.end()) {
-		return lost(changed_task ? old_class.base : p_old->klass);
+		return lost(changed_task || changed_iterator ? old_class.base : p_old->klass);
 	}
 	const ir::Class &new_class = to_.module_.classes[named->second];
 	if (old_class.table || new_class.table) {
@@ -285,6 +287,13 @@ Object *Reload::object(Object *p_old) {
 	// Before its fields: an object it refers to may refer back.
 	moved_.emplace(p_old, fresh);
 	retain(fresh);
+	if (changed_iterator) {
+		// Its nominal advance/close methods describe an exhausted iterator. The old producer can no
+		// longer execute; an outstanding asynchronous pull is independently migrated as Cancelled.
+		changed_tasks_.push_back(old_class.name.substr(old_class.name.find(':') + 1,
+				old_class.name.rfind('#') - old_class.name.find(':') - 1));
+		return fresh;
+	}
 	carry_fields(p_old, fresh);
 	if (changed_task && own_field(fresh, ir::async_protocol::STATUS).i == ir::async_protocol::PENDING) {
 		own_field(fresh, ir::async_protocol::STATUS).i = ir::async_protocol::FAILED;
@@ -459,94 +468,6 @@ std::vector<uint8_t> Reload::reached(const Interpreter &p_program, const std::ve
 		each_held(module.classes[object->klass], object, visit);
 	}
 	return classes;
-}
-
-namespace {
-
-bool library_container(const ir::Class &p_class) {
-	return (p_class.element != Kind::Void || p_class.table) && p_class.fields.empty() && p_class.methods.empty() &&
-			p_class.base == ir::NONE && p_class.constructor == ir::NONE;
-}
-
-uint32_t keep_engine_type(const ir::EngineName &p_type, ir::Module &p_new) {
-	for (uint32_t i = 0; i < p_new.engine_names.size(); ++i) {
-		if (p_new.engine_names[i].key == p_type.key) {
-			return i;
-		}
-	}
-	p_new.engine_names.push_back(p_type);
-	return static_cast<uint32_t>(p_new.engine_names.size() - 1);
-}
-
-} // namespace
-
-bool Reload::keep_containers(const ir::Module &p_old, const std::vector<uint8_t> &p_live, ir::Module *r_new) {
-	std::unordered_map<std::string, uint32_t> named;
-	for (uint32_t i = 0; i < r_new->classes.size(); ++i) {
-		named.emplace(r_new->classes[i].name, i);
-	}
-	// A source edit can remove the last declaration returning a given Task type. Values of it
-	// still held by live code keep the result/error layout; none resumes the removed frame body.
-	bool added_task = false;
-	for (uint32_t i = 0; i < p_live.size(); ++i) {
-		const ir::Class &before = p_old.classes[i];
-		if (!p_live[i] || before.base != ir::NONE || before.fields.size() <= ir::async_protocol::ERROR ||
-				before.fields[0].name != "$status" || named.count(before.name)) continue;
-		ir::Class base;
-		base.name = before.name;
-		base.fields = before.fields;
-		for (auto &field : base.fields) {
-			if (field.klass == ir::NONE) continue;
-			const auto target = named.find(p_old.classes[field.klass].name);
-			field.klass = target == named.end() ? ir::NONE : target->second;
-		}
-		named.emplace(base.name, static_cast<uint32_t>(r_new->classes.size()));
-		r_new->classes.push_back(std::move(base));
-		added_task = true;
-	}
-	std::vector<uint8_t> needed(p_old.classes.size());
-	std::vector<uint32_t> pending;
-	for (uint32_t i = 0; i < p_live.size() && i < needed.size(); ++i) {
-		// An empty nested collection still checks the type of a future write.
-		uint32_t id = i;
-		while (p_live[i] && id < needed.size() && !needed[id] && library_container(p_old.classes[id])) {
-			needed[id] = 1;
-			pending.push_back(id);
-			const ir::Class &klass = p_old.classes[id];
-			id = klass.element == Kind::Obj ? klass.element_check : ir::NONE;
-		}
-	}
-	const size_t initial = named.size();
-	size_t previous;
-	do {
-		previous = named.size();
-		for (uint32_t id : pending) {
-			const ir::Class &klass = p_old.classes[id];
-			if (named.count(klass.name)) {
-				continue;
-			}
-			uint32_t check = klass.element_check;
-			if (klass.element == Kind::Obj && check != ir::NONE) {
-				const auto target = named.find(p_old.classes[check].name);
-				if (target == named.end()) {
-					continue; // A missing script class cannot be recreated. A nested container may be added this round.
-				}
-				check = target->second;
-			} else if (ir::is_engine(klass.element) && check != ir::NONE) {
-				check = keep_engine_type(p_old.engine_names[check], *r_new);
-			}
-			const uint32_t index = static_cast<uint32_t>(r_new->classes.size());
-			named.emplace(klass.name, index);
-			r_new->classes.push_back(klass);
-			r_new->classes.back().element_check = check;
-			uint32_t *known = klass.array ? &r_new->array_class : klass.dictionary ? &r_new->dictionary_class
-					: klass.table ? &r_new->object_class : nullptr;
-			if (known && *known == ir::NONE) {
-				*known = index;
-			}
-		}
-	} while (named.size() != previous);
-	return added_task || named.size() != initial;
 }
 
 uint32_t Reload::function(uint32_t p_old) const {

@@ -52,7 +52,8 @@ bool Reload::tasks() {
 		auto *scope = borrow(parent);
 		if (!child || !scope || own_field(child, STATUS).i != PENDING) continue;
 		const auto &type = to_.module_.classes[scope->klass];
-		if (type.name.find("$stream:") == 0 || own_field(scope, STATUS).i == PENDING) fresh.child(scope, child);
+		const bool stream = from_.module_.classes[parent->klass].name.find("$stream:") == 0;
+		if (stream ? type.name.find("$stream:") == 0 : own_field(scope, STATUS).i == PENDING) fresh.child(scope, child);
 		else fresh.cancel(child); // An edited async body became a settled Cancelled task.
 	}
 	auto &groups = fresh.groups_;
@@ -74,7 +75,7 @@ bool Reload::tasks() {
 	for (auto *child : completed) groups.notify(child);
 	for (const auto &[stream, owner] : old.streams_.owners_) {
 		auto *target = borrow(stream);
-		if (target) fresh.streams_.own(target, borrow(owner));
+		if (target && to_.module_.classes[target->klass].name.find("Stream.<") != 0) fresh.streams_.own(target, borrow(owner));
 	}
 	for (const auto &[original, watches] : old.streams_.interests_) {
 		auto *child = borrow(original);
