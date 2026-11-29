@@ -451,6 +451,7 @@ bool Interpreter::start() {
 		return false;
 	}
 	started_ = true;
+	if (isolated_) return true; // Package initializers belong to the main program.
 	bool ok = true;
 	for (uint32_t initializer : module_.initializers) {
 		ok = ok && call(initializer, nullptr, 0);

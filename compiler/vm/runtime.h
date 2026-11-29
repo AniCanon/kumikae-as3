@@ -196,7 +196,7 @@ constexpr std::string_view OUT_OF_MEMORY = "Error #1000: The system is out of me
 void fail_allocations(uint32_t p_count);
 bool allocation_fails(); // True, and one fewer to fail, while any are still to fail.
 
-// How many strings and objects are alive, for finding leaks.
+// How many strings and objects are alive on this thread, for finding leaks in its own heaps.
 size_t live_strings();
 size_t live_objects();
 

@@ -92,6 +92,7 @@ void Project::before_shutdown() {
 	free_instances_freed_elsewhere();
 	free_detached();
 	if (program && program->valid()) {
+		program->interpreter().stop_workers();
 		release_listeners();
 		program->interpreter().clear_globals();
 		program->interpreter().collect(); // Loops holding Godot's objects go while Godot can free them.
@@ -393,6 +394,10 @@ bool Project::reload_with_errors(std::string *r_errors) {
 		if (r_errors) {
 			*r_errors = "cannot reload while a script is running";
 		}
+		return false;
+	}
+	if (program && program->valid_ && program->interpreter().has_workers()) {
+		if (r_errors) *r_errors = "close active workers and deliver their replies before hot reload";
 		return false;
 	}
 	if (!program || !program->valid_) {

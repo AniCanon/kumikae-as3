@@ -20,13 +20,14 @@ struct WorkerSession::State final : Output {
 	void error(std::string_view p_text) override { error_text = p_text; }
 };
 
-WorkerSession::WorkerSession(const ir::Module &p_module, uint32_t p_handler, uint32_t p_timeout_ms) :
+WorkerSession::WorkerSession(const ir::Module &p_module, uint32_t p_handler, uint32_t p_timeout_ms,
+		const std::atomic<bool> *p_shutdown) :
 		state_(std::make_unique<State>(p_module)) {
 	State &state = *state_;
 	state.vm.set_time_limit(p_timeout_ms ? p_timeout_ms : Interpreter::FLASH_TIME_LIMIT);
 	if (p_handler < p_module.classes.size() && p_module.classes[p_handler].native_base.empty()) {
 		state.method = state.vm.find_method(p_handler, "onMessage");
-		if (state.method < p_module.functions.size() && p_module.functions[state.method].parameters == 2 && state.vm.start()) {
+		if (state.method < p_module.functions.size() && p_module.functions[state.method].parameters == 2 && state.vm.start_isolated(p_shutdown)) {
 			state.handler = state.vm.construct(p_handler);
 		}
 	}

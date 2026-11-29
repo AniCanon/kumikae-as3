@@ -4,6 +4,8 @@
 // is therefore an AS3 error, a debugger can walk the frames, and a function could later be paused and
 // resumed.
 #pragma once
+
+#include <atomic>
 #include "constructions.h"
 #include "counted_loops.h"
 #include "heap.h"
@@ -117,6 +119,9 @@ private:
 	size_t trace_lines_ = 0;
 	bool stopped_ = false; // Nothing more is to run.
 	bool halted_ = false; // Because the statement hook said so, not because of an error.
+	bool isolated_ = false;
+	const std::atomic<bool> *shutdown_ = nullptr;
+	bool worker_global(uint32_t p_index);
 	bool started_ = false; // The package-level initializers have run.
 	std::vector<uint8_t> class_used_; // Per class: its static fields have been (or are being) given values.
 	int entries_ = 0; // Calls from outside in progress.
@@ -399,6 +404,9 @@ public:
 	// the next call. An entry may be made while another is in progress.
 	// Runs the static initializers, the first time it is called.
 	bool start();
+	bool start_isolated(const std::atomic<bool> *p_shutdown);
+	void stop_workers();
+	bool has_workers() const;
 	void drain_workers();
 	bool has_scheduler() const { return tasks_ != nullptr; }
 	void drain_tasks(double p_time_scale = 1.0);

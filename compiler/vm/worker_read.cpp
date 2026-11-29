@@ -53,7 +53,7 @@ struct Reader {
 			object = read_object(klass, p_depth);
 			if (!object) return false;
 		}
-		if (p_class != ir::NONE && !is_class(heap.module, object, p_class)) return false;
+		if (p_class != ir::NONE && (p_class >= heap.module.classes.size() || !is_class(heap.module, object, p_class))) return false;
 		retain(object);
 		r_owned.p = object;
 		return true;

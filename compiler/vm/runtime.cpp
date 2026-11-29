@@ -20,9 +20,9 @@ namespace vm {
 static_assert(sizeof(float) == 4 && std::numeric_limits<float>::is_iec559, "float vectors require IEEE binary32");
 
 namespace {
-size_t strings_alive = 0;
-size_t objects_alive = 0;
-uint32_t failing_allocations = 0;
+thread_local size_t strings_alive = 0;
+thread_local size_t objects_alive = 0;
+thread_local uint32_t failing_allocations = 0;
 } // namespace
 
 void fail_allocations(uint32_t p_count) {

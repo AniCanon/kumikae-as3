@@ -3,12 +3,14 @@
 
 #include "worker_transport.h"
 
+#include <atomic>
+
 namespace kas3 {
 namespace vm {
 
 class WorkerSession {
 public:
-	WorkerSession(const ir::Module &p_module, uint32_t p_handler, uint32_t p_timeout_ms);
+	WorkerSession(const ir::Module &p_module, uint32_t p_handler, uint32_t p_timeout_ms, const std::atomic<bool> *p_shutdown = nullptr);
 	~WorkerSession();
 	WorkerReply execute(uint32_t p_id, const WorkerBytes &p_value);
 

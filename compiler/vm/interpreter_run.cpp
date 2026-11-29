@@ -472,11 +472,13 @@ bool Interpreter::run(size_t p_depth, Slot *r_result) {
 				break;
 			}
 			case Op::GetGlobal: {
+				if (isolated_ && !worker_global(in.b)) break;
 				Kind kind = module_.globals[in.b].kind;
 				put(kind, r[in.a], share(kind, globals_[in.b]));
 				break;
 			}
 			case Op::SetGlobal: {
+				if (isolated_ && !worker_global(in.a)) break;
 				Kind kind = module_.globals[in.a].kind;
 				put(kind, globals_[in.a], share(kind, r[in.b]));
 				break;

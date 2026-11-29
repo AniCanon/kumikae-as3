@@ -17,7 +17,7 @@ namespace {
 // Android tags the top byte of an arm64 heap pointer. Save the tag once and use bit 3 to mark
 // pointers that need it restored. On wasm32 bit 3 belongs to the address and there is no top-byte tag.
 using any::HEAP_TAGGED;
-uint64_t heap_tag = 0;
+thread_local uint64_t heap_tag = 0;
 
 [[noreturn]] void unholdable(const char *p_why) {
 	std::fprintf(stderr, "kas3: this address can't be held in an untyped value: %s\n", p_why);

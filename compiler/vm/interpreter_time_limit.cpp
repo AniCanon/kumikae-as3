@@ -29,6 +29,10 @@ void Interpreter::at_statement() {
 // A run that has gone on too long ends with Flash's error, which nothing catches.
 void Interpreter::look_at_clock() {
 	countdown_ = STATEMENTS_PER_LOOK;
+	if (shutdown_ && shutdown_->load(std::memory_order_relaxed)) {
+		stopped_ = halted_ = true;
+		return;
+	}
 	if (!time_limit_ || failing_ || stopped_ || host_.clock.elapsed() - entered_ <= time_limit_) {
 		return;
 	}

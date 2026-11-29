@@ -11,11 +11,13 @@ int main() {
 	Compilation compilation;
 	compilation.add("Sum.as",
 			"package { public class Sum {\n"
-			" private var total:int;\n"
+			" private static const UNIT:int = 1; private static var mutable:int; private var total:int;\n"
 			" public function onMessage(n:int):int {\n"
 			"  if (n < 0) throw new Error(\"negative quantity\");\n"
-			"  total += n; return total;\n"
+			"  if (n == 17) return mutable; total += n * UNIT; return total;\n"
 			" }\n} }\n");
+	compilation.add("mainOnly.as", "package { public var mainOnly:int = failOnStartup(); } "
+			"function failOnStartup():int { throw new Error(\"main only\"); }");
 	compilation.check();
 	CHECK_EQ(compilation.format_diagnostics(false), std::string());
 	ir::Module module;
@@ -42,5 +44,10 @@ int main() {
 			CHECK_EQ(value.i, i == 0 ? 3 : 6);
 		}
 	}
+	vm::Slot denied;
+	denied.bits = 17;
+	vm::WorkerBytes data;
+	CHECK(vm::write_worker_value(module, ir::Kind::I32, denied, data));
+	CHECK(session.execute(4, data).error.find("mutable") != std::string::npos);
 	return check::finish();
 }

@@ -18,6 +18,7 @@ public:
 	uint32_t post(Object *p_handle, ir::Kind p_kind, Slot p_value);
 	void close(Object *p_handle);
 	void drain(Object *p_handle = nullptr);
+	bool empty() const { return entries_.empty(); }
 
 private:
 	struct Entry {

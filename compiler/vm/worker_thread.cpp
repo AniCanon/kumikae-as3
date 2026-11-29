@@ -22,11 +22,12 @@ class WorkerThread final : public WorkerTransport {
 	std::deque<Request> queued_;
 	std::deque<WorkerReply> replies_;
 	bool closed_ = false;
+	std::atomic<bool> shutdown_{ false };
 	bool exited_ = false;
 	std::thread thread_;
 
 	void run(const ir::Module &p_module, uint32_t p_handler, uint32_t p_timeout_ms) {
-		WorkerSession session(p_module, p_handler, p_timeout_ms);
+		WorkerSession session(p_module, p_handler, p_timeout_ms, &shutdown_);
 		for (;;) {
 			Request request;
 			{
@@ -52,6 +53,7 @@ public:
 		{
 			std::lock_guard<std::mutex> lock(mutex_);
 			closed_ = true;
+			shutdown_.store(true, std::memory_order_relaxed);
 			queued_.clear();
 		}
 		available_.notify_one();
