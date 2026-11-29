@@ -276,7 +276,7 @@ void Project::collect_step() {
 	free_instances_freed_elsewhere();
 	free_detached();
 	if (program && program->valid_) {
-		program->host().drain_signal_waits(program->interpreter());
+		program->host().drain_signal_waits();
 		program->interpreter().drain_workers();
 		if (program->interpreter().has_scheduler()) program->interpreter().drain_tasks(Engine::get_singleton()->get_time_scale());
 		program->interpreter().collect_step(COLLECTOR_WORK);

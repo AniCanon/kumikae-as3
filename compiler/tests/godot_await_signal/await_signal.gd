@@ -2,6 +2,7 @@ extends Node
 
 class Emitter extends Object:
 	signal one(value: int)
+	signal gate
 	signal empty
 	signal pair(number: int, text: String)
 
@@ -10,6 +11,7 @@ var emitter := Emitter.new()
 var frames := 0
 var inline_ok := false
 var initially_deferred := false
+var saved_connections: Array
 
 func _ready() -> void:
 	probe.watch("inline", emitter.one)
@@ -25,6 +27,12 @@ func _ready() -> void:
 	probe.add_child(child)
 	var vanishing := Emitter.new()
 	probe.watch("cancel", vanishing.empty)
+	probe.watchStreams(emitter.one, emitter.gate, vanishing.empty)
+	emitter.one.emit(1)
+	emitter.one.emit(2)
+	emitter.one.emit(3)
+	emitter.gate.emit()
+	saved_connections = vanishing.empty.get_connections()
 	vanishing.free()
 	probe.watch("deferred", emitter.one)
 	var thread := Thread.new()
@@ -34,12 +42,13 @@ func _ready() -> void:
 
 func _process(_delta: float) -> void:
 	frames += 1
-	if (probe.deferredValue != 6 or not probe.lostEmitter) and frames < 120:
+	if (probe.deferredValue != 6 or not probe.lostEmitter or not probe.streamEnded) and frames < 120:
 		return
 	var deferred_ok := bool(initially_deferred and probe.deferredValue == 6)
 	var typed_ok := bool(probe.childName == "signal_child")
-	var ok := bool(inline_ok and deferred_ok and probe.normalized and probe.noArguments and probe.lostEmitter and typed_ok)
-	print("AWAIT_SIGNAL ok=%s inline=%s deferred=%s empty=%s array=%s cancelled=%s typed=%s" %
-			[ok, inline_ok, deferred_ok, probe.noArguments, probe.normalized, probe.lostEmitter, typed_ok])
+	var streams_ok := bool(probe.queued == 123 and probe.latest == 13 and probe.streamEnded and emitter.one.get_connections().is_empty())
+	var ok := bool(streams_ok and inline_ok and deferred_ok and probe.normalized and probe.noArguments and probe.lostEmitter and typed_ok)
+	print("AWAIT_SIGNAL ok=%s inline=%s deferred=%s empty=%s array=%s cancelled=%s typed=%s streams=%s" %
+			[ok, inline_ok, deferred_ok, probe.noArguments, probe.normalized, probe.lostEmitter, typed_ok, streams_ok])
 	emitter.free()
 	get_tree().quit(0 if ok else 1)

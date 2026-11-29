@@ -168,7 +168,9 @@ public:
 	[[nodiscard]] bool await_signal(vm::Interpreter &p_vm, vm::Object *p_task, void *p_signal) override;
 	void drop_signal_wait(vm::Object *p_task) override;
 	void move_signal_wait(vm::Object *p_old, vm::Interpreter &p_fresh, vm::Object *p_new) override;
-	void drain_signal_waits(vm::Interpreter &p_vm);
+	void drain_signal_waits();
+	bool stream_signal(vm::Interpreter &p_vm, vm::Object *p_stream, void *p_signal, int32_t p_capacity) override;
+	void drop_signal_stream(vm::Object *p_stream) override;
 	GodotHost();
 	~GodotHost() override;
 	// A handle on an object that does not keep it alive, for a script's hold on what it is attached to: a

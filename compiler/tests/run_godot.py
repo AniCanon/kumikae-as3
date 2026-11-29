@@ -339,7 +339,7 @@ with tempfile.TemporaryDirectory() as scratch:
                          capture_output=True, text=True, timeout=30)
     output = run.stdout + run.stderr
     check("signal awaits resume with their Godot payloads", run.returncode == 0 and "ERROR:" not in output and
-          "AWAIT_SIGNAL ok=true inline=true deferred=true empty=true array=true cancelled=true typed=true" in output,
+          "AWAIT_SIGNAL ok=true inline=true deferred=true empty=true array=true cancelled=true typed=true streams=true" in output,
           output[-1800:])
 
 # A persistent worker delivers replies in the language frame, including after an earlier message threw.

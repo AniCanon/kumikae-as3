@@ -24,6 +24,32 @@ package {
 				lostEmitter = which == "cancel";
 			}
 		}
+		public var queued:int;
+		public var latest:int;
+		public var streamEnded:Boolean;
+		public function watchStreams(s:Signal, gate:Signal, gone:Signal):void {
+			queueAll(s, gate);
+			queueLatest(s, gate);
+			untilFreed(gone);
+		}
+		private async function queueAll(s:Signal, gate:Signal):void {
+			for each await (var n:* in s) {
+				queued = queued * 10 + int(n);
+				if (n == 1) await gate;
+				if (n == 3) break;
+			}
+		}
+		private async function queueLatest(s:Signal, gate:Signal):void {
+			for each await (var n:* in s.stream(1)) {
+				latest = latest * 10 + int(n);
+				if (n == 1) await gate;
+				if (n == 3) break;
+			}
+		}
+		private async function untilFreed(s:Signal):void {
+			for each await (var n:* in s) { }
+			streamEnded = true;
+		}
 		public function watchChild():void { nextChild(); }
 		private async function nextChild():void {
 			var child:Node = await childEnteredTree;
