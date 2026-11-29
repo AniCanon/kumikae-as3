@@ -156,7 +156,8 @@ bool FunctionWriter::object(const Instruction &p_in) {
 		case Op::StrToStr:
 			share(p_in.a, "(" + reg(p_in.b) + " ? " + reg(p_in.b) + " : c->null_text)");
 			return true;
-		case Op::Arguments: {
+		case Op::Arguments: case Op::SourceArguments: {
+			const uint32_t callee = p_in.op == Op::SourceArguments ? p_in.b : index_;
 			// What the caller gave, from the parameters as they are before anything writes them.
 			const uint32_t fixed = function_.rest ? function_.parameters - 1 : function_.parameters;
 			std::string slots;
@@ -169,7 +170,7 @@ bool FunctionWriter::object(const Instruction &p_in) {
 			if (fixed > 0) {
 				line("const Slot g[] = { " + slots + " };");
 			}
-			line("const Slot f = thunk(c, " + std::to_string(thunks_.function_value(index_, bound)) + ", " + (bound ? "g" : "nullptr") + ", nullptr);");
+			line("const Slot f = thunk(c, " + std::to_string(thunks_.function_value(callee, bound)) + ", " + (bound ? "g" : "nullptr") + ", nullptr);");
 			check();
 			line("Object *const e = arguments_of(c, " + std::to_string(index_) + ", " + (fixed > 0 ? "g" : "nullptr") + ", " +
 					(takes_count(function_) ? std::string("n") : std::to_string(fixed)) + ", static_cast<Object *>(f.p));");

@@ -537,7 +537,7 @@ bool Interpreter::run(size_t p_depth, Slot *r_result) {
 			case Op::VecFrom:
 				vector_from(in); // `frame` and `r` may be stale after this.
 				break;
-			case Op::Arguments:
+			case Op::Arguments: case Op::SourceArguments:
 				arguments_array(in);
 				break;
 			case Op::TaskChild: case Op::TaskEscape:

@@ -12,7 +12,7 @@ class Tasks {
 	void check_cancel(uint32_t p_marker, uint32_t p_position);
 	uint32_t await_start(Call *p_call, Symbol *p_symbol, uint32_t p_start, const Type *p_result, uint32_t p_position);
 	bool scalar_leaf(FunctionDecl *p_decl) const;
-	bool can_start(FunctionDecl *p_decl, Symbol *p_symbol) const;
+	bool can_start(FunctionDecl *p_decl) const;
 	void prepare_ready(Unit &p_unit, class AwaitDispatch &p_dispatch);
 
 public:

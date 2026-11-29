@@ -115,7 +115,7 @@ void solve(std::vector<Block> &p_blocks) {
 } // namespace
 
 SequenceSpills sequence_spills(const Function &p_fn, const Yields &p_yields, uint32_t p_first_field, const Yields &p_inner_awaits,
-		const std::vector<uint32_t> &p_entries) {
+		const std::vector<uint32_t> &p_entries, bool p_capture_initial) {
 	Yields all = p_yields;
 	all.insert(all.end(), p_inner_awaits.begin(), p_inner_awaits.end());
 	const auto starts = boundaries(p_fn, all, p_entries);
@@ -178,7 +178,7 @@ SequenceSpills sequence_spills(const Function &p_fn, const Yields &p_yields, uin
 		}
 	}
 	for (uint32_t r : args) {
-		if (blocks[0].live.count(r)) {
+		if (p_capture_initial && blocks[0].live.count(r)) {
 			out.initial.push_back(r);
 			saved.insert(r);
 		}

@@ -64,5 +64,18 @@ package {
 		public async function watchForeignCancel(s:Signal):void {
 			try { await s; } catch (stopped:Cancelled) { foreignLost = true; }
 		}
+		public var engineResults:Boolean;
+		private static async function vector(value:Vector2, pause:Boolean = false):Vector2 {
+			if (pause) await Task.delay(0);
+			return value;
+		}
+		private static async function sameNode(value:Node):Node { return value; }
+		public async function checkEngineResults():void {
+			var fast:Vector2 = await vector(new Vector2(12, 3));
+			var later:Vector2 = await vector(fast, true);
+			var node:Node = getParent();
+			engineResults = (await sameNode(node)) === node && (await sameNode(null)) === null
+					&& later.x == 12 && later.y == 3;
+		}
 	}
 }

@@ -41,28 +41,8 @@ bool Tasks::scalar_leaf(FunctionDecl *p_decl) const {
 	return safe;
 }
 
-bool Tasks::can_start(FunctionDecl *p_decl, Symbol *p_symbol) const {
-	if (!p_decl->is_async || p_decl->is_generator || !p_decl->body || !p_decl->return_type) return false;
-	Kind result;
-	for (const auto &param : p_decl->parameters) {
-		if (param.is_rest || param.default_value) return false;
-	}
-	const Type *type = l_.compilation_.type_of(p_decl->return_type);
-	if (!l_.kind_of(type, &result) || result == Kind::Any || type->kind == Type::Task || is_engine(result)) return false;
-	// A Godot owner can be freed reentrantly during the first resume. Register its Task first.
-	for (Symbol *owner = p_symbol->is_instance_member() ? p_symbol->owner : nullptr; owner && owner->klass; owner = owner->klass->base) {
-		if (l_.is_godot(owner)) return false;
-	}
-	// The factory captures the call's supplied argument count before running default expressions.
-	bool safe = true;
-	walk(p_decl->body, [&](Node *node) {
-		if (node->kind == NodeKind::Name) {
-			const Symbol *name = static_cast<Name *>(node)->symbol;
-			if (name && !name->unit) safe = false; // The implicit arguments array.
-		}
-		return safe && node->kind != NodeKind::FunctionExpr && node->kind != NodeKind::FunctionStmt;
-	});
-	return safe;
+bool Tasks::can_start(FunctionDecl *p_decl) const {
+	return p_decl->is_async && !p_decl->is_generator && p_decl->body;
 }
 
 void Tasks::prepare_ready(const std::vector<Unit *> &p_units) {
@@ -85,7 +65,7 @@ void Tasks::prepare_ready(Unit &p_unit, AwaitDispatch &p_dispatch) {
 			return;
 		}
 		const bool leaf = scalar_leaf(decl);
-		if (!leaf && !can_start(decl, decl->symbol)) return;
+		if (!leaf && !can_start(decl)) return;
 		l_.awaited_targets_[call] = decl;
 		auto &bodies = leaf ? l_.ready_bodies_ : l_.start_bodies_;
 		bodies[decl] = static_cast<uint32_t>(l_.module_.functions.size());
@@ -118,7 +98,11 @@ uint32_t Tasks::await_start(Call *p_call, Symbol *p_symbol, uint32_t p_start, co
 	const uint32_t done = l_.emit(Op::Jump, p_position);
 	l_.patch(immediate, l_.here());
 	check_cancel(value, p_position);
-	if (p_result->kind != Type::Void) l_.emit(Op::FromAny, p_position, result, value, NONE);
+	if (p_result->kind != Type::Void) {
+		const Kind kind = l_.kind_at(result);
+		if (kind == Kind::Any) l_.emit(Op::Move, p_position, result, value);
+		else l_.emit(Op::FromAny, p_position, result, value, is_engine(kind) ? l_.check_for(p_result, kind).value_or(NONE) : NONE);
+	}
 	l_.patch(done, l_.here());
 	return result;
 }

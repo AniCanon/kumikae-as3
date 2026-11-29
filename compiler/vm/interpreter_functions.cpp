@@ -108,7 +108,8 @@ void Interpreter::arguments_array(const Instruction &p_in) {
 	for (uint32_t i = 0; i < frame.extras; i++) {
 		slots_of(made)[count + i] = share(Kind::Any, r[function.registers.size() + i]);
 	}
-	Object *callee = make_function(frame.function, first ? static_cast<Object *>(r[0].p) : nullptr);
+	const uint32_t callee_index = p_in.op == Op::SourceArguments ? p_in.b : frame.function;
+	Object *callee = make_function(callee_index, first ? static_cast<Object *>(r[0].p) : nullptr);
 	Entries *properties = callee ? properties_of(made) : nullptr;
 	PropertyKey key;
 	key.owned_text = "callee";

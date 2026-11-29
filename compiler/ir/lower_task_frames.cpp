@@ -89,47 +89,19 @@ void body(Code &code, const Function &p_original, const Awaits &p_awaits, const 
 	code.emit(Op::Jump, done);
 }
 
-// The task stays distinct when AS3 stores or compares it. Only its result can outlive this call.
-std::optional<Function> scalar_factory(const Function &p_source, uint32_t p_class, bool p_owned) {
-	const auto end = std::find_if(p_source.code.begin(), p_source.code.end(), [](const Instruction &in) {
-		return in.op == Op::Return || std::string_view(op_shape(in.op)).find('L') != std::string_view::npos;
-	});
-	if (end == p_source.code.end() || end->op != Op::Return || !p_source.handlers.empty()) return std::nullopt;
-	Function factory = p_source;
-	factory.result = Kind::Obj;
-	factory.code.clear();
-	Code code{ factory, factory.position };
-	const uint32_t task = code.reg(Kind::Obj);
-	code.emit(Op::New, task, p_class);
-	if (p_owned) code.emit(Op::TaskOwn, task, 0);
-	const uint32_t state = code.reg(Kind::I32);
-	code.emit(Op::ConstI32, state, NONE);
-	code.emit(Op::SetField, task, STATE, state);
-	Handler failure;
-	failure.start = code.pc();
-	factory.code.insert(factory.code.end(), p_source.code.begin(), end);
-	failure.end = code.pc();
-	code.position = end->position;
-	code.emit(Op::TaskComplete, task, end->a);
-	code.emit(Op::Return, task);
-	failure.target = code.pc();
-	failure.reg = code.reg(Kind::Any);
-	factory.handlers.push_back(failure);
-	code.emit(Op::TaskFail, task, failure.reg);
-	code.emit(Op::Return, task);
-	return factory;
-}
-
 } // namespace
 
-void make_task_frame(Module &p_module, uint32_t p_function, uint32_t p_base, const Awaits &p_awaits, std::string_view p_source, uint32_t p_start, bool p_scalar_leaf) {
+void make_task_frame(Module &p_module, uint32_t p_function, uint32_t p_base, const Awaits &p_awaits, std::string_view p_source, uint32_t p_start) {
 	Function original = std::move(p_module.functions[p_function]);
 	std::map<uint32_t, uint32_t> payloads;
 	for (const auto &in : original.code) {
 		if (in.op == Op::TaskSignalWait) payloads.emplace(in.c, 0);
 	}
-	const auto plan = p_start != NONE ? task_promotion_points(original) : TaskStart{};
-	const auto spills = sequence_spills(original, p_awaits, SAVED + !payloads.empty(), {}, plan.entries);
+	const bool owned = !original.is_static && original.owner != NONE && !p_module.classes[original.owner].native_base.empty();
+	// Stream pull/close methods are internal protocol entries. Their caller needs the frame immediately.
+	const bool script = !p_source.empty();
+	const auto plan = script ? task_promotion_points(original, owned) : TaskStart{};
+	const auto spills = sequence_spills(original, p_awaits, SAVED + !payloads.empty(), {}, plan.entries, !script);
 	Class frame = frames::layout(p_module, original, p_base, spills, p_source, "$task:", p_start != NONE);
 	if (!payloads.empty()) {
 		frame.fields.insert(frame.fields.begin() + SAVED, { "$signalIndex", Kind::U32 });
@@ -141,16 +113,13 @@ void make_task_frame(Module &p_module, uint32_t p_function, uint32_t p_base, con
 		}
 	}
 	const uint32_t index = static_cast<uint32_t>(p_module.classes.size());
-	const bool owned = !original.is_static && original.owner != NONE && !p_module.classes[original.owner].native_base.empty();
-	if (p_scalar_leaf && p_start == NONE) {
-		if (auto factory = scalar_factory(original, index, owned)) {
-			frame.fields.resize(SAVED);
-			frame.methods = p_module.classes[p_base].methods; // A settled result has nothing to resume.
-			if (owned) frame.fields.push_back({ async_protocol::OWNER_SLOT, Kind::I64 });
-			p_module.classes.push_back(std::move(frame));
-			p_module.functions[p_function] = std::move(*factory);
-			return;
-		}
+	if (owned) frame.fields.push_back({ async_protocol::OWNER_SLOT, Kind::I64 });
+	if (script && plan.entries.empty()) {
+		frame.methods = p_module.classes[p_base].methods;
+		if (p_start != NONE) p_module.functions[p_start] = task_start(original, frame, index, NONE, 0, plan, spills, p_function);
+		p_module.functions[p_function] = task_start(original, frame, index, NONE, 0, plan, spills, p_function, true);
+		p_module.classes.push_back(std::move(frame));
+		return;
 	}
 	const uint32_t target = static_cast<uint32_t>(p_module.functions.size());
 	Function resume;
@@ -173,11 +142,10 @@ void make_task_frame(Module &p_module, uint32_t p_function, uint32_t p_base, con
 	body(code, original, p_awaits, spills, plan.entries);
 	frame.methods = { target };
 	p_module.functions.push_back(std::move(resume));
-	if (owned) frame.fields.push_back({ async_protocol::OWNER_SLOT, Kind::I64 });
-	p_module.functions[p_function] = frames::factory(original, index, spills, target, owned);
-	if (p_start != NONE) {
-		p_module.functions[p_start] = task_start(original, frame, index, target, static_cast<uint32_t>(p_awaits.size()) + 1, plan, spills);
-	}
+	const uint32_t next_state = static_cast<uint32_t>(p_awaits.size()) + 1;
+	p_module.functions[p_function] = script ? task_start(original, frame, index, target, next_state, plan, spills, p_function, true)
+										   : frames::factory(original, index, spills, target, owned);
+	if (p_start != NONE) p_module.functions[p_start] = task_start(original, frame, index, target, next_state, plan, spills, p_function);
 	p_module.classes.push_back(std::move(frame));
 }
 

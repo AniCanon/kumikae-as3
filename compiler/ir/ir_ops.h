@@ -227,7 +227,9 @@ inline bool is_held(Kind p_kind) {
 	/* Trusted generated thunk: its AS3 caller proved the argument has a single, dead owner. */ \
 	X(TaskRunTake, "RFA") \
 	/* Await a freshly created child. The wait owns its scope edge until completion or cancellation. */ \
-	X(TaskWaitScoped, "RRR")
+	X(TaskWaitScoped, "RRR") \
+	/* Stack-first async entry: arguments.callee names the original AS3 function. */ \
+	X(SourceArguments, "RF-")
 
 enum class Op : uint8_t {
 #define X(name, shape) name,

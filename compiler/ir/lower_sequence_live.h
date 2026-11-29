@@ -15,7 +15,7 @@ struct SequenceSpills {
 
 SequenceSpills sequence_spills(const Function &p_source, const std::vector<std::pair<uint32_t, uint32_t>> &p_yields,
 		uint32_t p_first_field, const std::vector<std::pair<uint32_t, uint32_t>> &p_inner_awaits = {},
-		const std::vector<uint32_t> &p_entries = {});
+		const std::vector<uint32_t> &p_entries = {}, bool p_capture_initial = true);
 
 } // namespace ir
 } // namespace kas3
