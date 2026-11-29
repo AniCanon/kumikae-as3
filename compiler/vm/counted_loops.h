@@ -3,7 +3,7 @@
 #pragma once
 
 #include "adjacent_uses.h"
-#include "runtime.h"
+#include "index_fill.h"
 
 namespace kas3::vm {
 
@@ -13,8 +13,13 @@ class CountedLoops {
 		uint32_t bound = 0;
 		uint32_t body = 0;
 		uint32_t exit = 0;
+		IndexFill fill;
 
-		uint32_t advance(Slot *r_values) const {
+		uint32_t advance(Slot *r_values, const ir::Module &p_module, bool p_worker, uint32_t &r_countdown) const {
+			if (fill.kind != ir::Kind::Void) {
+				return p_worker ? fill.advance(p_module, r_values, bound, counter, body, r_countdown) : ir::NONE;
+			}
+			--r_countdown;
 			Slot &index = r_values[counter];
 			index.i = static_cast<int32_t>(static_cast<uint32_t>(index.i) + 1u);
 			return index.i < r_values[bound].i ? body : exit;
@@ -35,24 +40,27 @@ class CountedLoops {
 		if (head >= p_pc || p_pc - head <= 4) {
 			return {};
 		}
-		const auto *test = &p_fn.code[head];
-		if (test[0].op != Op::Stmt || test[1].op != Op::I32ToF64 || test[2].op != Op::I32ToF64 ||
-				test[3].op != Op::LtF64 || test[4].op != Op::JumpIfNot || test[1].b != inc[4].a ||
-				test[3].b != test[1].a || test[3].c != test[2].a || test[4].a != test[3].a) {
-			return {};
-		}
 		// No argument, local, handler, branch target or later consumer can observe the temporaries.
 		for (size_t i = 0; i < 4; ++i) {
 			if (!p_uses.only_consumer(inc[i].a, p_pc + i + 1)) {
 				return {};
 			}
 		}
+		if (auto fill = IndexFill::match(p_fn, p_uses, static_cast<uint32_t>(head), static_cast<uint32_t>(p_pc), inc[4].a)) {
+			return Step{ inc[4].a, p_fn.code[head + 2].b, static_cast<uint32_t>(head), 0, *fill };
+		}
+		const auto *test = &p_fn.code[head];
+		if (test[0].op != Op::Stmt || test[1].op != Op::I32ToF64 || test[2].op != Op::I32ToF64 ||
+				test[3].op != Op::LtF64 || test[4].op != Op::JumpIfNot || test[1].b != inc[4].a ||
+				test[3].b != test[1].a || test[3].c != test[2].a || test[4].a != test[3].a) {
+			return {};
+		}
 		for (size_t i = 1; i <= 3; ++i) {
 			if (!p_uses.only_consumer(test[i].a, head + i + 1)) {
 				return {};
 			}
 		}
-		return Step{ inc[4].a, test[2].b, static_cast<uint32_t>(head + 5), test[4].b };
+		return Step{ inc[4].a, test[2].b, static_cast<uint32_t>(head + 5), test[4].b, {} };
 	}
 
 public:

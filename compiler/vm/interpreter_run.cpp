@@ -113,9 +113,11 @@ bool Interpreter::run(size_t p_depth, Slot *r_result) {
 			case Op::I32ToF64:
 				if (!hook_ && countdown_ > 1 && frame.pc < function.code.size() && function.code[frame.pc].op == Op::ConstF64) {
 					if (const auto *loop = loops_.at(frame.function, frame.pc - 1)) {
-						--countdown_;
-						frame.pc = loop->advance(r);
-						goto dispatch;
+						const auto next = loop->advance(r, module_, isolated_ && parallel_index_ < 0, countdown_);
+						if (next != NONE) {
+							frame.pc = next;
+							goto dispatch;
+						}
 					}
 				}
 				r[in.a].d = r[in.b].i;
