@@ -2,6 +2,7 @@
 
 #include "fast.h"
 #include "held.h"
+#include "ir_binary.h"
 
 #include <cstdio>
 #include <cstdlib>
@@ -20,6 +21,16 @@ Host::Host(const Program &p_program, const Embedder &p_embedder) :
 		output(p_embedder.output), handles(p_embedder.handles), limit(context, p_embedder.clock) {
 	interpreter = std::make_unique<vm::Interpreter>(module, vm::Host(p_embedder.output, p_embedder.handles, p_embedder.source, p_embedder.clock));
 	interpreter->set_native(this);
+	if (program.worker_module.size) {
+		if (p_embedder.module) {
+			interpreter->set_worker_module(p_embedder.module);
+		} else {
+			worker_module = std::make_unique<ir::Module>();
+			const auto *bytes = reinterpret_cast<const uint8_t *>(program.worker_module.data);
+			if (auto error = ir::read_binary(bytes, program.worker_module.size, worker_module.get())) output.error(*error);
+			interpreter->set_worker_module(worker_module.get());
+		}
+	}
 	// Before anything is made: an object is made with room for what it was constructed with.
 	if (p_embedder.remember && program.remembers) {
 		interpreter->remember_constructions(true);

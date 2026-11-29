@@ -43,7 +43,7 @@ bool Workers::open(Object *p_handle, uint32_t p_handler, Object *p_reply, Object
 	const auto &method = module.functions[index];
 	if (method.is_static || method.parameters != 2 || !callback(module, p_reply, method.result) ||
 			!callback(module, p_error, ir::Kind::Str)) return false;
-	auto transport = open_worker_transport(module, p_handler, owner_.time_limit());
+	auto transport = open_worker_transport(owner_.worker_module(), p_handler, owner_.time_limit());
 	if (!transport) return false;
 	entries_.push_back({ p_handle, p_reply, p_error, method.registers[1], method.result, 0, std::move(transport) });
 	retain(p_handle);

@@ -19,6 +19,7 @@ bool Thunk::operator<(const Thunk &p_other) const {
 
 bool first_is_read(Op p_op) {
 	switch (p_op) {
+		case Op::WorkerOpen: case Op::WorkerClose: case Op::WorkerDrain:
 		case Op::VecSet:
 		case Op::VecSetLength:
 		case Op::VecSetFixed:

@@ -2,6 +2,7 @@
 
 #include "function_writer.h"
 #include "names.h"
+#include "ir_binary.h"
 
 #include <cstdio>
 
@@ -143,6 +144,29 @@ std::string thunk_tables(const Thunk &p_thunk, size_t p_index, std::string &r_ou
 	return info + number(p_thunk.result) + ", " + number(p_thunk.updated) + ", " + number(p_thunk.code_class) + ", " + number(p_thunk.self) + " }";
 }
 
+// Generated functions run on the owner's native host. A freshly isolated VM needs the original worker
+// bodies, including the helper methods, static initializers and indirect calls the handler may reach.
+std::string worker_module(const ir::Module &p_module, std::string &r_tables) {
+	for (const auto &function : p_module.functions) {
+		for (const auto &instruction : function.code) {
+			if (instruction.op != ir::Op::WorkerOpen) continue;
+			const auto bytes = ir::write_binary(p_module);
+			r_tables += "const char WORKER_MODULE[] =\n";
+			constexpr char HEX[] = "0123456789abcdef";
+			for (size_t i = 0; i < bytes.size(); ++i) {
+				if (i % 32 == 0) r_tables += "\"";
+				r_tables += "\\x";
+				r_tables += HEX[bytes[i] >> 4];
+				r_tables += HEX[bytes[i] & 15];
+				if (i % 32 == 31 || i + 1 == bytes.size()) r_tables += "\"\n";
+			}
+			r_tables += ";\n";
+			return ", { WORKER_MODULE, " + std::to_string(bytes.size()) + " }";
+		}
+	}
+	return {};
+}
+
 std::string known_classes(const ir::Module &p_module) {
 	std::string out = "{";
 	for (uint32_t each : { p_module.entry_class, p_module.error_class, p_module.type_error_class, p_module.range_error_class,
@@ -236,7 +260,8 @@ std::string write_table(const ir::Module &p_module, const ThunkTable &p_thunks, 
 	program += known_classes(p_module) + ", " + number(p_module.library_function) + ", " + boolean(p_keeps_stack);
 	// Written only where it is so: a program that does not tell is the same text as it was, and what the
 	// table does not say is false.
-	program += std::string(p_remembers ? ", true" : "") + " };\n";
+	const std::string worker = worker_module(p_module, tables);
+	program += (worker.empty() ? std::string(p_remembers ? ", true" : "") : ", " + boolean(p_remembers) + worker) + " };\n";
 	tables += program + "\n} // namespace\n\n} // namespace " + std::string(PROGRAM_NAMESPACE) + "\n\n";
 	tables += "extern \"C\" KAS3_EXPORT const kas3::rt::Program *kas3_program() {\n\treturn &" + std::string(PROGRAM_NAMESPACE) + "::PROGRAM;\n}\n";
 	return tables;

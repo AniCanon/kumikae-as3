@@ -168,6 +168,7 @@ struct Program {
 	// remembers that: built so for a game that is being edited, and not for a release. A table that does
 	// not say is one that does not: the text of a program built without it is what it always was.
 	bool remembers = false;
+	Text worker_module = {}; // Original AS3 bodies, for isolated interpreters in a generated program.
 };
 
 } // namespace rt

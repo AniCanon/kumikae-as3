@@ -71,6 +71,7 @@ struct KeptTrace {
 struct Host final : vm::NativeCode {
 	const Program &program;
 	ir::Module module;
+	std::unique_ptr<ir::Module> worker_module;
 	vm::Output &output;
 	vm::EngineHandles &handles;
 	std::unique_ptr<vm::Interpreter> interpreter;

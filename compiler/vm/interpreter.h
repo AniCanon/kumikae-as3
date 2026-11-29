@@ -61,6 +61,7 @@ private:
 	const ir::Module &module_;
 	Host host_;
 	std::unique_ptr<Workers> workers_;
+	const ir::Module *worker_module_ = nullptr;
 	uint64_t random_state_ = 0; // Seeded the first time this interpreter runs Math.random().
 	NamedSites named_sites_;
 	CountedLoops loops_{ module_ };
@@ -392,6 +393,8 @@ public:
 	// Runs the static initializers, the first time it is called.
 	bool start();
 	void drain_workers();
+	void set_worker_module(const ir::Module *p_module) { worker_module_ = p_module; }
+	const ir::Module &worker_module() const { return worker_module_ ? *worker_module_ : module_; }
 	// A new object of the class, its constructor run with no arguments. One reference, the caller's: give
 	// it back with release_object(). Null if the constructor failed.
 	// For a script class, p_owner is a handle on the Godot object it is attached to. The handle is handed
