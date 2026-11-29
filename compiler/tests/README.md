@@ -18,6 +18,18 @@ python3 compiler/tests/run_golden.py compiler/build/kas3c compiler/tests
 python3 compiler/tests/run_programs.py compiler/build/kas3c compiler/tests
 ```
 
+To check that a compiler change preserves generated C++, compare both compilers on one checkout's
+existing programs. The third path names the baseline's test sources, so new language features do
+not enter the comparison.
+
+```sh
+python3 compiler/tests/compare_plain_cpp.py "$BASELINE/compiler/build/kas3c" compiler/build/kas3c "$BASELINE/compiler/tests"
+```
+
+The check compares the relative filenames and every byte from all four combinations of `--unit`
+and `--remember`. It covers the runnable and timeout fixtures, runnable Godot corpus, standalone
+benchmarks, and Godot integration and frame benchmark projects. Add `--show` to print unified diffs.
+
 ## The suites
 
 | Where | What it tests | Group |

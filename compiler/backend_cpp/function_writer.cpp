@@ -431,8 +431,8 @@ std::string FunctionWriter::prologue() const {
 		add("(void)deep;");
 	}
 	if (keeps_stack_) {
-		const std::string task = ir::async_resume(function_.name) ? reg(0) : "nullptr";
-		add("StackFrame frame = { " + std::to_string(index_) + ", 0, c->frames, " + task + " };");
+		const std::string task = ir::async_resume(function_.name) ? ", " + reg(0) : "";
+		add("StackFrame frame = { " + std::to_string(index_) + ", 0, c->frames" + task + " };");
 		add("c->frames = &frame;");
 	}
 	for (uint32_t i = 0; i < function_.parameters; i++) {
@@ -465,7 +465,7 @@ std::string FunctionWriter::handlers() const {
 			const Kind held = kind(handler.reg);
 			const bool failed_task = ir::task_failure_handler(function_, handler);
 			const std::string error = "caught(c, " + std::to_string(index_) + ", line, " + std::to_string(handler.reg) + ", " +
-					(handler.rethrows ? "1" : failed_task ? "2" : "0") + ", &traced)";
+					(handler.rethrows ? "true" : failed_task ? "2" : "false") + ", &traced)";
 			const std::string target = again + (again.empty() ? "" : " ") + "goto L" + std::to_string(handler.target) + ";";
 			out += "\tif (catches(c, " + number(handler.type) + ")) {";
 			if (held == Kind::Obj || held == Kind::Any) {

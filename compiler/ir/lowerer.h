@@ -28,6 +28,7 @@ class Lowerer {
 	Compilation &compilation_;
 	Module &module_;
 	bool failed_ = false;
+	bool has_async_functions_ = false; // A synchronous helper may inspect an Error caught after an await.
 
 	Symbol *int_ = nullptr;
 	Symbol *uint_ = nullptr;

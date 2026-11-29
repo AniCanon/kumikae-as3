@@ -66,6 +66,7 @@ bool Tasks::can_start(FunctionDecl *p_decl, Symbol *p_symbol) const {
 
 void Tasks::prepare_ready(Unit &p_unit) {
 	walk(p_unit.tree, [&](Node *node) {
+		if (node->kind == NodeKind::FunctionDecl && static_cast<FunctionDecl *>(node)->is_async) l_.has_async_functions_ = true;
 		if (node->kind != NodeKind::Await) return;
 		Expr *operand = static_cast<Await *>(node)->value;
 		if (!operand || operand->kind != NodeKind::Call) return;

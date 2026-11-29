@@ -390,7 +390,11 @@ uint32_t Calls::symbol_call(Call *p_call, Symbol *p_symbol, Kind p_want) {
 		const uint32_t object = l_.receiver(static_cast<Member *>(callee)->object);
 		l_.emit(Op::NullCheck, position, object);
 		uint32_t out = l_.reg(Kind::Str);
-		l_.emit(Op::CaughtStack, position, out, object);
+		if (l_.has_async_functions_ || p_symbol->owner != l_.error_) {
+			l_.emit(Op::CaughtStack, position, out, object);
+		} else {
+			l_.emit(Op::GetField, position, out, object, ERROR_STACK);
+		}
 		return out;
 	}
 	if (const std::optional<uint32_t> through = Members(l_).interface_call(p_call, p_symbol)) {
