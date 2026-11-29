@@ -86,6 +86,11 @@ one file at a time, in any order. A full check is the same pipeline with every f
   member names looked up, packages imported whole. When a fingerprint changes, the files that read it are
   found through an index. Readers of declarations are redone round by round. Readers of bodies have only
   their bodies checked again.
+- **Worker safety** (`worker_effects`). Starting at typed `Task.run` jobs and the handlers passed to
+  `new Worker`, the checker follows resolved calls, property accessors and constructors across files.
+  A mutable global, scene node or engine singleton is reported at its use. Each reachable body has a
+  cached summary until its file is rechecked. Removing the last launch also clears its helpers' errors.
+  Dynamic calls still use the worker runtime's isolated host.
 - **Order.** Each file keeps a rank that decides which definition of a duplicate name wins and where a
   cycle of base classes is cut. The result doesn't depend on the order edits arrive in.
 - **Doubt** (`names_doubt`). While a file has a syntax error, errors in other files that it could have

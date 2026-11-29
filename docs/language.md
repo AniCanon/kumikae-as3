@@ -211,6 +211,10 @@ callback with that ID and the AS3 stack. The next request can still use the same
 `close()` rejects new posts and lets accepted requests finish. Godot delivers callbacks on the
 owner thread during the game frame. A standalone host can call `drain()` to deliver ready replies.
 
+The editor and `kas3c check` point to a mutable global, Godot node or engine singleton accessed by
+a job or a handler, including inside a helper it calls. Calls made through an untyped value are
+checked when they run in the worker.
+
 The desktop extension hosts the worker on a native thread. A Web export with GDExtension support
 and thread support turned off uses a dedicated browser Worker with its own Wasm instance. The
 exporter packs the matching `bin/web/kas3_worker.js` when the game's compiled program uses workers.

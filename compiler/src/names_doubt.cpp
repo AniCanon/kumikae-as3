@@ -145,6 +145,7 @@ void Compilation::settle_doubt() {
 			unit.diagnostics.drop_unresolved();
 		}
 	}
+	settle_worker_effects();
 }
 
 } // namespace kas3

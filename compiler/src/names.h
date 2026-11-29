@@ -56,7 +56,15 @@ struct LocalScope {
 struct Unit {
 	std::shared_ptr<Parsed> parsed;
 	Source source;
-	Diagnostics diagnostics; // The syntax errors, then what the passes report.
+	Diagnostics diagnostics; // Diagnostics from this file's normal compile passes.
+	std::vector<Diagnostic> worker_errors; // Reachable from an active worker launch, possibly in another file.
+	bool has_errors() const { return diagnostics.has_errors() || !worker_errors.empty(); }
+	const Diagnostics &reported(Diagnostics &r_scratch) const {
+		if (worker_errors.empty()) return diagnostics;
+		r_scratch = diagnostics;
+		for (const auto &issue : worker_errors) r_scratch.error(issue.offset, issue.message);
+		return r_scratch;
+	}
 	Program *tree = nullptr;
 	bool is_declaration = false; // Declares what exists elsewhere: `native`, no bodies.
 	bool is_builtin = false; // Part of the embedded library.
@@ -117,6 +125,7 @@ struct Found {
 };
 
 struct Dependency; // dependencies.h
+class WorkerEffects;
 struct Tracking; // incremental.h
 
 class Compilation {
@@ -136,6 +145,7 @@ class Compilation {
 	Symbol *float_ = nullptr; // Offered only after ordinary AS3 lookup finds nothing.
 	Symbol *element_ = nullptr; // `T`, the element type inside the built-in Vector.
 	bool checked_ = false;
+	std::unique_ptr<WorkerEffects> worker_effects_;
 	std::unique_ptr<Tracking> tracking_; // Set by prepare(): what an incremental compilation keeps.
 	Symbol *reuse_owner_ = nullptr; // The class whose members are being declared again.
 	uint32_t cycle_mark_ = 0;
@@ -192,6 +202,8 @@ class Compilation {
 	void renumber();
 	bool propagate(std::vector<Unit *> p_work, std::vector<Dependency> p_changed, std::vector<Unit *> p_done);
 	std::vector<Unit *> cycle_files(const std::vector<Symbol *> &p_classes, const std::vector<Unit *> &p_units);
+	void forget_worker_effects(Unit &p_unit);
+	void settle_worker_effects();
 	void retract(Unit &p_unit); // names_retract.cpp
 	void remove_definition(Symbol *p_symbol);
 	Symbol *reused(SymbolKind p_kind, std::string_view p_name, Unit *p_unit);
@@ -232,6 +244,7 @@ public:
 	struct Counts {
 		size_t declarations = 0; // Program files whose declarations were checked.
 		size_t bodies = 0; // Program files whose bodies were checked.
+		size_t worker_bodies = 0; // Distinct reachable bodies summarized, including summaries invalidated by edits.
 		size_t bodies_only = 0; // Of those, files checked again for what their bodies alone read.
 		size_t cascades = 0; // Edits whose changes reached files that read declarations they changed.
 		size_t cycles = 0; // Rounds that took in the other files of a cycle of bases.
@@ -243,6 +256,7 @@ public:
 	Counts counts() const;
 	void check_bodies(Unit &p_unit);
 	void settle_doubt();
+	void worker_root(Unit &p_unit, Symbol *p_target);
 	bool has_errors() const;
 	// The diagnostics of every file, in the order the files were added.
 	std::string format_diagnostics(bool p_warnings = true) const; // Without the warnings when false.

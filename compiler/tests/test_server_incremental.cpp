@@ -255,10 +255,30 @@ void test_resumes() {
 	CHECK_EQ(editor.server.workspace().full_checks(), 1);
 }
 
+void worker_errors_follow_launch() {
+	Editor editor;
+	editor.initialize();
+	const std::string helper = "/project/WorkerUtil.as";
+	const std::string launch = "/project/WorkerEntry.as";
+	editor.send({ editor.open(helper, "package { public class WorkerUtil { static var shared:int; public static function value():int { return shared; } } }"),
+			editor.open(launch, "package { public class WorkerEntry { public function go():void { Task.run(WorkerUtil.value); } } }") });
+	std::vector<std::string> out;
+	CHECK(editor.server.settle(out));
+	editor.take(out);
+	const std::string uri = uri_from_path(helper);
+	CHECK(editor.held[uri].find("worker code cannot access mutable global 'WorkerUtil.shared'") != std::string::npos);
+	editor.send({ editor.change(launch, "package { public class WorkerEntry {} }") });
+	out.clear();
+	CHECK(editor.server.settle(out));
+	editor.take(out);
+	CHECK_EQ(editor.held[uri], std::string("[] v1"));
+}
+
 } // namespace
 
 int main() {
 	test_resumes();
+	worker_errors_follow_launch();
 	const long seeds = setting("KAS3_ORACLE_SEEDS", 6);
 	const long edits = setting("KAS3_ORACLE_EDITS", 40);
 	const uint64_t first = (uint64_t)setting("KAS3_ORACLE_FIRST_SEED", 1);

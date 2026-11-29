@@ -99,10 +99,13 @@ void Typer::check_worker(New *p_new, const Type *p_worker) {
 	if (!handles(compilation_, klass, p_worker)) {
 		error(handler->offset, "a worker handler must implement an interface declaring public onMessage(" +
 				compilation_.type_name(p_worker->element) + "):" + compilation_.type_name(p_worker->second_element));
-	} else if (klass->klass->constructor) {
-		const auto *ctor = static_cast<FunctionDecl *>(klass->klass->constructor->node);
-		if (ctor->parameters.count && !ctor->parameters[0].default_value && !ctor->parameters[0].is_rest) {
-			error(handler->offset, "a worker handler must be constructible without arguments");
+	} else {
+		compilation_.worker_root(unit_, klass);
+		if (klass->klass->constructor) {
+			const auto *ctor = static_cast<FunctionDecl *>(klass->klass->constructor->node);
+			if (ctor->parameters.count && !ctor->parameters[0].default_value && !ctor->parameters[0].is_rest) {
+				error(handler->offset, "a worker handler must be constructible without arguments");
+			}
 		}
 	}
 	for (uint32_t i = 1; i < 3; ++i) {

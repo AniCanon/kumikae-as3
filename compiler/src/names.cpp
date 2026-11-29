@@ -5,6 +5,7 @@
 
 #include "builtins.h"
 #include "incremental.h"
+#include "worker_effects.h"
 #include "parser.h"
 
 namespace kas3 {
@@ -185,7 +186,7 @@ void Compilation::check(bool p_through_syntax_errors) {
 
 bool Compilation::has_errors() const {
 	for (const Unit *unit : files_) {
-		if (unit->diagnostics.has_errors()) {
+		if (unit->has_errors()) {
 			return true;
 		}
 	}
@@ -195,7 +196,8 @@ bool Compilation::has_errors() const {
 std::string Compilation::format_diagnostics(bool p_warnings) const {
 	std::string result;
 	for (const Unit *unit : files_) {
-		result += unit->diagnostics.format(unit->source, p_warnings);
+		Diagnostics combined;
+		result += unit->reported(combined).format(unit->source, p_warnings);
 	}
 	return result;
 }

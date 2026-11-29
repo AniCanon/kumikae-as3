@@ -139,6 +139,8 @@ static void test_workers() {
 	expect(head + "var wrong:Worker.<uint,String> = /*!*/new Worker.<int,String>(Echo,reply,fail);" + tail,
 			{ UNRELATED("Worker.<int, String>", "Worker.<uint, String>") });
 	expect(head + "/*!*/Worker.<int,String>(Echo,reply,fail);" + tail, { "construct a Worker with 'new'" });
+	expect(program("Task.run(job);", "private static function job():int { return /*!*/total; }"),
+			{ "worker code cannot access mutable global 'Main.total'" });
 	expect("package { public class Main { var value:Worker = new Worker(); } } class Worker {}", {});
 }
 

@@ -48,14 +48,15 @@ class Echo implements Handler { public function onMessage(value:int):String { re
 	CHECK(!ir::read_binary(bytes.data(), bytes.size(), &read));
 	Compilation unsafe;
 	unsafe.add("Game.as", R"(package { public class Game {
-		private static var shared:int;
-		private static function indirect():int { return shared; }
+		private static function work():int { return 1; }
+		private static function indirect():int { Task.run(work); return 0; }
 		private static function job():int { return indirect(); }
 		public function Game() { Task.run(job); }
 	} })");
 	unsafe.check();
+	CHECK(!unsafe.has_errors()); // A nested launch also has a lowered-IR safeguard.
 	ir::Module rejected;
 	CHECK(!ir::lower(unsafe, &rejected));
-	CHECK(unsafe.format_diagnostics(false).find("worker code cannot access mutable global 'Game.shared'") != std::string::npos);
+	CHECK(unsafe.format_diagnostics(false).find("worker code cannot start another worker") != std::string::npos);
 	return check::finish();
 }

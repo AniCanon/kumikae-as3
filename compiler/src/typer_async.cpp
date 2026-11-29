@@ -54,6 +54,7 @@ const Type *Typer::task_call(Symbol *p_symbol, Call *p_call) {
 			error(work->offset, "Task.run requires a copyable worker result");
 			return unknown_;
 		}
+		compilation_.worker_root(unit_, target);
 		return compilation_.task_type(result);
 	}
 	const Type *list = given[0]->type;
