@@ -30,11 +30,10 @@ void kas3_worker_message(Instance *p_worker, uint32_t p_id, const uint8_t *p_dat
 	kas3::vm::WorkerBytes message(p_data, p_data + p_length);
 	if (kas3::vm::take_web_atomics(message)) p_worker->reply = p_worker->session->execute(p_id, message);
 	else p_worker->reply = { p_id, {}, kas3::vm::WORKER_ATOMIC_ERROR };
-	if (!kas3::vm::send_web_atomics(p_worker->reply.value)) {
-		p_worker->reply.value = {};
-		p_worker->reply.error = kas3::vm::WORKER_ATOMIC_ERROR;
-	}
-	p_worker->reply.value.atomics.clear(); // The outgoing message now owns the buffers.
+	auto &reply = p_worker->reply;
+	if (reply.error.empty() && !kas3::vm::send_web_atomics(reply.value)) reply.error = kas3::vm::WORKER_ATOMIC_ERROR;
+	if (reply.error.empty()) reply.value.atomics.clear(); // The outgoing message now owns the buffers.
+	else reply.value = {}; // A failed snapshot may already contain bytes and references to cells.
 }
 
 const uint8_t *kas3_worker_result(Instance *p_worker) { return p_worker->reply.value.data(); }

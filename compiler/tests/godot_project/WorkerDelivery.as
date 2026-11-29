@@ -48,6 +48,7 @@ package {
 			return false;
 		}
 		private static function makeCounter():AtomicInt { return new AtomicInt(11); }
+		private static function invalidResult():Array { return [new AtomicInt(), function():void {}]; }
 
 		private static function sum(a:int, b:int):int {
 			if (a < 0) throw new Error("job fixture failure");
@@ -69,6 +70,10 @@ package {
 				try { await Task.run(makeCounter); }
 				catch (reply:Error) { transferChecked = refusedPost && reply.message.indexOf("requires shared memory") >= 0; }
 			}
+			var invalidRejected:Boolean;
+			try { await Task.run(invalidResult); }
+			catch (bad:Error) { invalidRejected = bad.message.indexOf("Cannot transfer the job result.") >= 0; }
+			transferChecked = transferChecked && invalidRejected;
 			try { await Task.run(sum, -1, 1); }
 			catch (e:Error) { jobError = e.message.indexOf("job fixture failure") >= 0; }
 			jobResult = await Task.run(sum, 17, 25);
