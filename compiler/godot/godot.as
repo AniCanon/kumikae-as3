@@ -3907,8 +3907,10 @@ package godot {
 		 *
 		 * https://docs.godotengine.org/en/4.7/classes/class_object.html#class-object-signal-script-changed
 		 */
+		[SignalResult(returns="void")]
 		public final native function get scriptChanged():Signal;
 		/** Emitted when notifyPropertyListChanged is called. */
+		[SignalResult(returns="void")]
 		public final native function get propertyListChanged():Signal;
 		/** Returns the object's built-in class name, as a String. See also isClass.
 		 *
@@ -4850,44 +4852,55 @@ package godot {
 		public final native function get editorDescription():String;
 		public final native function set editorDescription(value:String):void;
 		/** Emitted when the node is considered ready, after _ready is called. */
+		[SignalResult(returns="void")]
 		public final native function get ready():Signal;
 		/** Emitted when the node's name is changed, if the node is inside the tree. */
+		[SignalResult(returns="void")]
 		public final native function get renamed():Signal;
 		/** Emitted when the node enters the tree.
 		 *
 		 * https://docs.godotengine.org/en/4.7/classes/class_node.html#class-node-signal-tree-entered
 		 */
+		[SignalResult(returns="void")]
 		public final native function get treeEntered():Signal;
 		/** Emitted when the node is just about to exit the tree. The node is still valid. As such, this is the right place for de-initialization (or a "destructor", if you will).
 		 *
 		 * https://docs.godotengine.org/en/4.7/classes/class_node.html#class-node-signal-tree-exiting
 		 */
+		[SignalResult(returns="void")]
 		public final native function get treeExiting():Signal;
 		/** Emitted after the node exits the tree and is no longer active.
 		 *
 		 * https://docs.godotengine.org/en/4.7/classes/class_node.html#class-node-signal-tree-exited
 		 */
+		[SignalResult(returns="void")]
 		public final native function get treeExited():Signal;
 		/** Emitted when the child node enters the SceneTree, usually because this node entered the tree (see treeEntered), or addChild has been called.
 		 *
 		 * https://docs.godotengine.org/en/4.7/classes/class_node.html#class-node-signal-child-entered-tree
 		 */
+		[SignalResult(returns="Node")]
 		public final native function get childEnteredTree():Signal;
 		/** Emitted when the child node is about to exit the SceneTree, usually because this node is exiting the tree (see treeExiting), or because the child node is being removed or freed.
 		 *
 		 * https://docs.godotengine.org/en/4.7/classes/class_node.html#class-node-signal-child-exiting-tree
 		 */
+		[SignalResult(returns="Node")]
 		public final native function get childExitingTree():Signal;
 		/** Emitted when the list of children is changed. This happens when child nodes are added, moved or removed. */
+		[SignalResult(returns="void")]
 		public final native function get childOrderChanged():Signal;
 		/** Emitted when this node is being replaced by the node, see replaceBy.
 		 *
 		 * https://docs.godotengine.org/en/4.7/classes/class_node.html#class-node-signal-replacing-by
 		 */
+		[SignalResult(returns="Node")]
 		public final native function get replacingBy():Signal;
 		/** Emitted when the node's editor description field changed. */
+		[SignalResult(returns="Node")]
 		public final native function get editorDescriptionChanged():Signal;
 		/** Emitted when an attribute of the node that is relevant to the editor is changed. Only emitted in the editor. */
+		[SignalResult(returns="void")]
 		public final native function get editorStateChanged():Signal;
 		/** Called on each idle frame, prior to rendering, and after physics ticks have been processed. delta is the time between frames in seconds.
 		 *
@@ -5859,11 +5872,13 @@ package godot {
 		public final native function get oversamplingOverride():Number;
 		public final native function set oversamplingOverride(value:Number):void;
 		/** Emitted when the size of the viewport is changed, whether by resizing of window, or some other means. */
+		[SignalResult(returns="void")]
 		public final native function get sizeChanged():Signal;
 		/** Emitted when a Control node grabs keyboard focus.
 		 *
 		 * https://docs.godotengine.org/en/4.7/classes/class_viewport.html#class-viewport-signal-gui-focus-changed
 		 */
+		[SignalResult(returns="Control")]
 		public final native function get guiFocusChanged():Signal;
 		/** Returns the first valid World2D for this viewport, searching the world2D property of itself and any Viewport ancestor. */
 		public final native function findWorld2D():World2D;
@@ -6325,45 +6340,61 @@ package godot {
 		public final native function get themeTypeVariation():String;
 		public final native function set themeTypeVariation(value:String):void;
 		/** Emitted when the Window is currently focused and receives any input, passing the received event as an argument. The event's position, if present, is in the embedder's coordinate system. */
+		[SignalResult(returns="InputEvent")]
 		public final native function get windowInput():Signal;
 		/** Emitted when the mouse event is received by the custom decoration area defined by nonclientArea, and normal input to the window is blocked (such as when it has an exclusive child opened). event's position is in the embedder's coordinate system. */
+		[SignalResult(returns="InputEvent")]
 		public final native function get nonclientWindowInput():Signal;
 		/** Emitted when files are dragged from the OS file manager and dropped in the game window. The argument is a list of file paths.
 		 *
 		 * https://docs.godotengine.org/en/4.7/classes/class_window.html#class-window-signal-files-dropped
 		 */
+		[SignalResult(returns="PackedStringArray")]
 		public final native function get filesDropped():Signal;
 		/** Emitted when the mouse cursor enters the Window's visible area, that is not occluded behind other Controls or windows, provided its Viewport.guiDisableInput is false and regardless if it's currently focused or not. */
+		[SignalResult(returns="void")]
 		public final native function get mouseEntered():Signal;
 		/** Emitted when the mouse cursor leaves the Window's visible area, that is not occluded behind other Controls or windows, provided its Viewport.guiDisableInput is false and regardless if it's currently focused or not. */
+		[SignalResult(returns="void")]
 		public final native function get mouseExited():Signal;
 		/** Emitted when the Window gains focus. */
+		[SignalResult(returns="void")]
 		public final native function get focusEntered():Signal;
 		/** Emitted when the Window loses its focus. */
+		[SignalResult(returns="void")]
 		public final native function get focusExited():Signal;
 		/** Emitted when the Window's close button is pressed or when popupWindow is enabled and user clicks outside the window.
 		 *
 		 * https://docs.godotengine.org/en/4.7/classes/class_window.html#class-window-signal-close-requested
 		 */
+		[SignalResult(returns="void")]
 		public final native function get closeRequested():Signal;
 		/** Emitted when a go back request is sent (e.g. pressing the "Back" button on Android), right after Node.NOTIFICATION_WM_GO_BACK_REQUEST. */
+		[SignalResult(returns="void")]
 		public final native function get goBackRequested():Signal;
 		/** Emitted when Window is made visible or disappears. */
+		[SignalResult(returns="void")]
 		public final native function get visibilityChanged():Signal;
 		/** Emitted right after popup call, before the Window appears or does anything. */
+		[SignalResult(returns="void")]
 		public final native function get aboutToPopup():Signal;
 		/** Emitted when the NOTIFICATION_THEME_CHANGED notification is sent. */
+		[SignalResult(returns="void")]
 		public final native function get themeChanged():Signal;
 		/** Emitted when the Window's DPI changes as a result of OS-level changes (e.g. moving the window from a Retina display to a lower resolution one).
 		 *
 		 * https://docs.godotengine.org/en/4.7/classes/class_window.html#class-window-signal-dpi-changed
 		 */
+		[SignalResult(returns="void")]
 		public final native function get dpiChanged():Signal;
 		/** Emitted when window title bar decorations are changed, e.g. macOS window enter/exit full screen mode, or extend-to-title flag is changed. */
+		[SignalResult(returns="void")]
 		public final native function get titlebarChanged():Signal;
 		/** Emitted when window title bar text is changed. */
+		[SignalResult(returns="void")]
 		public final native function get titleChanged():Signal;
 		/** Emitted when the output max linear value returned by Window.getOutputMaxLinearValue has changed. This occurs when HDR output is enabled or disabled and when any HDR output luminance values of the window have changed, such as when the player adjusts their screen brightness setting or moves the window to a different screen. outputMaxLinearValue is the new value. */
+		[SignalResult(returns="Number")]
 		public final native function get outputMaxLinearValueChanged():Signal;
 		/** Virtual method to be implemented by the user. Overrides the value returned by getContentsMinimumSize. */
 		public native function _getContentsMinimumSize():Vector2;
@@ -6686,10 +6717,13 @@ package godot {
 		public final native function get dialogAutowrap():Boolean;
 		public final native function set dialogAutowrap(value:Boolean):void;
 		/** Emitted when the dialog is accepted, i.e. the OK button is pressed. */
+		[SignalResult(returns="void")]
 		public final native function get confirmed():Signal;
 		/** Emitted when the dialog is closed or the button created with addCancelButton is pressed. */
+		[SignalResult(returns="void")]
 		public final native function get canceled():Signal;
 		/** Emitted when a custom button with an action is pressed. See addButton. */
+		[SignalResult(returns="String")]
 		public final native function get customAction():Signal;
 		/** Returns the OK Button instance.
 		 *
@@ -7232,6 +7266,7 @@ package godot {
 		 *
 		 * https://docs.godotengine.org/en/4.7/classes/class_node3d.html#class-node3d-signal-visibility-changed
 		 */
+		[SignalResult(returns="void")]
 		public final native function get visibilityChanged():Signal;
 		/** When using physics interpolation, there will be circumstances in which you want to know the interpolated (displayed) transform of a node rather than the standard transform (which may only be accurate to the most recent physics tick).
 		 *
@@ -7433,6 +7468,7 @@ package godot {
 		 *
 		 * https://docs.godotengine.org/en/4.7/classes/class_skeletonmodifier3d.html#class-skeletonmodifier3d-signal-modification-processed
 		 */
+		[SignalResult(returns="void")]
 		public final native function get modificationProcessed():Signal;
 		/** Override this virtual method to implement a custom skeleton modifier. You should do things like get the Skeleton3D's current pose and apply the pose here.
 		 *
@@ -7742,15 +7778,19 @@ package godot {
 		 *
 		 * https://docs.godotengine.org/en/4.7/classes/class_canvasitem.html#class-canvasitem-signal-draw
 		 */
+		[SignalResult(returns="void")]
 		public final native function get draw():Signal;
 		/** Emitted when the CanvasItem's visibility changes, either because its own visible property changed or because its visibility in the tree changed (see isVisibleInTree).
 		 *
 		 * https://docs.godotengine.org/en/4.7/classes/class_canvasitem.html#class-canvasitem-signal-visibility-changed
 		 */
+		[SignalResult(returns="void")]
 		public final native function get visibilityChanged():Signal;
 		/** Emitted when this node becomes hidden, i.e. it's no longer visible in the tree (see isVisibleInTree). */
+		[SignalResult(returns="void")]
 		public final native function get hidden():Signal;
 		/** Emitted when the CanvasItem's boundaries (position or size) change, or when an action took place that may have affected these boundaries (e.g. changing Sprite2D.texture). */
+		[SignalResult(returns="void")]
 		public final native function get itemRectChanged():Signal;
 		/** Called when CanvasItem has been requested to redraw (after queueRedraw is called, either manually or by the engine).
 		 *
@@ -8113,20 +8153,25 @@ package godot {
 		public final native function get inputPickable():Boolean;
 		public final native function set inputPickable(value:Boolean):void;
 		/** Emitted when an input event occurs. Requires inputPickable to be true and at least one collisionLayer bit to be set. See _inputEvent for details. */
+		[SignalResult(returns="Array")]
 		public final native function get inputEvent():Signal;
 		/** Emitted when the mouse pointer enters any of this object's shapes. Requires inputPickable to be true and at least one collisionLayer bit to be set. Note that moving between different shapes within a single CollisionObject2D won't cause this signal to be emitted.
 		 *
 		 * https://docs.godotengine.org/en/4.7/classes/class_collisionobject2d.html#class-collisionobject2d-signal-mouse-entered
 		 */
+		[SignalResult(returns="void")]
 		public final native function get mouseEntered():Signal;
 		/** Emitted when the mouse pointer exits all this object's shapes. Requires inputPickable to be true and at least one collisionLayer bit to be set. Note that moving between different shapes within a single CollisionObject2D won't cause this signal to be emitted.
 		 *
 		 * https://docs.godotengine.org/en/4.7/classes/class_collisionobject2d.html#class-collisionobject2d-signal-mouse-exited
 		 */
+		[SignalResult(returns="void")]
 		public final native function get mouseExited():Signal;
 		/** Emitted when the mouse pointer enters any of this object's shapes or moves from one shape to another. shapeIdx is the child index of the newly entered Shape2D. Requires inputPickable to be true and at least one collisionLayer bit to be set. */
+		[SignalResult(returns="Int64")]
 		public final native function get mouseShapeEntered():Signal;
 		/** Emitted when the mouse pointer exits any of this object's shapes. shapeIdx is the child index of the exited Shape2D. Requires inputPickable to be true and at least one collisionLayer bit to be set. */
+		[SignalResult(returns="Int64")]
 		public final native function get mouseShapeExited():Signal;
 		/** Accepts unhandled InputEvents. shapeIdx is the child index of the clicked Shape2D. Connect to inputEvent to easily pick up these events.
 		 *
@@ -8303,16 +8348,19 @@ package godot {
 		public final native function get inputCaptureOnDrag():Boolean;
 		public final native function set inputCaptureOnDrag(value:Boolean):void;
 		/** Emitted when the object receives an unhandled InputEvent. eventPosition is the location in world space of the mouse pointer on the surface of the shape with index shapeIdx and normal is the normal vector of the surface at that point. */
+		[SignalResult(returns="Array")]
 		public final native function get inputEvent():Signal;
 		/** Emitted when the mouse pointer enters any of this object's shapes. Requires inputRayPickable to be true and at least one collisionLayer bit to be set.
 		 *
 		 * https://docs.godotengine.org/en/4.7/classes/class_collisionobject3d.html#class-collisionobject3d-signal-mouse-entered
 		 */
+		[SignalResult(returns="void")]
 		public final native function get mouseEntered():Signal;
 		/** Emitted when the mouse pointer exits all this object's shapes. Requires inputRayPickable to be true and at least one collisionLayer bit to be set.
 		 *
 		 * https://docs.godotengine.org/en/4.7/classes/class_collisionobject3d.html#class-collisionobject3d-signal-mouse-exited
 		 */
+		[SignalResult(returns="void")]
 		public final native function get mouseExited():Signal;
 		/** Receives unhandled InputEvents. eventPosition is the location in world space of the mouse pointer on the surface of the shape with index shapeIdx and normal is the normal vector of the surface at that point. Connect to the inputEvent signal to easily pick up these events.
 		 *
@@ -8498,17 +8546,22 @@ package godot {
 		public final native function get flipV():Boolean;
 		public final native function set flipV(value:Boolean):void;
 		/** Emitted when spriteFrames changes. */
+		[SignalResult(returns="void")]
 		public final native function get spriteFramesChanged():Signal;
 		/** Emitted when animation changes. */
+		[SignalResult(returns="void")]
 		public final native function get animationChanged():Signal;
 		/** Emitted when frame changes. */
+		[SignalResult(returns="void")]
 		public final native function get frameChanged():Signal;
 		/** Emitted when the animation loops. */
+		[SignalResult(returns="void")]
 		public final native function get animationLooped():Signal;
 		/** Emitted when the animation reaches the end, or the start if it is played in reverse. When the animation finishes, it pauses the playback.
 		 *
 		 * https://docs.godotengine.org/en/4.7/classes/class_animatedsprite2d.html#class-animatedsprite2d-signal-animation-finished
 		 */
+		[SignalResult(returns="void")]
 		public final native function get animationFinished():Signal;
 		/** Returns true if an animation is currently playing (even if speedScale and/or custom_speed are 0). */
 		public final native function isPlaying():Boolean;
@@ -8885,17 +8938,22 @@ package godot {
 		public final native function get speedScale():Number;
 		public final native function set speedScale(value:Number):void;
 		/** Emitted when spriteFrames changes. */
+		[SignalResult(returns="void")]
 		public final native function get spriteFramesChanged():Signal;
 		/** Emitted when animation changes. */
+		[SignalResult(returns="void")]
 		public final native function get animationChanged():Signal;
 		/** Emitted when frame changes. */
+		[SignalResult(returns="void")]
 		public final native function get frameChanged():Signal;
 		/** Emitted when the animation loops. */
+		[SignalResult(returns="void")]
 		public final native function get animationLooped():Signal;
 		/** Emitted when the animation reaches the end, or the start if it is played in reverse. When the animation finishes, it pauses the playback.
 		 *
 		 * https://docs.godotengine.org/en/4.7/classes/class_animatedsprite3d.html#class-animatedsprite3d-signal-animation-finished
 		 */
+		[SignalResult(returns="void")]
 		public final native function get animationFinished():Signal;
 		/** Returns true if an animation is currently playing (even if speedScale and/or custom_speed are 0). */
 		public final native function isPlaying():Boolean;
@@ -8972,8 +9030,10 @@ package godot {
 		 *
 		 * https://docs.godotengine.org/en/4.7/classes/class_resource.html#class-resource-signal-changed
 		 */
+		[SignalResult(returns="void")]
 		public final native function get changed():Signal;
 		/** Emitted by a newly duplicated resource with resourceLocalToScene set to true. */
+		[SignalResult(returns="void")]
 		public final native function get setupLocalToSceneRequested():Signal;
 		/** Override this method to customize the newly duplicated resource created from PackedScene.instantiate, if the original's resourceLocalToScene is set to true.
 		 *
@@ -9440,15 +9500,19 @@ package godot {
 		 */
 		public native function AnimationLibrary();
 		/** Emitted when an Animation is added, under the key animName. */
+		[SignalResult(returns="String")]
 		public final native function get animationAdded():Signal;
 		/** Emitted when an Animation stored with the key animName is removed. */
+		[SignalResult(returns="String")]
 		public final native function get animationRemoved():Signal;
 		/** Emitted when the key for an Animation is changed, from oldName to newName. */
+		[SignalResult(returns="Array")]
 		public final native function get animationRenamed():Signal;
 		/** Emitted when there's a change in one of the animations, e.g. tracks are added, moved or have changed paths. animName is the key of the animation that was changed.
 		 *
 		 * https://docs.godotengine.org/en/4.7/classes/class_animationlibrary.html#class-animationlibrary-signal-animation-changed
 		 */
+		[SignalResult(returns="String")]
 		public final native function get animationChanged():Signal;
 		/** Adds the animation to the library, accessible by the key name. */
 		[Godot(returns="enum:GodotError")]
@@ -9547,24 +9611,31 @@ package godot {
 		[Godot(value="enum:AnimationMixer.AnimationCallbackModeDiscrete")]
 		public final native function set callbackModeDiscrete(value:int):void;
 		/** Notifies when an animation list is changed. */
+		[SignalResult(returns="void")]
 		public final native function get animationListChanged():Signal;
 		/** Notifies when the animation libraries have changed. */
+		[SignalResult(returns="void")]
 		public final native function get animationLibrariesUpdated():Signal;
 		/** Notifies when an animation finished playing.
 		 *
 		 * https://docs.godotengine.org/en/4.7/classes/class_animationmixer.html#class-animationmixer-signal-animation-finished
 		 */
+		[SignalResult(returns="String")]
 		public final native function get animationFinished():Signal;
 		/** Notifies when an animation starts playing.
 		 *
 		 * https://docs.godotengine.org/en/4.7/classes/class_animationmixer.html#class-animationmixer-signal-animation-started
 		 */
+		[SignalResult(returns="String")]
 		public final native function get animationStarted():Signal;
 		/** Notifies when the caches have been cleared, either automatically, or manually via clearCaches. */
+		[SignalResult(returns="void")]
 		public final native function get cachesCleared():Signal;
 		/** Notifies when the blending result related have been applied to the target objects. */
+		[SignalResult(returns="void")]
 		public final native function get mixerApplied():Signal;
 		/** Notifies when the property related process have been updated. */
+		[SignalResult(returns="void")]
 		public final native function get mixerUpdated():Signal;
 		/** A virtual function for processing after getting a key during playback. */
 		public native function _postProcessKeyValue(animation:Animation, track:int, value:*, objectID:Int64, objectSubIdx:int):*;
@@ -9664,12 +9735,16 @@ package godot {
 		public final native function get filters():GodotArray;
 		public final native function set filters(value:GodotArray):void;
 		/** Emitted by nodes that inherit from this class and that have an internal tree when one of their animation nodes changes. The animation nodes that emit this signal are AnimationNodeBlendSpace1D, AnimationNodeBlendSpace2D, AnimationNodeStateMachine, AnimationNodeBlendTree and AnimationNodeTransition. */
+		[SignalResult(returns="void")]
 		public final native function get treeChanged():Signal;
 		/** Emitted by AnimationNodeAnimation when its AnimationNodeAnimation.animation resource is changed, or by AnimationNodeBlendTree when its connections change. */
+		[SignalResult(returns="Int64")]
 		public final native function get nodeUpdated():Signal;
 		/** Emitted by nodes that inherit from this class and that have an internal tree when one of their animation node names changes. The animation nodes that emit this signal are AnimationNodeBlendSpace1D, AnimationNodeBlendSpace2D, AnimationNodeStateMachine, and AnimationNodeBlendTree. */
+		[SignalResult(returns="Array")]
 		public final native function get animationNodeRenamed():Signal;
 		/** Emitted by nodes that inherit from this class and that have an internal tree when one of their animation nodes removes. The animation nodes that emit this signal are AnimationNodeBlendSpace1D, AnimationNodeBlendSpace2D, AnimationNodeStateMachine, and AnimationNodeBlendTree. */
+		[SignalResult(returns="Array")]
 		public final native function get animationNodeRemoved():Signal;
 		/** When inheriting from AnimationRootNode, implement this virtual method to return all child animation nodes in order as a name: node dictionary. */
 		public native function _getChildNodes():GodotDictionary;
@@ -10016,6 +10091,7 @@ package godot {
 		public final native function get cyclicLength():Number;
 		public final native function set cyclicLength(value:Number):void;
 		/** Emitted every time the blend space's triangles are created, removed, or when one of their vertices changes position. */
+		[SignalResult(returns="void")]
 		public final native function get trianglesUpdated():Signal;
 		/** Adds a new point with name that represents a node at the position set by pos. You can insert it at a specific index using the atIndex argument. If you use the default value for atIndex, the point is inserted at the end of the blend points array.
 		 *
@@ -10077,6 +10153,7 @@ package godot {
 		public final native function get graphOffset():Vector2;
 		public final native function set graphOffset(value:Vector2):void;
 		/** Emitted when the input port information is changed. */
+		[SignalResult(returns="String")]
 		public final native function get nodeChanged():Signal;
 		/** Adds an AnimationNode at the given position. The name is used to identify the created sub animation node later. */
 		public final native function addNode(name:String, node:AnimationNode, position:Vector2 = null):void;
@@ -10281,11 +10358,13 @@ package godot {
 		 */
 		public native function AnimationNodeStateMachinePlayback();
 		/** Emitted when the state starts playback. If state is a state machine set to grouped mode, its signals are passed through with its name prefixed. */
+		[SignalResult(returns="String")]
 		public final native function get stateStarted():Signal;
 		/** Emitted when the state finishes playback. If state is a state machine set to grouped mode, its signals are passed through with its name prefixed.
 		 *
 		 * https://docs.godotengine.org/en/4.7/classes/class_animationnodestatemachineplayback.html#class-animationnodestatemachineplayback-signal-state-finished
 		 */
+		[SignalResult(returns="String")]
 		public final native function get stateFinished():Signal;
 		/** Transitions from the current state to another one, following the shortest path.
 		 *
@@ -10391,6 +10470,7 @@ package godot {
 		public final native function get advanceExpression():String;
 		public final native function set advanceExpression(value:String):void;
 		/** Emitted when advanceCondition is changed. */
+		[SignalResult(returns="void")]
 		public final native function get advanceConditionChanged():Signal;
 	}
 	/** Blends two animations subtractively inside of an AnimationNodeBlendTree.
@@ -10538,11 +10618,13 @@ package godot {
 		public final native function get movieQuitOnFinish():Boolean;
 		public final native function set movieQuitOnFinish(value:Boolean):void;
 		/** Emitted when currentAnimation changes. */
+		[SignalResult(returns="String")]
 		public final native function get currentAnimationChanged():Signal;
 		/** Emitted when a queued animation plays after the previous animation finished. See also AnimationPlayer.queue.
 		 *
 		 * https://docs.godotengine.org/en/4.7/classes/class_animationplayer.html#class-animationplayer-signal-animation-changed
 		 */
+		[SignalResult(returns="Array")]
 		public final native function get animationChanged():Signal;
 		/** Triggers the animationTo animation when the animationFrom animation completes. */
 		public final native function animationSetNext(animationFrom:String, animationTo:String):void;
@@ -10681,6 +10763,7 @@ package godot {
 		public final native function get animPlayer():String;
 		public final native function set animPlayer(value:String):void;
 		/** Emitted when the animPlayer is changed. */
+		[SignalResult(returns="void")]
 		public final native function get animationPlayerChanged():Signal;
 		/** Sets the process notification in which to update animations. */
 		[Godot(mode="enum:AnimationTree.AnimationProcessCallback")]
@@ -10774,29 +10857,37 @@ package godot {
 		 *
 		 * https://docs.godotengine.org/en/4.7/classes/class_area2d.html#class-area2d-signal-body-shape-entered
 		 */
+		[SignalResult(returns="Array")]
 		public final native function get bodyShapeEntered():Signal;
 		/** Emitted when a Shape2D of the received body exits a shape of this area. body can be a PhysicsBody2D or a TileMap. TileMaps are detected if their TileSet has collision shapes configured. Requires monitoring to be set to true.
 		 *
 		 * https://docs.godotengine.org/en/4.7/classes/class_area2d.html#class-area2d-signal-body-shape-exited
 		 */
+		[SignalResult(returns="Array")]
 		public final native function get bodyShapeExited():Signal;
 		/** Emitted when the received body enters this area. body can be a PhysicsBody2D or a TileMap. TileMaps are detected if their TileSet has collision shapes configured. Requires monitoring to be set to true. */
+		[SignalResult(returns="Node2D")]
 		public final native function get bodyEntered():Signal;
 		/** Emitted when the received body exits this area. body can be a PhysicsBody2D or a TileMap. TileMaps are detected if their TileSet has collision shapes configured. Requires monitoring to be set to true. */
+		[SignalResult(returns="Node2D")]
 		public final native function get bodyExited():Signal;
 		/** Emitted when a Shape2D of the received area enters a shape of this area. Requires monitoring to be set to true.
 		 *
 		 * https://docs.godotengine.org/en/4.7/classes/class_area2d.html#class-area2d-signal-area-shape-entered
 		 */
+		[SignalResult(returns="Array")]
 		public final native function get areaShapeEntered():Signal;
 		/** Emitted when a Shape2D of the received area exits a shape of this area. Requires monitoring to be set to true.
 		 *
 		 * https://docs.godotengine.org/en/4.7/classes/class_area2d.html#class-area2d-signal-area-shape-exited
 		 */
+		[SignalResult(returns="Array")]
 		public final native function get areaShapeExited():Signal;
 		/** Emitted when the received area enters this area. Requires monitoring to be set to true. */
+		[SignalResult(returns="Area2D")]
 		public final native function get areaEntered():Signal;
 		/** Emitted when the received area exits this area. Requires monitoring to be set to true. */
+		[SignalResult(returns="Area2D")]
 		public final native function get areaExited():Signal;
 		/** Returns a list of intersecting PhysicsBody2Ds and TileMaps. The overlapping body's CollisionObject2D.collisionLayer must be part of this area's CollisionObject2D.collisionMask in order to be detected.
 		 *
@@ -10946,35 +11037,43 @@ package godot {
 		 *
 		 * https://docs.godotengine.org/en/4.7/classes/class_area3d.html#class-area3d-signal-body-shape-entered
 		 */
+		[SignalResult(returns="Array")]
 		public final native function get bodyShapeEntered():Signal;
 		/** Emitted when a Shape3D of the received body exits a shape of this area. body can be a PhysicsBody3D, SoftBody3D or GridMap. GridMaps are detected if their MeshLibrary has collision shapes configured. Requires monitoring to be set to true.
 		 *
 		 * https://docs.godotengine.org/en/4.7/classes/class_area3d.html#class-area3d-signal-body-shape-exited
 		 */
+		[SignalResult(returns="Array")]
 		public final native function get bodyShapeExited():Signal;
 		/** Emitted when the received body enters this area. body can be a PhysicsBody3D, SoftBody3D or GridMap. GridMaps are detected if their MeshLibrary has collision shapes configured. Requires monitoring to be set to true.
 		 *
 		 * https://docs.godotengine.org/en/4.7/classes/class_area3d.html#class-area3d-signal-body-entered
 		 */
+		[SignalResult(returns="Node3D")]
 		public final native function get bodyEntered():Signal;
 		/** Emitted when the received body exits this area. body can be a PhysicsBody3D, SoftBody3D or GridMap. GridMaps are detected if their MeshLibrary has collision shapes configured. Requires monitoring to be set to true.
 		 *
 		 * https://docs.godotengine.org/en/4.7/classes/class_area3d.html#class-area3d-signal-body-exited
 		 */
+		[SignalResult(returns="Node3D")]
 		public final native function get bodyExited():Signal;
 		/** Emitted when a Shape3D of the received area enters a shape of this area. Requires monitoring to be set to true.
 		 *
 		 * https://docs.godotengine.org/en/4.7/classes/class_area3d.html#class-area3d-signal-area-shape-entered
 		 */
+		[SignalResult(returns="Array")]
 		public final native function get areaShapeEntered():Signal;
 		/** Emitted when a Shape3D of the received area exits a shape of this area. Requires monitoring to be set to true.
 		 *
 		 * https://docs.godotengine.org/en/4.7/classes/class_area3d.html#class-area3d-signal-area-shape-exited
 		 */
+		[SignalResult(returns="Array")]
 		public final native function get areaShapeExited():Signal;
 		/** Emitted when the received area enters this area. Requires monitoring to be set to true. */
+		[SignalResult(returns="Area3D")]
 		public final native function get areaEntered():Signal;
 		/** Emitted when the received area exits this area. Requires monitoring to be set to true. */
+		[SignalResult(returns="Area3D")]
 		public final native function get areaExited():Signal;
 		/** Returns a list of intersecting PhysicsBody3Ds, SoftBody3Ds, and GridMaps. The overlapping body's CollisionObject3D.collisionLayer must be part of this area's CollisionObject3D.collisionMask in order to be detected.
 		 *
@@ -12084,30 +12183,40 @@ package godot {
 		public final native function get themeTypeVariation():String;
 		public final native function set themeTypeVariation(value:String):void;
 		/** Emitted when the control changes size. */
+		[SignalResult(returns="void")]
 		public final native function get resized():Signal;
 		/** Emitted when the node receives an InputEvent. */
+		[SignalResult(returns="InputEvent")]
 		public final native function get guiInput():Signal;
 		/** Emitted when the mouse cursor enters the control's (or any child control's) visible area, that is not occluded behind other Controls or Windows, provided its mouseFilter lets the event reach it and regardless if it's currently focused or not.
 		 *
 		 * https://docs.godotengine.org/en/4.7/classes/class_control.html#class-control-signal-mouse-entered
 		 */
+		[SignalResult(returns="void")]
 		public final native function get mouseEntered():Signal;
 		/** Emitted when the mouse cursor leaves the control's (and all child control's) visible area, that is not occluded behind other Controls or Windows, provided its mouseFilter lets the event reach it and regardless if it's currently focused or not.
 		 *
 		 * https://docs.godotengine.org/en/4.7/classes/class_control.html#class-control-signal-mouse-exited
 		 */
+		[SignalResult(returns="void")]
 		public final native function get mouseExited():Signal;
 		/** Emitted when the node gains focus. */
+		[SignalResult(returns="void")]
 		public final native function get focusEntered():Signal;
 		/** Emitted when the node loses focus. */
+		[SignalResult(returns="void")]
 		public final native function get focusExited():Signal;
 		/** Emitted when one of the size flags changes. See sizeFlagsHorizontal and sizeFlagsVertical. */
+		[SignalResult(returns="void")]
 		public final native function get sizeFlagsChanged():Signal;
 		/** Emitted when the node's maximum size changes. */
+		[SignalResult(returns="void")]
 		public final native function get maximumSizeChanged():Signal;
 		/** Emitted when the node's minimum size changes. */
+		[SignalResult(returns="void")]
 		public final native function get minimumSizeChanged():Signal;
 		/** Emitted when the NOTIFICATION_THEME_CHANGED notification is sent. */
+		[SignalResult(returns="void")]
 		public final native function get themeChanged():Signal;
 		/** Virtual method to be implemented by the user. Returns whether the given point is inside this control.
 		 *
@@ -12530,8 +12639,10 @@ package godot {
 		public final native function get accessibilityRegion():Boolean;
 		public final native function set accessibilityRegion(value:Boolean):void;
 		/** Emitted when children are going to be sorted. */
+		[SignalResult(returns="void")]
 		public final native function get preSortChildren():Signal;
 		/** Emitted when sorting the children is needed. */
+		[SignalResult(returns="void")]
 		public final native function get sortChildren():Signal;
 		/** Implement to return a list of allowed horizontal Control.SizeFlags for child nodes. This doesn't technically prevent the usages of any other size flags, if your implementation requires that. This only limits the options available to the user in the Inspector dock.
 		 *
@@ -13426,8 +13537,10 @@ package godot {
 		public static native function get playbackSpeedScale():Number;
 		public static native function set playbackSpeedScale(value:Number):void;
 		/** Emitted when an audio bus is added, deleted, or moved. */
+		[SignalResult(returns="void")]
 		public static native function get busLayoutChanged():Signal;
 		/** Emitted when the audio bus at busIndex is renamed from oldName to newName. */
+		[SignalResult(returns="Array")]
 		public static native function get busRenamed():Signal;
 		/** The AudioServer singleton as an object. */
 		public static native function get singleton():AudioServer;
@@ -13573,6 +13686,7 @@ package godot {
 		 */
 		public native function AudioStream();
 		/** Signal to be emitted to notify when the parameter list changed. */
+		[SignalResult(returns="void")]
 		public final native function get parameterListChanged():Signal;
 		/** Override this method to customize the returned value of instantiatePlayback. Should return a new AudioStreamPlayback created when the stream is played (such as by an AudioStreamPlayer). */
 		public native function _instantiatePlayback():AudioStreamPlayback;
@@ -14052,6 +14166,7 @@ package godot {
 		[Godot(value="enum:AudioServer.PlaybackType")]
 		public final native function set playbackType(value:int):void;
 		/** Emitted when a sound finishes playing without interruptions. This signal is not emitted when calling stop, or when exiting the tree while sounds are playing. */
+		[SignalResult(returns="void")]
 		public final native function get finished():Signal;
 		/** Plays a sound from the beginning, or the given fromPosition in seconds. */
 		public final native function play(fromPosition:Number = 0.0):void;
@@ -14130,6 +14245,7 @@ package godot {
 		[Godot(value="enum:AudioServer.PlaybackType")]
 		public final native function set playbackType(value:int):void;
 		/** Emitted when the audio stops playing. */
+		[SignalResult(returns="void")]
 		public final native function get finished():Signal;
 		/** Queues the audio to play on the next physics frame, from the given position fromPosition, in seconds. */
 		public final native function play(fromPosition:Number = 0.0):void;
@@ -14255,6 +14371,7 @@ package godot {
 		[Godot(value="enum:AudioStreamPlayer3D.DopplerTracking")]
 		public final native function set dopplerTracking(value:int):void;
 		/** Emitted when the audio stops playing. */
+		[SignalResult(returns="void")]
 		public final native function get finished():Signal;
 		/** Queues the audio to play on the next physics frame, from the given position fromPosition, in seconds. */
 		public final native function play(fromPosition:Number = 0.0):void;
@@ -14610,6 +14727,7 @@ package godot {
 	[Abstract]
 	public native class Tweener extends RefCounted {
 		/** Emitted when the Tweener has just finished its job or became invalid (e.g. due to a freed object). */
+		[SignalResult(returns="void")]
 		public final native function get finished():Signal;
 	}
 	/** Awaits a specified signal.
@@ -14733,12 +14851,16 @@ package godot {
 		 *
 		 * https://docs.godotengine.org/en/4.7/classes/class_basebutton.html#class-basebutton-signal-pressed
 		 */
+		[SignalResult(returns="void")]
 		public final native function get pressed():Signal;
 		/** Emitted when the button stops being held down. */
+		[SignalResult(returns="void")]
 		public final native function get buttonUp():Signal;
 		/** Emitted when the button starts being held down. */
+		[SignalResult(returns="void")]
 		public final native function get buttonDown():Signal;
 		/** Emitted when the button was just toggled between pressed and normal states (only if toggleMode is active). The new state is contained in the toggledOn argument. */
+		[SignalResult(returns="Boolean")]
 		public final native function get toggled():Signal;
 		/** Called when the button is pressed. If you need to know the button's pressed state (and toggleMode is active), use _toggled instead. */
 		public native function _pressed():void;
@@ -15810,8 +15932,10 @@ package godot {
 		public final native function get profile():SkeletonProfile;
 		public final native function set profile(value:SkeletonProfile):void;
 		/** This signal is emitted when change the key value in the BoneMap. This is used to validate mapping and to update BoneMap editor. */
+		[SignalResult(returns="void")]
 		public final native function get boneMapUpdated():Signal;
 		/** This signal is emitted when change the value in profile or change the reference of profile. This is used to update key names in the BoneMap and to redraw the BoneMap editor. */
+		[SignalResult(returns="void")]
 		public final native function get profileUpdated():Signal;
 		/** Returns a skeleton bone name is mapped to profileBoneName.
 		 *
@@ -16169,6 +16293,7 @@ package godot {
 		public final native function get allowUnpress():Boolean;
 		public final native function set allowUnpress(value:Boolean):void;
 		/** Emitted when one of the buttons of the group is pressed. */
+		[SignalResult(returns="BaseButton")]
 		public final native function get pressed():Signal;
 		/** Returns the current pressed button. */
 		public final native function getPressedButton():BaseButton;
@@ -16624,6 +16749,7 @@ package godot {
 		public final native function get animOffsetCurve():Curve;
 		public final native function set animOffsetCurve(value:Curve):void;
 		/** Emitted when all active particles have finished processing. When oneShot is disabled, particles will process continuously, so this is never emitted. */
+		[SignalResult(returns="void")]
 		public final native function get finished():Signal;
 		/** Requests the particles to process for extra process time during a single frame.
 		 *
@@ -16986,6 +17112,7 @@ package godot {
 		public final native function get animOffsetCurve():Curve;
 		public final native function set animOffsetCurve(value:Curve):void;
 		/** Emitted when all active particles have finished processing. When oneShot is disabled, particles will process continuously, so this is never emitted. */
+		[SignalResult(returns="void")]
 		public final native function get finished():Signal;
 		/** Restarts the particle emitter.
 		 *
@@ -17827,8 +17954,10 @@ package godot {
 		/** Formats supported by the feed. Each entry is a GodotDictionary describing format parameters. */
 		public final native function get formats():GodotArray;
 		/** Emitted when a new frame is available. */
+		[SignalResult(returns="void")]
 		public final native function get frameChanged():Signal;
 		/** Emitted when the format has changed. */
+		[SignalResult(returns="void")]
 		public final native function get formatChanged():Signal;
 		/** Called when the camera feed is activated. */
 		public native function _activateFeed():Boolean;
@@ -17897,10 +18026,13 @@ package godot {
 		public static native function get monitoringFeeds():Boolean;
 		public static native function set monitoringFeeds(value:Boolean):void;
 		/** Emitted when a CameraFeed is added (e.g. a webcam is plugged in). */
+		[SignalResult(returns="Int64")]
 		public static native function get cameraFeedAdded():Signal;
 		/** Emitted when a CameraFeed is removed (e.g. a webcam is unplugged). */
+		[SignalResult(returns="Int64")]
 		public static native function get cameraFeedRemoved():Signal;
 		/** Emitted when camera feeds are updated. */
+		[SignalResult(returns="void")]
 		public static native function get cameraFeedsUpdated():Signal;
 		/** The CameraServer singleton as an object. */
 		public static native function get singleton():CameraServer;
@@ -18068,6 +18200,7 @@ package godot {
 		public final native function get followViewportScale():Number;
 		public final native function set followViewportScale(value:Number):void;
 		/** Emitted when visibility of the layer is changed. See visible. */
+		[SignalResult(returns="void")]
 		public final native function get visibilityChanged():Signal;
 		/** Shows any CanvasItem under this CanvasLayer. This is equivalent to setting visible to true. */
 		public final native function show():void;
@@ -19024,21 +19157,28 @@ package godot {
 		public final native function get structuredTextBidiOverrideOptions():GodotArray;
 		public final native function set structuredTextBidiOverrideOptions(value:GodotArray):void;
 		/** Emitted when clear is called or text is set. */
+		[SignalResult(returns="void")]
 		public final native function get textSet():Signal;
 		/** Emitted when the text changes. */
+		[SignalResult(returns="void")]
 		public final native function get textChanged():Signal;
 		/** Emitted immediately when the text changes.
 		 *
 		 * https://docs.godotengine.org/en/4.7/classes/class_textedit.html#class-textedit-signal-lines-edited-from
 		 */
+		[SignalResult(returns="Array")]
 		public final native function get linesEditedFrom():Signal;
 		/** Emitted when any caret changes position. */
+		[SignalResult(returns="void")]
 		public final native function get caretChanged():Signal;
 		/** Emitted when a gutter is clicked. */
+		[SignalResult(returns="Array")]
 		public final native function get gutterClicked():Signal;
 		/** Emitted when a gutter is added. */
+		[SignalResult(returns="void")]
 		public final native function get gutterAdded():Signal;
 		/** Emitted when a gutter is removed. */
+		[SignalResult(returns="void")]
 		public final native function get gutterRemoved():Signal;
 		/** Override this method to define what happens when the user types in the provided key unicodeChar. */
 		public native function _handleUnicodeInput(unicodeChar:int, caretIndex:int):void;
@@ -19569,20 +19709,25 @@ package godot {
 		public final native function get autoBraceCompletionPairs():GodotDictionary;
 		public final native function set autoBraceCompletionPairs(value:GodotDictionary):void;
 		/** Emitted when a breakpoint is added or removed from a line. If the line is removed via backspace, a signal is emitted at the old line. */
+		[SignalResult(returns="Int64")]
 		public final native function get breakpointToggled():Signal;
 		/** Emitted when the user requests code completion. This signal will not be sent if _requestCodeCompletion is overridden or codeCompletionEnabled is false. */
+		[SignalResult(returns="void")]
 		public final native function get codeCompletionRequested():Signal;
 		/** Emitted when the user has clicked on a valid symbol. */
+		[SignalResult(returns="Array")]
 		public final native function get symbolLookup():Signal;
 		/** Emitted when the user hovers over a symbol. The symbol should be validated and responded to, by calling setSymbolLookupWordAsValid.
 		 *
 		 * https://docs.godotengine.org/en/4.7/classes/class_codeedit.html#class-codeedit-signal-symbol-validate
 		 */
+		[SignalResult(returns="String")]
 		public final native function get symbolValidate():Signal;
 		/** Emitted when the user hovers over a symbol. Unlike Control.mouseEntered, this signal is not emitted immediately, but when the cursor is over the symbol for "gui/timers/tooltip_delay_sec" seconds.
 		 *
 		 * https://docs.godotengine.org/en/4.7/classes/class_codeedit.html#class-codeedit-signal-symbol-hovered
 		 */
+		[SignalResult(returns="Array")]
 		public final native function get symbolHovered():Signal;
 		/** Override this method to define how the selected entry should be inserted. If replace is true, any existing text should be replaced. */
 		public native function _confirmCodeCompletion(replace:Boolean):void;
@@ -20111,10 +20256,13 @@ package godot {
 		public final native function get presetsVisible():Boolean;
 		public final native function set presetsVisible(value:Boolean):void;
 		/** Emitted when the color is changed. */
+		[SignalResult(returns="Color")]
 		public final native function get colorChanged():Signal;
 		/** Emitted when a preset is added. */
+		[SignalResult(returns="Color")]
 		public final native function get presetAdded():Signal;
 		/** Emitted when a preset is removed. */
+		[SignalResult(returns="Color")]
 		public final native function get presetRemoved():Signal;
 		/** Adds the given color to a list of color presets. The presets are displayed in the color picker and the user will be able to select them.
 		 *
@@ -20155,10 +20303,13 @@ package godot {
 		public final native function get editIntensity():Boolean;
 		public final native function set editIntensity(value:Boolean):void;
 		/** Emitted when the color changes. */
+		[SignalResult(returns="Color")]
 		public final native function get colorChanged():Signal;
 		/** Emitted when the ColorPicker is closed. */
+		[SignalResult(returns="void")]
 		public final native function get popupClosed():Signal;
 		/** Emitted when the ColorPicker is created (the button is pressed for the first time). */
+		[SignalResult(returns="void")]
 		public final native function get pickerCreated():Signal;
 		/** Returns the ColorPicker that this node toggles.
 		 *
@@ -21009,8 +21160,10 @@ package godot {
 		public final native function get pointCount():int;
 		public final native function set pointCount(value:int):void;
 		/** Emitted when maxValue or minValue is changed. */
+		[SignalResult(returns="void")]
 		public final native function get rangeChanged():Signal;
 		/** Emitted when maxDomain or minDomain is changed. */
+		[SignalResult(returns="void")]
 		public final native function get domainChanged():Signal;
 		/** Adds a point to the curve. For each side, if the *_mode is TANGENT_LINEAR, the *_tangent angle (in degrees) uses the slope of the curve halfway to the adjacent point. Allows custom assignments to the *_tangent angle if *_mode is set to TANGENT_FREE. */
 		[Godot(leftMode="enum:Curve.TangentMode", rightMode="enum:Curve.TangentMode")]
@@ -22523,6 +22676,7 @@ package godot {
 		 *
 		 * https://docs.godotengine.org/en/4.7/classes/class_displayserver.html#class-displayserver-signal-orientation-changed
 		 */
+		[SignalResult(returns="Int64")]
 		public static native function get orientationChanged():Signal;
 		/** The DisplayServer singleton as an object. */
 		public static native function get singleton():DisplayServer;
@@ -23878,8 +24032,10 @@ package godot {
 		public final native function get transferChannel():int;
 		public final native function set transferChannel(value:int):void;
 		/** Emitted when a remote peer connects. */
+		[SignalResult(returns="Int64")]
 		public final native function get peerConnected():Signal;
 		/** Emitted when a remote peer has disconnected. */
+		[SignalResult(returns="Int64")]
 		public final native function get peerDisconnected():Signal;
 		/** Sets the peer to which packets will be sent.
 		 *
@@ -24166,12 +24322,16 @@ package godot {
 	[Abstract]
 	public native class EditorDebuggerSession extends RefCounted {
 		/** Emitted when a remote instance is attached to this session (i.e. the session becomes active). */
+		[SignalResult(returns="void")]
 		public final native function get started():Signal;
 		/** Emitted when a remote instance is detached from this session (i.e. the session becomes inactive). */
+		[SignalResult(returns="void")]
 		public final native function get stopped():Signal;
 		/** Emitted when the attached remote instance enters a break state. If canDebug is true, the remote instance will enter the debug loop. */
+		[SignalResult(returns="Boolean")]
 		public final native function get breaked():Signal;
 		/** Emitted when the attached remote instance exits a break state. */
+		[SignalResult(returns="void")]
 		public final native function get continued():Signal;
 		/** Sends the given message to the attached remote instance, optionally passing additionally data. See EngineDebugger for how to retrieve those messages. */
 		public final native function sendMessage(message:String, data:GodotArray = null):void;
@@ -24291,8 +24451,10 @@ package godot {
 		[Godot(value="bitfield:EditorDock.DockLayout")]
 		public final native function set availableLayouts(value:int):void;
 		/** Emitted when the dock is opened via the Editor > Editor Docks menu, before it's made visible. */
+		[SignalResult(returns="void")]
 		public final native function get opened():Signal;
 		/** Emitted when the dock is closed with the Close button in the context popup, before it's removed from its parent. See closable. */
+		[SignalResult(returns="void")]
 		public final native function get closed():Signal;
 		/** Implement this method to handle the layout switching for this dock. layout is one of the DockLayout constants.
 		 *
@@ -25086,12 +25248,16 @@ package godot {
 		public final native function get currentPath():String;
 		public final native function set currentPath(value:String):void;
 		/** Emitted when the user selects a file by double-clicking it or pressing the OK button. */
+		[SignalResult(returns="String")]
 		public final native function get fileSelected():Signal;
 		/** Emitted when the user selects multiple files. */
+		[SignalResult(returns="PackedStringArray")]
 		public final native function get filesSelected():Signal;
 		/** Emitted when the user selects a directory. */
+		[SignalResult(returns="String")]
 		public final native function get dirSelected():Signal;
 		/** Emitted when the filter for file names changes. */
+		[SignalResult(returns="String")]
 		public final native function get filenameFilterChanged():Signal;
 		/** Clear all the added filters in the dialog. */
 		public final native function clearFilters():void;
@@ -25191,16 +25357,22 @@ package godot {
 	[Abstract]
 	public native class EditorFileSystem extends Node {
 		/** Emitted if the filesystem changed. */
+		[SignalResult(returns="void")]
 		public final native function get filesystemChanged():Signal;
 		/** Emitted when the list of global script classes gets updated. */
+		[SignalResult(returns="void")]
 		public final native function get scriptClassesUpdated():Signal;
 		/** Emitted if the source of any imported file changed. */
+		[SignalResult(returns="Boolean")]
 		public final native function get sourcesChanged():Signal;
 		/** Emitted before a resource is reimported. */
+		[SignalResult(returns="PackedStringArray")]
 		public final native function get resourcesReimporting():Signal;
 		/** Emitted if a resource is reimported. */
+		[SignalResult(returns="PackedStringArray")]
 		public final native function get resourcesReimported():Signal;
 		/** Emitted if at least one resource is reloaded when the filesystem is scanned. */
+		[SignalResult(returns="PackedStringArray")]
 		public final native function get resourcesReload():Signal;
 		/** Gets the root directory object. */
 		public final native function getFilesystem():EditorFileSystemDirectory;
@@ -25451,11 +25623,13 @@ package godot {
 		 *
 		 * https://docs.godotengine.org/en/4.7/classes/class_scrollcontainer.html#class-scrollcontainer-signal-scroll-started
 		 */
+		[SignalResult(returns="void")]
 		public final native function get scrollStarted():Signal;
 		/** Emitted when scrolling stops when dragging the scrollable area with a touch event. This signal is not emitted when scrolling by dragging the scrollbar, scrolling with the mouse wheel or scrolling with keyboard/gamepad events.
 		 *
 		 * https://docs.godotengine.org/en/4.7/classes/class_scrollcontainer.html#class-scrollcontainer-signal-scroll-ended
 		 */
+		[SignalResult(returns="void")]
 		public final native function get scrollEnded():Signal;
 		/** Returns the horizontal scrollbar HScrollBar of this ScrollContainer.
 		 *
@@ -25484,25 +25658,34 @@ package godot {
 		 */
 		public native function EditorInspector();
 		/** Emitted when a property is selected in the inspector. */
+		[SignalResult(returns="String")]
 		public final native function get propertySelected():Signal;
 		/** Emitted when a property is keyed in the inspector. Properties can be keyed by clicking the "key" icon next to a property when the Animation panel is toggled. */
+		[SignalResult(returns="Array")]
 		public final native function get propertyKeyed():Signal;
 		/** Emitted when a property is removed from the inspector. */
+		[SignalResult(returns="String")]
 		public final native function get propertyDeleted():Signal;
 		/** Emitted when a resource is selected in the inspector. */
+		[SignalResult(returns="Array")]
 		public final native function get resourceSelected():Signal;
 		/** Emitted when the Edit button of a GodotObject has been pressed in the inspector. This is mainly used in the remote scene tree Inspector. */
+		[SignalResult(returns="Int64")]
 		public final native function get objectIDSelected():Signal;
 		/** Emitted when a property is edited in the inspector. */
+		[SignalResult(returns="String")]
 		public final native function get propertyEdited():Signal;
 		/** Emitted when a boolean property is toggled in the inspector.
 		 *
 		 * https://docs.godotengine.org/en/4.7/classes/class_editorinspector.html#class-editorinspector-signal-property-toggled
 		 */
+		[SignalResult(returns="Array")]
 		public final native function get propertyToggled():Signal;
 		/** Emitted when the object being edited by the inspector has changed. */
+		[SignalResult(returns="void")]
 		public final native function get editedObjectChanged():Signal;
 		/** Emitted when a property that requires a restart to be applied is edited in the inspector. This is only used in the Project Settings and Editor Settings. */
+		[SignalResult(returns="void")]
 		public final native function get restartRequested():Signal;
 		/** Shows the properties of the given object in this inspector for editing. To clear the inspector, call this method with null.
 		 *
@@ -26041,16 +26224,22 @@ package godot {
 		 */
 		public native function EditorPlugin();
 		/** Emitted when the scene is changed in the editor. The argument will return the root node of the scene that has just become active. If this scene is new and empty, the argument will be null. */
+		[SignalResult(returns="Node")]
 		public final native function get sceneChanged():Signal;
 		/** Emitted when user closes a scene. The argument is a file path to the closed scene. */
+		[SignalResult(returns="String")]
 		public final native function get sceneClosed():Signal;
 		/** Emitted when user changes the workspace (2D, 3D, Script, Game, Asset Store). Also works with custom screens defined by plugins. */
+		[SignalResult(returns="String")]
 		public final native function get mainScreenChanged():Signal;
 		/** Emitted when the given resource was saved on disc. See also sceneSaved. */
+		[SignalResult(returns="Resource")]
 		public final native function get resourceSaved():Signal;
 		/** Emitted when a scene was saved on disc. The argument is a file path to the saved scene. See also resourceSaved. */
+		[SignalResult(returns="String")]
 		public final native function get sceneSaved():Signal;
 		/** Emitted when any project setting has changed. */
+		[SignalResult(returns="void")]
 		public final native function get projectSettingsChanged():Signal;
 		/** Called when there is a root node in the current edited scene, _handles is implemented, and an InputEvent happens in the 2D viewport. If this method returns true, event is intercepted by this EditorPlugin, otherwise event is forwarded to other Editor classes.
 		 *
@@ -26361,33 +26550,46 @@ package godot {
 		public final native function get nameSplitRatio():Number;
 		public final native function set nameSplitRatio(value:Number):void;
 		/** Do not emit this manually, use the emitChanged method instead. */
+		[SignalResult(returns="Array")]
 		public final native function get propertyChanged():Signal;
 		/** Emit it if you want multiple properties modified at the same time. Do not use if added via EditorInspectorPlugin._parseProperty. */
+		[SignalResult(returns="Array")]
 		public final native function get multiplePropertiesChanged():Signal;
 		/** Emit it if you want to add this value as an animation key (check for keying being enabled first). */
+		[SignalResult(returns="String")]
 		public final native function get propertyKeyed():Signal;
 		/** Emitted when a property was deleted. Used internally. */
+		[SignalResult(returns="String")]
 		public final native function get propertyDeleted():Signal;
 		/** Emit it if you want to key a property with a single value. */
+		[SignalResult(returns="Array")]
 		public final native function get propertyKeyedWithValue():Signal;
 		/** Emitted when a property was checked. Used internally. */
+		[SignalResult(returns="Array")]
 		public final native function get propertyChecked():Signal;
 		/** Emitted when a setting override for the current project is requested. */
+		[SignalResult(returns="void")]
 		public final native function get propertyOverridden():Signal;
 		/** Emit it if you want to mark a property as favorited, making it appear at the top of the inspector. */
+		[SignalResult(returns="Array")]
 		public final native function get propertyFavorited():Signal;
 		/** Emit it if you want to mark (or unmark) the value of a property for being saved regardless of being equal to the default value.
 		 *
 		 * https://docs.godotengine.org/en/4.7/classes/class_editorproperty.html#class-editorproperty-signal-property-pinned
 		 */
+		[SignalResult(returns="Array")]
 		public final native function get propertyPinned():Signal;
 		/** Emitted when the revertability (i.e., whether it has a non-default value and thus is displayed with a revert icon) of a property has changed. */
+		[SignalResult(returns="Array")]
 		public final native function get propertyCanRevertChanged():Signal;
 		/** If you want a sub-resource to be edited, emit this signal with the resource. */
+		[SignalResult(returns="Array")]
 		public final native function get resourceSelected():Signal;
 		/** Used by sub-inspectors. Emit it if what was selected was an Object ID. */
+		[SignalResult(returns="Array")]
 		public final native function get objectIDSelected():Signal;
 		/** Emitted when selected. Used internally. */
+		[SignalResult(returns="Array")]
 		public final native function get selected():Signal;
 		/** When this virtual function is called, you must update your editor. */
 		public native function _updateProperty():void;
@@ -26473,8 +26675,10 @@ package godot {
 		public final native function get toggleMode():Boolean;
 		public final native function set toggleMode(value:Boolean):void;
 		/** Emitted when the resource value was set and user clicked to edit it. When inspect is true, the signal was caused by the context menu "Edit" or "Inspect" option. */
+		[SignalResult(returns="Array")]
 		public final native function get resourceSelected():Signal;
 		/** Emitted when the value of the edited resource was changed. */
+		[SignalResult(returns="Resource")]
 		public final native function get resourceChanged():Signal;
 		/** This virtual method is called when updating the context menu of an editable EditorResourcePicker. Implement this method to override the "New" items section with your own options. menuNode is a reference to the PopupMenu node.
 		 *
@@ -26495,6 +26699,7 @@ package godot {
 	[Abstract]
 	public native class EditorResourcePreview extends Node {
 		/** Emitted if a preview was invalidated (changed). path corresponds to the path of the preview. */
+		[SignalResult(returns="String")]
 		public final native function get previewInvalidated():Signal;
 		/** Queue a resource file located at path for preview. Once the preview is ready, the receiver's receiverFunc will be called. The receiverFunc must take the following four arguments: String path, Texture2D preview, Texture2D thumbnail_preview, * userdata. userdata can be anything, and will be returned when receiverFunc is called.
 		 *
@@ -26757,6 +26962,7 @@ package godot {
 		 */
 		public native function EditorSelection();
 		/** Emitted when the selection changes. */
+		[SignalResult(returns="void")]
 		public final native function get selectionChanged():Signal;
 		/** Clear the selection. */
 		public final native function clear():void;
@@ -26793,6 +26999,7 @@ package godot {
 		 */
 		public native function EditorSettings();
 		/** Emitted after any editor setting has changed. */
+		[SignalResult(returns="void")]
 		public final native function get settingsChanged():Signal;
 		/** Returns true if the setting specified by name exists, false otherwise. */
 		public final native function hasSetting(name:String):Boolean;
@@ -26890,8 +27097,10 @@ package godot {
 		 *
 		 * https://docs.godotengine.org/en/4.7/classes/class_range.html#class-range-signal-value-changed
 		 */
+		[SignalResult(returns="Number")]
 		public final native function get valueChanged():Signal;
 		/** Emitted when minValue, maxValue, page, or step change. */
+		[SignalResult(returns="void")]
 		public final native function get changed():Signal;
 		/** Called when the Range's value is changed (following the same conditions as valueChanged). */
 		public native function _valueChanged(newValue:Number):void;
@@ -26946,14 +27155,19 @@ package godot {
 		public final native function get deferredDragMode():Boolean;
 		public final native function set deferredDragMode(value:Boolean):void;
 		/** Emitted when the spinner/slider is grabbed. */
+		[SignalResult(returns="void")]
 		public final native function get grabbed():Signal;
 		/** Emitted when the spinner/slider is ungrabbed. */
+		[SignalResult(returns="void")]
 		public final native function get ungrabbed():Signal;
 		/** Emitted when the updown button is pressed. */
+		[SignalResult(returns="void")]
 		public final native function get updownPressed():Signal;
 		/** Emitted when the value form gains focus. */
+		[SignalResult(returns="void")]
 		public final native function get valueFocusEntered():Signal;
 		/** Emitted when the value form loses focus. */
+		[SignalResult(returns="void")]
 		public final native function get valueFocusExited():Signal;
 	}
 	/** Base class for SyntaxHighlighter used by the ScriptEditor.
@@ -27026,8 +27240,10 @@ package godot {
 		/** Invalid "null" history. It's a special value, not associated with any object. */
 		public static const INVALID_HISTORY:int = -99;
 		/** Emitted when the list of actions in any history has changed, either when an action is committed or a history is cleared. */
+		[SignalResult(returns="void")]
 		public final native function get historyChanged():Signal;
 		/** Emitted when the version of any history has changed as a result of undo or redo call. */
+		[SignalResult(returns="void")]
 		public final native function get versionChanged():Signal;
 		/** Create a new action. After this is called, do all your calls to addDoMethod, addUndoMethod, addDoProperty, and addUndoProperty, then commit the action with commitAction.
 		 *
@@ -28823,24 +29039,34 @@ package godot {
 	[Abstract]
 	public native class FileSystemDock extends EditorDock {
 		/** Emitted when a new scene is created that inherits the scene at file path. */
+		[SignalResult(returns="String")]
 		public final native function get inherit():Signal;
 		/** Emitted when the given scenes are being instantiated in the editor. */
+		[SignalResult(returns="PackedStringArray")]
 		public final native function get instantiate():Signal;
 		/** Emitted when an external resource had its file removed. */
+		[SignalResult(returns="Resource")]
 		public final native function get resourceRemoved():Signal;
 		/** Emitted when the given file was removed. */
+		[SignalResult(returns="String")]
 		public final native function get fileRemoved():Signal;
 		/** Emitted when the given folder was removed. */
+		[SignalResult(returns="String")]
 		public final native function get folderRemoved():Signal;
 		/** Emitted when a file is moved from oldFile path to newFile path. */
+		[SignalResult(returns="Array")]
 		public final native function get filesMoved():Signal;
 		/** Emitted when a folder is moved from oldFolder path to newFolder path. */
+		[SignalResult(returns="Array")]
 		public final native function get folderMoved():Signal;
 		/** Emitted when folders change color. */
+		[SignalResult(returns="void")]
 		public final native function get folderColorChanged():Signal;
 		/** Emitted when the selection changes. Use EditorInterface.getSelectedPaths in the connected method to get the selected paths. */
+		[SignalResult(returns="void")]
 		public final native function get selectionChanged():Signal;
 		/** Emitted when the user switches file display mode or split mode. */
+		[SignalResult(returns="void")]
 		public final native function get displayModeChanged():Signal;
 		/** Sets the given path as currently selected, ensuring that the selected file/directory is visible. */
 		public final native function navigateToPath(path:String):void;
@@ -29005,6 +29231,7 @@ package godot {
 		public final native function get language():String;
 		public final native function set language(value:String):void;
 		/** Emitted when the container is folded/expanded. */
+		[SignalResult(returns="Boolean")]
 		public final native function get foldingChanged():Signal;
 		/** Folds the container and emits foldingChanged. */
 		public final native function fold():void;
@@ -29032,6 +29259,7 @@ package godot {
 		public final native function get allowFoldingAll():Boolean;
 		public final native function set allowFoldingAll(value:Boolean):void;
 		/** Emitted when one of the containers of the group is expanded. */
+		[SignalResult(returns="FoldableContainer")]
 		public final native function get expanded():Signal;
 		/** Returns the current expanded container. */
 		public final native function getExpandedContainer():FoldableContainer;
@@ -29555,16 +29783,19 @@ package godot {
 		/** The extension requires the application to restart to fully load. */
 		public static const LOAD_STATUS_NEEDS_RESTART:int = 4;
 		/** Emitted after the editor has finished reloading one or more extensions. */
+		[SignalResult(returns="void")]
 		public static native function get extensionsReloaded():Signal;
 		/** Emitted after the editor has finished loading a new extension.
 		 *
 		 * https://docs.godotengine.org/en/4.7/classes/class_gdextensionmanager.html#class-gdextensionmanager-signal-extension-loaded
 		 */
+		[SignalResult(returns="GDExtension")]
 		public static native function get extensionLoaded():Signal;
 		/** Emitted before the editor starts unloading an extension.
 		 *
 		 * https://docs.godotengine.org/en/4.7/classes/class_gdextensionmanager.html#class-gdextensionmanager-signal-extension-unloading
 		 */
+		[SignalResult(returns="GDExtension")]
 		public static native function get extensionUnloading():Signal;
 		/** The GDExtensionManager singleton as an object. */
 		public static native function get singleton():GDExtensionManager;
@@ -30727,6 +30958,7 @@ package godot {
 		 *
 		 * https://docs.godotengine.org/en/4.7/classes/class_gpuparticles2d.html#class-gpuparticles2d-signal-finished
 		 */
+		[SignalResult(returns="void")]
 		public final native function get finished():Signal;
 		/** Requests the particles to process for extra process time during a single frame.
 		 *
@@ -30931,6 +31163,7 @@ package godot {
 		 *
 		 * https://docs.godotengine.org/en/4.7/classes/class_gpuparticles3d.html#class-gpuparticles3d-signal-finished
 		 */
+		[SignalResult(returns="void")]
 		public final native function get finished():Signal;
 		/** Sets the Mesh that is drawn at index pass. */
 		public final native function setDrawPassMesh(pass:int, mesh:Mesh):void;
@@ -31719,48 +31952,67 @@ package godot {
 		public final native function get showArrangeButton():Boolean;
 		public final native function set showArrangeButton(value:Boolean):void;
 		/** Emitted to the GraphEdit when the connection between the fromPort of the fromNode GraphNode and the toPort of the toNode GraphNode is attempted to be created. */
+		[SignalResult(returns="Array")]
 		public final native function get connectionRequest():Signal;
 		/** Emitted to the GraphEdit when the connection between fromPort of fromNode GraphNode and toPort of toNode GraphNode is attempted to be removed. */
+		[SignalResult(returns="Array")]
 		public final native function get disconnectionRequest():Signal;
 		/** Emitted when user drags a connection from an output port into the empty space of the graph. */
+		[SignalResult(returns="Array")]
 		public final native function get connectionToEmpty():Signal;
 		/** Emitted when user drags a connection from an input port into the empty space of the graph. */
+		[SignalResult(returns="Array")]
 		public final native function get connectionFromEmpty():Signal;
 		/** Emitted at the beginning of a connection drag. */
+		[SignalResult(returns="Array")]
 		public final native function get connectionDragStarted():Signal;
 		/** Emitted at the end of a connection drag. */
+		[SignalResult(returns="void")]
 		public final native function get connectionDragEnded():Signal;
 		/** Emitted when this GraphEdit captures a ui_copy action (Ctrl + C by default). In general, this signal indicates that the selected GraphElements should be copied. */
+		[SignalResult(returns="void")]
 		public final native function get copyNodesRequest():Signal;
 		/** Emitted when this GraphEdit captures a ui_cut action (Ctrl + X by default). In general, this signal indicates that the selected GraphElements should be cut. */
+		[SignalResult(returns="void")]
 		public final native function get cutNodesRequest():Signal;
 		/** Emitted when this GraphEdit captures a ui_paste action (Ctrl + V by default). In general, this signal indicates that previously copied GraphElements should be pasted. */
+		[SignalResult(returns="void")]
 		public final native function get pasteNodesRequest():Signal;
 		/** Emitted when this GraphEdit captures a ui_graph_duplicate action (Ctrl + D by default). In general, this signal indicates that the selected GraphElements should be duplicated. */
+		[SignalResult(returns="void")]
 		public final native function get duplicateNodesRequest():Signal;
 		/** Emitted when this GraphEdit captures a ui_graph_delete action (Delete by default).
 		 *
 		 * https://docs.godotengine.org/en/4.7/classes/class_graphedit.html#class-graphedit-signal-delete-nodes-request
 		 */
+		[SignalResult(returns="GodotArray")]
 		public final native function get deleteNodesRequest():Signal;
 		/** Emitted when the given GraphElement node is selected. */
+		[SignalResult(returns="Node")]
 		public final native function get nodeSelected():Signal;
 		/** Emitted when the given GraphElement node is deselected. */
+		[SignalResult(returns="Node")]
 		public final native function get nodeDeselected():Signal;
 		/** Emitted when the GraphFrame frame is resized to newRect. */
+		[SignalResult(returns="Array")]
 		public final native function get frameRectChanged():Signal;
 		/** Emitted when a popup is requested. Happens on right-clicking in the GraphEdit. atPosition is the position of the mouse pointer when the signal is sent. */
+		[SignalResult(returns="Vector2")]
 		public final native function get popupRequest():Signal;
 		/** Emitted at the beginning of a GraphElement's movement. */
+		[SignalResult(returns="void")]
 		public final native function get beginNodeMove():Signal;
 		/** Emitted at the end of a GraphElement's movement. */
+		[SignalResult(returns="void")]
 		public final native function get endNodeMove():Signal;
 		/** Emitted when one or more GraphElements are dropped onto the GraphFrame named frame, when they were not previously attached to any other one.
 		 *
 		 * https://docs.godotengine.org/en/4.7/classes/class_graphedit.html#class-graphedit-signal-graph-elements-linked-to-frame-request
 		 */
+		[SignalResult(returns="Array")]
 		public final native function get graphElementsLinkedToFrameRequest():Signal;
 		/** Emitted when the scroll offset is changed by the user. It will not be emitted when changed in code. */
+		[SignalResult(returns="Vector2")]
 		public final native function get scrollOffsetChanged():Signal;
 		/** Returns whether the mousePosition is in the input hot zone.
 		 *
@@ -31893,20 +32145,28 @@ package godot {
 		public final native function get scalingMenus():Boolean;
 		public final native function set scalingMenus(value:Boolean):void;
 		/** Emitted when the GraphElement is selected. */
+		[SignalResult(returns="void")]
 		public final native function get nodeSelected():Signal;
 		/** Emitted when the GraphElement is deselected. */
+		[SignalResult(returns="void")]
 		public final native function get nodeDeselected():Signal;
 		/** Emitted when displaying the GraphElement over other ones is requested. Happens on focusing (clicking into) the GraphElement. */
+		[SignalResult(returns="void")]
 		public final native function get raiseRequest():Signal;
 		/** Emitted when removing the GraphElement is requested. */
+		[SignalResult(returns="void")]
 		public final native function get deleteRequest():Signal;
 		/** Emitted when resizing the GraphElement is requested. Happens on dragging the resizer handle (see resizable). */
+		[SignalResult(returns="Vector2")]
 		public final native function get resizeRequest():Signal;
 		/** Emitted when releasing the mouse button after dragging the resizer handle (see resizable). */
+		[SignalResult(returns="Vector2")]
 		public final native function get resizeEnd():Signal;
 		/** Emitted when the GraphElement is dragged. */
+		[SignalResult(returns="Array")]
 		public final native function get dragged():Signal;
 		/** Emitted when the GraphElement is moved. */
+		[SignalResult(returns="void")]
 		public final native function get positionOffsetChanged():Signal;
 	}
 	/** GraphFrame is a special GraphElement that can be used to organize other GraphElements inside a GraphEdit.
@@ -31938,6 +32198,7 @@ package godot {
 		public final native function get tintColor():Color;
 		public final native function set tintColor(value:Color):void;
 		/** Emitted when autoshrinkEnabled or autoshrinkMargin changes. */
+		[SignalResult(returns="void")]
 		public final native function get autoshrinkChanged():Signal;
 		/** Returns the HBoxContainer used for the title bar, only containing a Label for displaying the title by default.
 		 *
@@ -31970,8 +32231,10 @@ package godot {
 		[Godot(value="enum:Control.FocusMode")]
 		public final native function set slotsFocusMode(value:int):void;
 		/** Emitted when any GraphNode's slot is updated. */
+		[SignalResult(returns="Int64")]
 		public final native function get slotUpdated():Signal;
 		/** Emitted when any slot's size might have changed. */
+		[SignalResult(returns="void")]
 		public final native function get slotSizesChanged():Signal;
 		public native function _drawPort(slotIndex:int, position:Vector2i, left:Boolean, color:Color):void;
 		/** Returns the HBoxContainer used for the title bar, only containing a Label for displaying the title by default. This can be used to add custom controls to the title bar such as option or close buttons. */
@@ -32134,8 +32397,10 @@ package godot {
 		public final native function get bakeNavigation():Boolean;
 		public final native function set bakeNavigation(value:Boolean):void;
 		/** Emitted when cellSize changes. */
+		[SignalResult(returns="Vector3")]
 		public final native function get cellSizeChanged():Signal;
 		/** Emitted when the MeshLibrary of this GridMap changes. */
+		[SignalResult(returns="void")]
 		public final native function get changed():Signal;
 		/** Based on value, enables or disables the specified layer in the collisionMask, given a layerNumber between 1 and 32. */
 		public final native function setCollisionMaskValue(layerNumber:int, value:Boolean):void;
@@ -32308,6 +32573,7 @@ package godot {
 		public final native function get customStep():Number;
 		public final native function set customStep(value:Number):void;
 		/** Emitted when the scrollbar is being scrolled. */
+		[SignalResult(returns="void")]
 		public final native function get scrolling():Signal;
 	}
 	/** A horizontal scrollbar that goes from left (min) to right (max).
@@ -32372,8 +32638,10 @@ package godot {
 		[Godot(value="enum:Slider.TickPosition")]
 		public final native function set ticksPosition(value:int):void;
 		/** Emitted when the grabber starts being dragged. This is emitted before the corresponding Range.valueChanged signal. */
+		[SignalResult(returns="void")]
 		public final native function get dragStarted():Signal;
 		/** Emitted when the grabber stops being dragged. If valueChanged is true, Range.value is different from the value when the dragging was started. */
+		[SignalResult(returns="Boolean")]
 		public final native function get dragEnded():Signal;
 	}
 	/** A horizontal slider that goes from left (min) to right (max).
@@ -32455,10 +32723,13 @@ package godot {
 		public final native function get splitOffset():int;
 		public final native function set splitOffset(value:int):void;
 		/** Emitted when any dragger is dragged by user. */
+		[SignalResult(returns="Int64")]
 		public final native function get dragged():Signal;
 		/** Emitted when the user starts dragging. */
+		[SignalResult(returns="void")]
 		public final native function get dragStarted():Signal;
 		/** Emitted when the user ends dragging. */
+		[SignalResult(returns="void")]
 		public final native function get dragEnded():Signal;
 		/** Clamps the splitOffsets values to ensure they are within valid ranges and do not overlap with each other. When overlaps occur, this method prioritizes one split offset (at index priorityIndex) by clamping any overlapping split offsets to it. */
 		public final native function clampSplitOffset(priorityIndex:int = 0):void;
@@ -32804,6 +33075,7 @@ package godot {
 		public final native function get timeout():Number;
 		public final native function set timeout(value:Number):void;
 		/** Emitted when a request is completed. */
+		[SignalResult(returns="Array")]
 		public final native function get requestCompleted():Signal;
 		/** Creates request on the underlying HTTPClient. If there is no configuration errors, it tries to connect using HTTPClient.connectToHost and passes parameters onto HTTPClient.request.
 		 *
@@ -33791,6 +34063,7 @@ package godot {
 		public static native function get ignoreJoypadOnUnfocusedApplication():Boolean;
 		public static native function set ignoreJoypadOnUnfocusedApplication(value:Boolean):void;
 		/** Emitted when a joypad device has been connected or disconnected. */
+		[SignalResult(returns="Array")]
 		public static native function get joyConnectionChanged():Signal;
 		/** The Input singleton as an object. */
 		public static native function get singleton():Input;
@@ -34643,6 +34916,7 @@ package godot {
 		 */
 		public native function InputMap();
 		/** Emitted when the ProjectSettings InputMap has been loaded. */
+		[SignalResult(returns="void")]
 		public static native function get projectSettingsLoaded():Signal;
 		/** The InputMap singleton as an object. */
 		public static native function get singleton():InputMap;
@@ -34831,20 +35105,25 @@ package godot {
 		 *
 		 * https://docs.godotengine.org/en/4.7/classes/class_itemlist.html#class-itemlist-signal-item-selected
 		 */
+		[SignalResult(returns="Int64")]
 		public final native function get itemSelected():Signal;
 		/** Emitted when any mouse click is issued within the rect of the list but on empty space.
 		 *
 		 * https://docs.godotengine.org/en/4.7/classes/class_itemlist.html#class-itemlist-signal-empty-clicked
 		 */
+		[SignalResult(returns="Array")]
 		public final native function get emptyClicked():Signal;
 		/** Emitted when specified list item has been clicked with any mouse button.
 		 *
 		 * https://docs.godotengine.org/en/4.7/classes/class_itemlist.html#class-itemlist-signal-item-clicked
 		 */
+		[SignalResult(returns="Array")]
 		public final native function get itemClicked():Signal;
 		/** Emitted when a multiple selection is altered on a list allowing multiple selection. */
+		[SignalResult(returns="Array")]
 		public final native function get multiSelected():Signal;
 		/** Emitted when specified list item is activated via double-clicking or by pressing Enter. */
+		[SignalResult(returns="Int64")]
 		public final native function get itemActivated():Signal;
 		/** Adds an item to the item list with specified text. Returns the index of an added item.
 		 *
@@ -35120,6 +35399,7 @@ package godot {
 	[Abstract]
 	public native class JavaScriptBridge extends GodotObject {
 		/** Emitted when an update for this progressive web app has been detected but is waiting to be activated because a previous version is active. See pwaUpdate to force the update to take place immediately. */
+		[SignalResult(returns="void")]
 		public static native function get pwaUpdateAvailable():Signal;
 		/** The JavaScriptBridge singleton as an object. */
 		public static native function get singleton():JavaScriptBridge;
@@ -36297,12 +36577,16 @@ package godot {
 		public final native function get rightIconScale():Number;
 		public final native function set rightIconScale(value:Number):void;
 		/** Emitted when the text changes. */
+		[SignalResult(returns="String")]
 		public final native function get textChanged():Signal;
 		/** Emitted when appending text that overflows the maxLength. The appended text is truncated to fit maxLength, and the part that couldn't fit is passed as the rejectedSubstring argument. */
+		[SignalResult(returns="String")]
 		public final native function get textChangeRejected():Signal;
 		/** Emitted when the user presses the ui_text_submit action (by default: Enter or Kp Enter) while the LineEdit has focus. */
+		[SignalResult(returns="String")]
 		public final native function get textSubmitted():Signal;
 		/** Emitted when the LineEdit switches in or out of edit mode. */
+		[SignalResult(returns="Boolean")]
 		public final native function get editingToggled():Signal;
 		/** Returns true if the user has text in the Input Method Editor (https://en.wikipedia.org/wiki/Input_method) (IME). */
 		public final native function hasImeText():Boolean;
@@ -36670,6 +36954,7 @@ package godot {
 		 */
 		public native function MainLoop();
 		/** Emitted when a user responds to a permission request. */
+		[SignalResult(returns="Array")]
 		public final native function get onRequestPermissionsResult():Signal;
 		/** Called once during initialization. */
 		public native function _initialize():void;
@@ -36821,6 +37106,7 @@ package godot {
 		public final native function get itemCount():int;
 		public final native function set itemCount(value:int):void;
 		/** Emitted when the PopupMenu of this MenuButton is about to show. */
+		[SignalResult(returns="void")]
 		public final native function get aboutToPopup():Signal;
 		/** Returns the PopupMenu contained in this button.
 		 *
@@ -37010,6 +37296,7 @@ package godot {
 		public final native function get texture():Texture2D;
 		public final native function set texture(value:Texture2D):void;
 		/** Emitted when the texture is changed. */
+		[SignalResult(returns="void")]
 		public final native function get textureChanged():Signal;
 	}
 	/** Node that instances meshes into a scenario.
@@ -37313,6 +37600,7 @@ package godot {
 		public final native function get arIsAnchorDetectionEnabled():Boolean;
 		public final native function set arIsAnchorDetectionEnabled(value:Boolean):void;
 		/** Emitted when the play area is changed. This can be a result of the player resetting the boundary or entering a new play area, the player changing the play area mode, the world scale changing or the player resetting their headset orientation. */
+		[SignalResult(returns="Int64")]
 		public final native function get playAreaChanged():Signal;
 		/** Returns the name of this interface ("OpenXR", "OpenVR", "OpenHMD", "ARKit", etc.). */
 		public final native function getName():String;
@@ -37600,6 +37888,7 @@ package godot {
 		public final native function get texture():Texture2D;
 		public final native function set texture(value:Texture2D):void;
 		/** Emitted when the texture is changed. */
+		[SignalResult(returns="void")]
 		public final native function get textureChanged():Signal;
 	}
 	/** Node that instances a MultiMesh.
@@ -37633,14 +37922,19 @@ package godot {
 		public final native function get multiplayerPeer():MultiplayerPeer;
 		public final native function set multiplayerPeer(value:MultiplayerPeer):void;
 		/** Emitted when this MultiplayerAPI's multiplayerPeer connects with a new peer. ID is the peer ID of the new peer. Clients get notified when other clients connect to the same server. Upon connecting to a server, a client also receives this signal for the server (with ID being 1). */
+		[SignalResult(returns="Int64")]
 		public final native function get peerConnected():Signal;
 		/** Emitted when this MultiplayerAPI's multiplayerPeer disconnects from a peer. Clients get notified when other clients disconnect from the same server. */
+		[SignalResult(returns="Int64")]
 		public final native function get peerDisconnected():Signal;
 		/** Emitted when this MultiplayerAPI's multiplayerPeer successfully connected to a server. Only emitted on clients. */
+		[SignalResult(returns="void")]
 		public final native function get connectedToServer():Signal;
 		/** Emitted when this MultiplayerAPI's multiplayerPeer fails to establish a connection to a server. Only emitted on clients. */
+		[SignalResult(returns="void")]
 		public final native function get connectionFailed():Signal;
 		/** Emitted when this MultiplayerAPI's multiplayerPeer disconnects from server. Only emitted on clients. */
+		[SignalResult(returns="void")]
 		public final native function get serverDisconnected():Signal;
 		/** Returns true if there is a multiplayerPeer set. */
 		public final native function hasMultiplayerPeer():Boolean;
@@ -37803,8 +38097,10 @@ package godot {
 		public final native function get spawnFunction():Function;
 		public final native function set spawnFunction(value:Function):void;
 		/** Emitted when a spawnable scene or custom spawn was despawned by the multiplayer authority. Only called on remote peers. */
+		[SignalResult(returns="Node")]
 		public final native function get despawned():Signal;
 		/** Emitted when a spawnable scene or custom spawn was spawned by the multiplayer authority. Only called on remote peers. */
+		[SignalResult(returns="Node")]
 		public final native function get spawned():Signal;
 		/** Adds a scene path to spawnable scenes, making it automatically replicated from the multiplayer authority to other peers when added as children of the node pointed by spawnPath. */
 		public final native function addSpawnableScene(path:String):void;
@@ -37861,10 +38157,13 @@ package godot {
 		public final native function get publicVisibility():Boolean;
 		public final native function set publicVisibility(value:Boolean):void;
 		/** Emitted when a new synchronization state is received by this synchronizer after the properties have been updated. */
+		[SignalResult(returns="void")]
 		public final native function get synchronized():Signal;
 		/** Emitted when a new delta synchronization state is received by this synchronizer after the properties have been updated. */
+		[SignalResult(returns="void")]
 		public final native function get deltaSynchronized():Signal;
 		/** Emitted when visibility of forPeer is updated. See updateVisibility. */
+		[SignalResult(returns="Int64")]
 		public final native function get visibilityChanged():Signal;
 		/** Updates the visibility of forPeer according to visibility filters. If forPeer is 0 (the default), all peers' visibilties are updated. */
 		public final native function updateVisibility(forPeer:int = 0):void;
@@ -38426,28 +38725,34 @@ package godot {
 		 *
 		 * https://docs.godotengine.org/en/4.7/classes/class_navigationagent2d.html#class-navigationagent2d-signal-path-changed
 		 */
+		[SignalResult(returns="void")]
 		public final native function get pathChanged():Signal;
 		/** Signals that the agent reached the target, i.e. the agent moved within targetDesiredDistance of the targetPosition. This signal is emitted only once per loaded path.
 		 *
 		 * https://docs.godotengine.org/en/4.7/classes/class_navigationagent2d.html#class-navigationagent2d-signal-target-reached
 		 */
+		[SignalResult(returns="void")]
 		public final native function get targetReached():Signal;
 		/** Signals that the agent reached a waypoint. Emitted when the agent moves within pathDesiredDistance of the next position of the path.
 		 *
 		 * https://docs.godotengine.org/en/4.7/classes/class_navigationagent2d.html#class-navigationagent2d-signal-waypoint-reached
 		 */
+		[SignalResult(returns="GodotDictionary")]
 		public final native function get waypointReached():Signal;
 		/** Signals that the agent reached a navigation link. Emitted when the agent moves within pathDesiredDistance of the next position of the path when that position is a navigation link.
 		 *
 		 * https://docs.godotengine.org/en/4.7/classes/class_navigationagent2d.html#class-navigationagent2d-signal-link-reached
 		 */
+		[SignalResult(returns="GodotDictionary")]
 		public final native function get linkReached():Signal;
 		/** Signals that the agent's navigation has finished. If the target is reachable, navigation ends when the target is reached. If the target is unreachable, navigation ends when the last waypoint of the path is reached. This signal is emitted only once per loaded path.
 		 *
 		 * https://docs.godotengine.org/en/4.7/classes/class_navigationagent2d.html#class-navigationagent2d-signal-navigation-finished
 		 */
+		[SignalResult(returns="void")]
 		public final native function get navigationFinished():Signal;
 		/** Notifies when the collision avoidance velocity is calculated. Emitted every update as long as avoidanceEnabled is true and the agent has a navigation map. */
+		[SignalResult(returns="Vector2")]
 		public final native function get velocityComputed():Signal;
 		/** Returns the RID of this agent on the NavigationServer2D. */
 		public final native function getRID():RID;
@@ -38627,28 +38932,34 @@ package godot {
 		 *
 		 * https://docs.godotengine.org/en/4.7/classes/class_navigationagent3d.html#class-navigationagent3d-signal-path-changed
 		 */
+		[SignalResult(returns="void")]
 		public final native function get pathChanged():Signal;
 		/** Signals that the agent reached the target, i.e. the agent moved within targetDesiredDistance of the targetPosition. This signal is emitted only once per loaded path.
 		 *
 		 * https://docs.godotengine.org/en/4.7/classes/class_navigationagent3d.html#class-navigationagent3d-signal-target-reached
 		 */
+		[SignalResult(returns="void")]
 		public final native function get targetReached():Signal;
 		/** Signals that the agent reached a waypoint. Emitted when the agent moves within pathDesiredDistance of the next position of the path.
 		 *
 		 * https://docs.godotengine.org/en/4.7/classes/class_navigationagent3d.html#class-navigationagent3d-signal-waypoint-reached
 		 */
+		[SignalResult(returns="GodotDictionary")]
 		public final native function get waypointReached():Signal;
 		/** Signals that the agent reached a navigation link. Emitted when the agent moves within pathDesiredDistance of the next position of the path when that position is a navigation link.
 		 *
 		 * https://docs.godotengine.org/en/4.7/classes/class_navigationagent3d.html#class-navigationagent3d-signal-link-reached
 		 */
+		[SignalResult(returns="GodotDictionary")]
 		public final native function get linkReached():Signal;
 		/** Signals that the agent's navigation has finished. If the target is reachable, navigation ends when the target is reached. If the target is unreachable, navigation ends when the last waypoint of the path is reached. This signal is emitted only once per loaded path.
 		 *
 		 * https://docs.godotengine.org/en/4.7/classes/class_navigationagent3d.html#class-navigationagent3d-signal-navigation-finished
 		 */
+		[SignalResult(returns="void")]
 		public final native function get navigationFinished():Signal;
 		/** Notifies when the collision avoidance velocity is calculated. Emitted every update as long as avoidanceEnabled is true and the agent has a navigation map. */
+		[SignalResult(returns="Vector3")]
 		public final native function get velocityComputed():Signal;
 		/** Returns the RID of this agent on the NavigationServer3D. */
 		public final native function getRID():RID;
@@ -39598,8 +39909,10 @@ package godot {
 		public final native function get travelCost():Number;
 		public final native function set travelCost(value:Number):void;
 		/** Emitted when the used navigation polygon is replaced or changes to the internals of the current navigation polygon are committed. */
+		[SignalResult(returns="void")]
 		public final native function get navigationPolygonChanged():Signal;
 		/** Emitted when a navigation polygon bake operation is completed. */
+		[SignalResult(returns="void")]
 		public final native function get bakeFinished():Signal;
 		/** Returns the RID of this region on the NavigationServer2D. Combined with NavigationServer2D.mapGetClosestPointOwner can be used to identify the NavigationRegion2D closest to a point on the merged navigation map. */
 		public final native function getRID():RID;
@@ -39649,8 +39962,10 @@ package godot {
 		public final native function get travelCost():Number;
 		public final native function set travelCost(value:Number):void;
 		/** Notifies when the NavigationMesh has changed. */
+		[SignalResult(returns="void")]
 		public final native function get navigationMeshChanged():Signal;
 		/** Notifies when the navigation mesh bake operation is completed. */
+		[SignalResult(returns="void")]
 		public final native function get bakeFinished():Signal;
 		/** Returns the RID of this region on the NavigationServer3D. Combined with NavigationServer3D.mapGetClosestPointOwner can be used to identify the NavigationRegion3D closest to a point on the merged navigation map. */
 		public final native function getRID():RID;
@@ -39700,10 +40015,13 @@ package godot {
 		/** Constant to get the number of active navigation obstacles. */
 		public static const INFO_OBSTACLE_COUNT:int = 9;
 		/** Emitted when a navigation map is updated, when a region moves or is modified. */
+		[SignalResult(returns="RID")]
 		public static native function get mapChanged():Signal;
 		/** Emitted when navigation debug settings are changed. Only available in debug builds. */
+		[SignalResult(returns="void")]
 		public static native function get navigationDebugChanged():Signal;
 		/** Emitted when avoidance debug settings are changed. Only available in debug builds. */
+		[SignalResult(returns="void")]
 		public static native function get avoidanceDebugChanged():Signal;
 		/** The NavigationServer2D singleton as an object. */
 		public static native function get singleton():NavigationServer2D;
@@ -40071,10 +40389,13 @@ package godot {
 		/** Constant to get the number of active navigation obstacles. */
 		public static const INFO_OBSTACLE_COUNT:int = 9;
 		/** Emitted when a navigation map is updated, when a region moves or is modified. */
+		[SignalResult(returns="RID")]
 		public static native function get mapChanged():Signal;
 		/** Emitted when navigation debug settings are changed. Only available in debug builds. */
+		[SignalResult(returns="void")]
 		public static native function get navigationDebugChanged():Signal;
 		/** Emitted when avoidance debug settings are changed. Only available in debug builds. */
+		[SignalResult(returns="void")]
 		public static native function get avoidanceDebugChanged():Signal;
 		/** The NavigationServer3D singleton as an object. */
 		public static native function get singleton():NavigationServer3D;
@@ -40505,6 +40826,7 @@ package godot {
 		[Godot(value="enum:NinePatchRect.AxisStretchMode")]
 		public final native function set axisStretchVertical(value:int):void;
 		/** Emitted when the node's texture changes. */
+		[SignalResult(returns="void")]
 		public final native function get textureChanged():Signal;
 		/** Sets the size of the margin on the specified Side to value pixels. */
 		[Godot(margin="enum:Side")]
@@ -41531,18 +41853,25 @@ package godot {
 		[Godot(value="enum:XRPositionalTracker.TrackerHand")]
 		public final native function set hand(value:int):void;
 		/** Emitted when the state of a pose tracked by this tracker changes. */
+		[SignalResult(returns="XRPose")]
 		public final native function get poseChanged():Signal;
 		/** Emitted when a pose tracked by this tracker stops getting updated tracking data. */
+		[SignalResult(returns="XRPose")]
 		public final native function get poseLostTracking():Signal;
 		/** Emitted when a button on this tracker is pressed. Note that many XR runtimes allow other inputs to be mapped to buttons. */
+		[SignalResult(returns="String")]
 		public final native function get buttonPressed():Signal;
 		/** Emitted when a button on this tracker is released. */
+		[SignalResult(returns="String")]
 		public final native function get buttonReleased():Signal;
 		/** Emitted when a trigger or similar input on this tracker changes value. */
+		[SignalResult(returns="Array")]
 		public final native function get inputFloatChanged():Signal;
 		/** Emitted when a thumbstick or thumbpad on this tracker moves. */
+		[SignalResult(returns="Array")]
 		public final native function get inputVector2Changed():Signal;
 		/** Emitted when the profile of our tracker changes. */
+		[SignalResult(returns="String")]
 		public final native function get profileChanged():Signal;
 		/** Returns true if the tracker is available and is currently tracking the bound name pose. */
 		public final native function hasPose(name:String):Boolean;
@@ -41584,7 +41913,9 @@ package godot {
 		[Godot(value="enum:OpenXRSpatialEntityTracker.EntityTrackingState")]
 		public final native function set spatialTrackingState(value:int):void;
 		/** Emitted when the next-chain changes, from either addNext or removeNext. */
+		[SignalResult(returns="void")]
 		public final native function get nextChanged():Signal;
+		[SignalResult(returns="Int64")]
 		public final native function get spatialTrackingStateChanged():Signal;
 		/** Sets the spatial context used to create this tracker. */
 		public final native function setSpatialContext(spatialContext:RID):void;
@@ -41617,6 +41948,7 @@ package godot {
 		public final native function get uuid():String;
 		public final native function set uuid(value:String):void;
 		/** Emitted when the UUID for this anchor was changed. */
+		[SignalResult(returns="void")]
 		public final native function get uuidChanged():Signal;
 		/** Returns true if a non-zero UUID is set. */
 		public final native function hasUuid():Boolean;
@@ -41791,6 +42123,7 @@ package godot {
 		 */
 		public native function OpenXRBindingModifierEditor();
 		/** Signal emitted when the user presses the delete binding modifier button for this modifier. */
+		[SignalResult(returns="GodotObject")]
 		public final native function get bindingModifierRemoved():Signal;
 		/** Returns the OpenXRBindingModifier currently being edited. */
 		public final native function getBindingModifier():OpenXRBindingModifier;
@@ -42179,6 +42512,7 @@ package godot {
 		/** The asynchronous function has been cancelled. */
 		public static const RESULT_CANCELLED:int = 2;
 		/** Emitted when the asynchronous function is finished or has been cancelled. */
+		[SignalResult(returns="OpenXRFutureResult")]
 		public final native function get completed():Signal;
 		/** Returns the status of this result. */
 		[Godot(returns="enum:OpenXRFutureResult.ResultStatus")]
@@ -42577,34 +42911,46 @@ package godot {
 		public final native function get vrsStrength():Number;
 		public final native function set vrsStrength(value:Number):void;
 		/** Informs our OpenXR session has been started. */
+		[SignalResult(returns="void")]
 		public final native function get sessionBegun():Signal;
 		/** Informs our OpenXR session is stopping. */
+		[SignalResult(returns="void")]
 		public final native function get sessionStopping():Signal;
 		/** Informs our OpenXR session has been synchronized. */
+		[SignalResult(returns="void")]
 		public final native function get sessionSynchronized():Signal;
 		/** Informs our OpenXR session now has focus, for example output is sent to the HMD and we're receiving XR input. */
+		[SignalResult(returns="void")]
 		public final native function get sessionFocussed():Signal;
 		/** Informs our OpenXR session is now visible, for example output is sent to the HMD but we don't receive XR input. */
+		[SignalResult(returns="void")]
 		public final native function get sessionVisible():Signal;
 		/** Informs our OpenXR session is in the process of being lost. */
+		[SignalResult(returns="void")]
 		public final native function get sessionLossPending():Signal;
 		/** Informs our OpenXR instance is exiting. */
+		[SignalResult(returns="void")]
 		public final native function get instanceExiting():Signal;
 		/** Informs the user queued a recenter of the player position. */
+		[SignalResult(returns="void")]
 		public final native function get poseRecentered():Signal;
 		/** Informs the user the HMD refresh rate has changed.
 		 *
 		 * https://docs.godotengine.org/en/4.7/classes/class_openxrinterface.html#class-openxrinterface-signal-refresh-rate-changed
 		 */
+		[SignalResult(returns="Number")]
 		public final native function get refreshRateChanged():Signal;
 		/** Informs the device CPU performance level has changed in the specified subdomain. */
+		[SignalResult(returns="Array")]
 		public final native function get cpuLevelChanged():Signal;
 		/** Informs the device GPU performance level has changed in the specified subdomain. */
+		[SignalResult(returns="Array")]
 		public final native function get gpuLevelChanged():Signal;
 		/** Signal emitted when the user presence value changes.
 		 *
 		 * https://docs.godotengine.org/en/4.7/classes/class_openxrinterface.html#class-openxrinterface-signal-user-presence-changed
 		 */
+		[SignalResult(returns="Boolean")]
 		public final native function get userPresenceChanged():Signal;
 		/** Returns the current state of our OpenXR session. */
 		[Godot(returns="enum:OpenXRInterface.SessionState")]
@@ -42729,6 +43075,7 @@ package godot {
 		public final native function get planeLabel():String;
 		public final native function set planeLabel(value:String):void;
 		/** Emitted when our mesh data has changed the mesh instance and collision needs to be updated. */
+		[SignalResult(returns="void")]
 		public final native function get meshChanged():Signal;
 		/** Sets the mesh data for this plane. You should only call this if you are handling your own discovery logic. */
 		public final native function setMeshData(origin:Transform3D, vertices:PackedVector2Array, indices:PackedInt32Array = null):void;
@@ -42755,6 +43102,7 @@ package godot {
 		public final native function get renderModel():RID;
 		public final native function set renderModel(value:RID):void;
 		/** Emitted when the top level path of this render model has changed. */
+		[SignalResult(returns="void")]
 		public final native function get renderModelTopLevelPathChanged():Signal;
 		/** Returns the top level path related to this render model. */
 		public final native function getTopLevelPath():String;
@@ -42770,10 +43118,13 @@ package godot {
 		 */
 		public native function OpenXRRenderModelExtension();
 		/** Emitted when a new render model is added. */
+		[SignalResult(returns="RID")]
 		public final native function get renderModelAdded():Signal;
 		/** Emitted when a render model is removed. */
+		[SignalResult(returns="RID")]
 		public final native function get renderModelRemoved():Signal;
 		/** Emitted when the top level path associated with a render model changed. */
+		[SignalResult(returns="RID")]
 		public final native function get renderModelTopLevelPathChanged():Signal;
 		/** Returns true if OpenXR's render model extension is supported and enabled.
 		 *
@@ -42844,8 +43195,10 @@ package godot {
 		public final native function get makeLocalToPose():String;
 		public final native function set makeLocalToPose(value:String):void;
 		/** Emitted when a render model node is added as a child to this node. */
+		[SignalResult(returns="OpenXRRenderModel")]
 		public final native function get renderModelAdded():Signal;
 		/** Emitted when a render model child node is about to be removed from this node. */
+		[SignalResult(returns="OpenXRRenderModel")]
 		public final native function get renderModelRemoved():Signal;
 	}
 	/** Implementation for handling spatial entity anchor logic.
@@ -43402,6 +43755,7 @@ package godot {
 		 */
 		public native function OpenXRSpatialEntityExtension();
 		/** Emitted when OpenXR recommends running a discovery query because entities managed by this spatial context have (likely) changed. */
+		[SignalResult(returns="RID")]
 		public final native function get spatialDiscoveryRecommended():Signal;
 		/** Returns true if this spatial entity capability is supported by the hardware used. */
 		[Godot(capability="enum:OpenXRSpatialEntityExtension.Capability")]
@@ -43670,8 +44024,10 @@ package godot {
 		 *
 		 * https://docs.godotengine.org/en/4.7/classes/class_optionbutton.html#class-optionbutton-signal-item-selected
 		 */
+		[SignalResult(returns="Int64")]
 		public final native function get itemSelected():Signal;
 		/** Emitted when the user navigates to an item using the "input/ui_up" or "input/ui_down" input actions. The index of the item focused is passed as argument. */
+		[SignalResult(returns="Int64")]
 		public final native function get itemFocused():Signal;
 		/** Adds an item, with text label and (optionally) id. If no id is passed, the item index will be used as the item's ID. New items are appended at the end.
 		 *
@@ -44675,6 +45031,7 @@ package godot {
 		 *
 		 * https://docs.godotengine.org/en/4.7/classes/class_particleprocessmaterial.html#class-particleprocessmaterial-signal-emission-shape-changed
 		 */
+		[SignalResult(returns="void")]
 		public final native function get emissionShapeChanged():Signal;
 		/** Sets the minimum and maximum values of the given param.
 		 *
@@ -44744,8 +45101,10 @@ package godot {
 		public final native function get debugCustomColor():Color;
 		public final native function set debugCustomColor(value:Color):void;
 		/** Emitted when the curve changes. */
+		[SignalResult(returns="void")]
 		public final native function get curveChanged():Signal;
 		/** Emitted when the debugCustomColor changes. */
+		[SignalResult(returns="void")]
 		public final native function get debugColorChanged():Signal;
 	}
 	/** Point sampler for a Path2D.
@@ -45172,26 +45531,31 @@ package godot {
 		 *
 		 * https://docs.godotengine.org/en/4.7/classes/class_rigidbody2d.html#class-rigidbody2d-signal-body-shape-entered
 		 */
+		[SignalResult(returns="Array")]
 		public final native function get bodyShapeEntered():Signal;
 		/** Emitted when the collision between one of this RigidBody2D's Shape2Ds and another PhysicsBody2D or TileMap's Shape2Ds ends. Requires contactMonitor to be set to true and maxContactsReported to be set high enough to detect all the collisions. TileMaps are detected if the TileSet has Collision Shape2Ds.
 		 *
 		 * https://docs.godotengine.org/en/4.7/classes/class_rigidbody2d.html#class-rigidbody2d-signal-body-shape-exited
 		 */
+		[SignalResult(returns="Array")]
 		public final native function get bodyShapeExited():Signal;
 		/** Emitted when a collision with another PhysicsBody2D or TileMap occurs. Requires contactMonitor to be set to true and maxContactsReported to be set high enough to detect all the collisions. TileMaps are detected if the TileSet has Collision Shape2Ds.
 		 *
 		 * https://docs.godotengine.org/en/4.7/classes/class_rigidbody2d.html#class-rigidbody2d-signal-body-entered
 		 */
+		[SignalResult(returns="Node")]
 		public final native function get bodyEntered():Signal;
 		/** Emitted when the collision with another PhysicsBody2D or TileMap ends. Requires contactMonitor to be set to true and maxContactsReported to be set high enough to detect all the collisions. TileMaps are detected if the TileSet has Collision Shape2Ds.
 		 *
 		 * https://docs.godotengine.org/en/4.7/classes/class_rigidbody2d.html#class-rigidbody2d-signal-body-exited
 		 */
+		[SignalResult(returns="Node")]
 		public final native function get bodyExited():Signal;
 		/** Emitted when the physics engine changes the body's sleeping state.
 		 *
 		 * https://docs.godotengine.org/en/4.7/classes/class_rigidbody2d.html#class-rigidbody2d-signal-sleeping-state-changed
 		 */
+		[SignalResult(returns="void")]
 		public final native function get sleepingStateChanged():Signal;
 		/** Called during physics processing, allowing you to read and safely modify the simulation state for the object. By default, it is called before the standard force integration, but the customIntegrator property allows you to disable the standard force integration and do fully custom force integration for a body. */
 		public native function _integrateForces(state:PhysicsDirectBodyState2D):void;
@@ -48894,6 +49258,7 @@ package godot {
 		 */
 		public native function Popup();
 		/** Emitted when the popup is hidden. */
+		[SignalResult(returns="void")]
 		public final native function get popupHide():Signal;
 	}
 	/** A modal window used to display a list of options.
@@ -48966,12 +49331,16 @@ package godot {
 		 *
 		 * https://docs.godotengine.org/en/4.7/classes/class_popupmenu.html#class-popupmenu-signal-id-pressed
 		 */
+		[SignalResult(returns="Int64")]
 		public final native function get idPressed():Signal;
 		/** Emitted when the user navigated to an item of some id using the "input/ui_up" or "input/ui_down" input action. */
+		[SignalResult(returns="Int64")]
 		public final native function get idFocused():Signal;
 		/** Emitted when an item of some index is pressed. Also emitted when its accelerator is activated on macOS. */
+		[SignalResult(returns="Int64")]
 		public final native function get indexPressed():Signal;
 		/** Emitted when any item is added, modified or removed. */
+		[SignalResult(returns="void")]
 		public final native function get menuChanged():Signal;
 		/** Checks the provided event against the PopupMenu's shortcuts and accelerators, and activates the first item with matching events. If forGlobalOnly is true, only shortcuts and accelerators with global set to true will be called.
 		 *
@@ -49387,6 +49756,7 @@ package godot {
 		 */
 		public native function ProjectSettings();
 		/** Emitted when any setting is changed, up to once per process frame. */
+		[SignalResult(returns="void")]
 		public static native function get settingsChanged():Signal;
 		/** The ProjectSettings singleton as an object. */
 		public static native function get singleton():ProjectSettings;
@@ -54084,8 +54454,10 @@ package godot {
 		public static native function get renderLoopEnabled():Boolean;
 		public static native function set renderLoopEnabled(value:Boolean):void;
 		/** Emitted at the beginning of the frame, before the RenderingServer updates all the Viewports. */
+		[SignalResult(returns="void")]
 		public static native function get framePreDraw():Signal;
 		/** Emitted at the end of the frame, after the RenderingServer has finished updating all the Viewports. */
+		[SignalResult(returns="void")]
 		public static native function get framePostDraw():Signal;
 		/** The RenderingServer singleton as an object. */
 		public static native function get singleton():RenderingServer;
@@ -56406,15 +56778,19 @@ package godot {
 		 *
 		 * https://docs.godotengine.org/en/4.7/classes/class_richtextlabel.html#class-richtextlabel-signal-meta-clicked
 		 */
+		[SignalResult(returns="*")]
 		public final native function get metaClicked():Signal;
 		/** Triggers when the mouse enters a meta tag. */
+		[SignalResult(returns="*")]
 		public final native function get metaHoverStarted():Signal;
 		/** Triggers when the mouse exits a meta tag. */
+		[SignalResult(returns="*")]
 		public final native function get metaHoverEnded():Signal;
 		/** Triggered when the document is fully loaded.
 		 *
 		 * https://docs.godotengine.org/en/4.7/classes/class_richtextlabel.html#class-richtextlabel-signal-finished
 		 */
+		[SignalResult(returns="void")]
 		public final native function get finished():Signal;
 		/** Returns the text without BBCode mark-up. */
 		public final native function getParsedText():String;
@@ -56806,26 +57182,31 @@ package godot {
 		 *
 		 * https://docs.godotengine.org/en/4.7/classes/class_rigidbody3d.html#class-rigidbody3d-signal-body-shape-entered
 		 */
+		[SignalResult(returns="Array")]
 		public final native function get bodyShapeEntered():Signal;
 		/** Emitted when the collision between one of this RigidBody3D's Shape3Ds and another PhysicsBody3D or GridMap's Shape3Ds ends. Requires contactMonitor to be set to true and maxContactsReported to be set high enough to detect all the collisions. GridMaps are detected if the MeshLibrary has Collision Shape3Ds.
 		 *
 		 * https://docs.godotengine.org/en/4.7/classes/class_rigidbody3d.html#class-rigidbody3d-signal-body-shape-exited
 		 */
+		[SignalResult(returns="Array")]
 		public final native function get bodyShapeExited():Signal;
 		/** Emitted when a collision with another PhysicsBody3D or GridMap occurs. Requires contactMonitor to be set to true and maxContactsReported to be set high enough to detect all the collisions. GridMaps are detected if the MeshLibrary has Collision Shape3Ds.
 		 *
 		 * https://docs.godotengine.org/en/4.7/classes/class_rigidbody3d.html#class-rigidbody3d-signal-body-entered
 		 */
+		[SignalResult(returns="Node")]
 		public final native function get bodyEntered():Signal;
 		/** Emitted when the collision with another PhysicsBody3D or GridMap ends. Requires contactMonitor to be set to true and maxContactsReported to be set high enough to detect all the collisions. GridMaps are detected if the MeshLibrary has Collision Shape3Ds.
 		 *
 		 * https://docs.godotengine.org/en/4.7/classes/class_rigidbody3d.html#class-rigidbody3d-signal-body-exited
 		 */
+		[SignalResult(returns="Node")]
 		public final native function get bodyExited():Signal;
 		/** Emitted when the physics engine changes the body's sleeping state.
 		 *
 		 * https://docs.godotengine.org/en/4.7/classes/class_rigidbody3d.html#class-rigidbody3d-signal-sleeping-state-changed
 		 */
+		[SignalResult(returns="void")]
 		public final native function get sleepingStateChanged():Signal;
 		/** Called during physics processing, allowing you to read and safely modify the simulation state for the object. By default, it is called before the standard force integration, but the customIntegrator property allows you to disable the standard force integration and do fully custom force integration for a body. */
 		public native function _integrateForces(state:PhysicsDirectBodyState3D):void;
@@ -56957,10 +57338,13 @@ package godot {
 		public final native function get maxDeltaPacketSize():int;
 		public final native function set maxDeltaPacketSize(value:int):void;
 		/** Emitted when this MultiplayerAPI's MultiplayerAPI.multiplayerPeer connects to a new peer and a valid authCallback is set. In this case, the MultiplayerAPI.peerConnected will not be emitted until completeAuth is called with given peer id. While in this state, the peer will not be included in the list returned by MultiplayerAPI.getPeers (but in the one returned by getAuthenticatingPeers), and only authentication data will be sent or received. See sendAuth for sending authentication data. */
+		[SignalResult(returns="Int64")]
 		public final native function get peerAuthenticating():Signal;
 		/** Emitted when this MultiplayerAPI's MultiplayerAPI.multiplayerPeer disconnects from a peer for which authentication had not yet completed. See peerAuthenticating. */
+		[SignalResult(returns="Int64")]
 		public final native function get peerAuthenticationFailed():Signal;
 		/** Emitted when this MultiplayerAPI's MultiplayerAPI.multiplayerPeer receives a packet with custom data (see sendBytes). ID is the peer ID of the peer that sent the packet. */
+		[SignalResult(returns="Array")]
 		public final native function get peerPacket():Signal;
 		/** Clears the current SceneMultiplayer network state (you shouldn't call this unless you know what you are doing). */
 		public final native function clear():void;
@@ -57196,25 +57580,34 @@ package godot {
 		public final native function get physicsInterpolation():Boolean;
 		public final native function set physicsInterpolation(value:Boolean):void;
 		/** Emitted any time the tree's hierarchy changes (nodes being moved, renamed, etc.). */
+		[SignalResult(returns="void")]
 		public final native function get treeChanged():Signal;
 		/** Emitted after the new scene is added to scene tree and initialized. Can be used to reliably access currentScene when changing scenes.
 		 *
 		 * https://docs.godotengine.org/en/4.7/classes/class_scenetree.html#class-scenetree-signal-scene-changed
 		 */
+		[SignalResult(returns="void")]
 		public final native function get sceneChanged():Signal;
 		/** Emitted when the Node.processMode of any node inside the tree is changed. Only emitted in the editor, to update the visibility of disabled nodes. */
+		[SignalResult(returns="void")]
 		public final native function get treeProcessModeChanged():Signal;
 		/** Emitted when the node enters this tree. */
+		[SignalResult(returns="Node")]
 		public final native function get nodeAdded():Signal;
 		/** Emitted when the node exits this tree. */
+		[SignalResult(returns="Node")]
 		public final native function get nodeRemoved():Signal;
 		/** Emitted when the node's Node.name is changed. */
+		[SignalResult(returns="Node")]
 		public final native function get nodeRenamed():Signal;
 		/** Emitted when the node's Node.updateConfigurationWarnings is called. Only emitted in the editor. */
+		[SignalResult(returns="Node")]
 		public final native function get nodeConfigurationWarningChanged():Signal;
 		/** Emitted immediately before Node._process is called on every node in this tree. */
+		[SignalResult(returns="void")]
 		public final native function get processFrame():Signal;
 		/** Emitted immediately before Node._physicsProcess is called on every node in this tree. */
+		[SignalResult(returns="void")]
 		public final native function get physicsFrame():Signal;
 		/** Returns true if a node added to the given group name exists in the tree. */
 		public final native function hasGroup(name:String):Boolean;
@@ -57324,6 +57717,7 @@ package godot {
 		public final native function get timeLeft():Number;
 		public final native function set timeLeft(value:Number):void;
 		/** Emitted when the timer reaches 0. */
+		[SignalResult(returns="void")]
 		public final native function get timeout():Signal;
 	}
 	/** A captured backtrace of a specific script language.
@@ -57401,6 +57795,7 @@ package godot {
 		 */
 		public native function ScriptCreateDialog();
 		/** Emitted when the user clicks the OK button. */
+		[SignalResult(returns="Script")]
 		public final native function get scriptCreated():Signal;
 		/** Prefills required fields to configure the ScriptCreateDialog for use. */
 		public final native function config(inherits:String, path:String, builtInEnabled:Boolean = true, loadEnabled:Boolean = true):void;
@@ -57412,8 +57807,10 @@ package godot {
 	[Abstract]
 	public native class ScriptEditor extends PanelContainer {
 		/** Emitted when user changed active script. Argument is a freshly activated Script. */
+		[SignalResult(returns="Script")]
 		public final native function get editorScriptChanged():Signal;
 		/** Emitted when editor is about to close the active script. Argument is a Script that is going to be closed. */
+		[SignalResult(returns="Script")]
 		public final native function get scriptClose():Signal;
 		/** Returns the ScriptEditorBase object that the user is currently editing. */
 		public final native function getCurrentEditor():ScriptEditorBase;
@@ -57476,24 +57873,34 @@ package godot {
 	[Abstract]
 	public native class ScriptEditorBase extends VBoxContainer {
 		/** Emitted after script validation or when the edited resource has changed. */
+		[SignalResult(returns="void")]
 		public final native function get nameChanged():Signal;
 		/** Emitted after script validation. */
+		[SignalResult(returns="void")]
 		public final native function get editedScriptChanged():Signal;
 		/** Emitted when the user request to search text in the file system. */
+		[SignalResult(returns="String")]
 		public final native function get searchInFilesRequested():Signal;
 		/** Emitted when the user contextual goto and the item is in the same script. */
+		[SignalResult(returns="void")]
 		public final native function get requestSaveHistory():Signal;
 		/** Emitted when the user requests contextual help. */
+		[SignalResult(returns="String")]
 		public final native function get requestHelp():Signal;
 		/** Emitted when the user requests to view a specific line of a script, similar to goToMethod. */
+		[SignalResult(returns="Array")]
 		public final native function get requestOpenScriptAtLine():Signal;
 		/** Emitted when the user requests a specific documentation page. */
+		[SignalResult(returns="String")]
 		public final native function get goToHelp():Signal;
 		/** Emitted when the user changes current script or moves caret by 10 or more columns within the same script. */
+		[SignalResult(returns="GodotDictionary")]
 		public final native function get requestSavePreviousState():Signal;
 		/** Emitted when the user request to find and replace text in the file system. */
+		[SignalResult(returns="String")]
 		public final native function get replaceInFilesRequested():Signal;
 		/** Emitted when the user requests to view a specific method of a script, similar to requestOpenScriptAtLine. */
+		[SignalResult(returns="Array")]
 		public final native function get goToMethod():Signal;
 		/** Adds an EditorSyntaxHighlighter to the open script. */
 		public final native function addSyntaxHighlighter(highlighter:EditorSyntaxHighlighter):void;
@@ -58051,6 +58458,7 @@ package godot {
 		 */
 		public native function Skeleton2D();
 		/** Emitted when the Bone2D setup attached to this skeletons changes. This is primarily used internally within the skeleton. */
+		[SignalResult(returns="void")]
 		public final native function get boneSetupChanged():Signal;
 		/** Returns the number of Bone2D nodes in the node hierarchy parented by Skeleton2D. */
 		public final native function getBoneCount():int;
@@ -58112,22 +58520,28 @@ package godot {
 		public final native function get animatePhysicalBones():Boolean;
 		public final native function set animatePhysicalBones(value:Boolean):void;
 		/** Emitted when the rest is updated. */
+		[SignalResult(returns="void")]
 		public final native function get restUpdated():Signal;
 		/** Emitted when the pose is updated.
 		 *
 		 * https://docs.godotengine.org/en/4.7/classes/class_skeleton3d.html#class-skeleton3d-signal-pose-updated
 		 */
+		[SignalResult(returns="void")]
 		public final native function get poseUpdated():Signal;
 		/** Emitted when the final pose has been calculated will be applied to the skin in the update process.
 		 *
 		 * https://docs.godotengine.org/en/4.7/classes/class_skeleton3d.html#class-skeleton3d-signal-skeleton-updated
 		 */
+		[SignalResult(returns="void")]
 		public final native function get skeletonUpdated():Signal;
 		/** Emitted when the bone at boneIdx is toggled with setBoneEnabled. Use isBoneEnabled to check the new value. */
+		[SignalResult(returns="Int64")]
 		public final native function get boneEnabledChanged():Signal;
 		/** Emitted when the list of bones changes, such as when calling addBone, setBoneParent, unparentBoneAndRest, or clearBones. */
+		[SignalResult(returns="void")]
 		public final native function get boneListChanged():Signal;
 		/** Emitted when the value of showRestOnly changes. */
+		[SignalResult(returns="void")]
 		public final native function get showRestOnlyChanged():Signal;
 		/** Adds a new bone with the given name. Returns the new bone's index, or -1 if this method fails.
 		 *
@@ -58726,6 +59140,7 @@ package godot {
 		 *
 		 * https://docs.godotengine.org/en/4.7/classes/class_skeletonprofile.html#class-skeletonprofile-signal-profile-updated
 		 */
+		[SignalResult(returns="void")]
 		public final native function get profileUpdated():Signal;
 		/** Returns the name of the group at groupIdx that will be the drawing group in the BoneMap editor. */
 		public final native function getGroupName(groupIdx:int):String;
@@ -59672,8 +60087,10 @@ package godot {
 		public final native function get regionFilterClipEnabled():Boolean;
 		public final native function set regionFilterClipEnabled(value:Boolean):void;
 		/** Emitted when the frame changes. */
+		[SignalResult(returns="void")]
 		public final native function get frameChanged():Signal;
 		/** Emitted when the texture changes. */
+		[SignalResult(returns="void")]
 		public final native function get textureChanged():Signal;
 		/** Returns true if the pixel at the given position is opaque, false otherwise. Also returns false if the given position is out of bounds or this sprite's texture is null. pos is in local coordinates. */
 		public final native function isPixelOpaque(pos:Vector2):Boolean;
@@ -59715,8 +60132,10 @@ package godot {
 		public final native function get regionRect():Rect2;
 		public final native function set regionRect(value:Rect2):void;
 		/** Emitted when the frame changes. */
+		[SignalResult(returns="void")]
 		public final native function get frameChanged():Signal;
 		/** Emitted when the texture changes. */
+		[SignalResult(returns="void")]
 		public final native function get textureChanged():Signal;
 	}
 	/** Sprite frame library for AnimatedSprite2D and AnimatedSprite3D.
@@ -59827,6 +60246,7 @@ package godot {
 		public final native function get visible():Boolean;
 		public final native function set visible(value:Boolean):void;
 		/** Emitted when the status indicator is pressed. */
+		[SignalResult(returns="Array")]
 		public final native function get pressed():Signal;
 		/** Returns the status indicator rectangle in screen coordinates. If this status indicator is not visible, returns an empty Rect2. */
 		public final native function getRect():Rect2;
@@ -60859,23 +61279,31 @@ package godot {
 		public final native function get tabCount():int;
 		public final native function set tabCount(value:int):void;
 		/** Emitted when a tab is selected via click, directional input, or script, even if it is the current tab. */
+		[SignalResult(returns="Int64")]
 		public final native function get tabSelected():Signal;
 		/** Emitted when switching to another tab. */
+		[SignalResult(returns="Int64")]
 		public final native function get tabChanged():Signal;
 		/** Emitted when a tab is clicked, even if it is the current tab. */
+		[SignalResult(returns="Int64")]
 		public final native function get tabClicked():Signal;
 		/** Emitted when a tab is right-clicked. */
+		[SignalResult(returns="Int64")]
 		public final native function get tabRmbClicked():Signal;
 		/** Emitted when a tab's close button is pressed or, if closeWithMiddleMouse is true, when middle-clicking on a tab.
 		 *
 		 * https://docs.godotengine.org/en/4.7/classes/class_tabbar.html#class-tabbar-signal-tab-close-pressed
 		 */
+		[SignalResult(returns="Int64")]
 		public final native function get tabClosePressed():Signal;
 		/** Emitted when a tab's right button is pressed. See setTabButtonIcon. */
+		[SignalResult(returns="Int64")]
 		public final native function get tabButtonPressed():Signal;
 		/** Emitted when a tab is hovered by the mouse. */
+		[SignalResult(returns="Int64")]
 		public final native function get tabHovered():Signal;
 		/** Emitted when the active tab is rearranged via mouse drag. See dragToRearrangeEnabled. */
+		[SignalResult(returns="Int64")]
 		public final native function get activeTabRearranged():Signal;
 		/** Returns the previously active tab index. */
 		public final native function getPreviousTab():int;
@@ -61016,18 +61444,25 @@ package godot {
 		public final native function get deselectEnabled():Boolean;
 		public final native function set deselectEnabled(value:Boolean):void;
 		/** Emitted when the active tab is rearranged via mouse drag. See dragToRearrangeEnabled. */
+		[SignalResult(returns="Int64")]
 		public final native function get activeTabRearranged():Signal;
 		/** Emitted when switching to another tab. */
+		[SignalResult(returns="Int64")]
 		public final native function get tabChanged():Signal;
 		/** Emitted when a tab is clicked, even if it is the current tab. */
+		[SignalResult(returns="Int64")]
 		public final native function get tabClicked():Signal;
 		/** Emitted when a tab is hovered by the mouse. */
+		[SignalResult(returns="Int64")]
 		public final native function get tabHovered():Signal;
 		/** Emitted when a tab is selected via click, directional input, or script, even if it is the current tab. */
+		[SignalResult(returns="Int64")]
 		public final native function get tabSelected():Signal;
 		/** Emitted when the user clicks on the button icon on this tab. */
+		[SignalResult(returns="Int64")]
 		public final native function get tabButtonPressed():Signal;
 		/** Emitted when the TabContainer's Popup button is clicked. See setPopup for details. */
+		[SignalResult(returns="void")]
 		public final native function get prePopupPressed():Signal;
 		/** Returns the number of tabs. */
 		public final native function getTabCount():int;
@@ -62921,8 +63356,10 @@ package godot {
 		 */
 		public native function TextServerManager();
 		/** Emitted when a new interface has been added. */
+		[SignalResult(returns="String")]
 		public static native function get interfaceAdded():Signal;
 		/** Emitted when an interface is removed. */
+		[SignalResult(returns="String")]
 		public static native function get interfaceRemoved():Signal;
 		/** The TextServerManager singleton as an object. */
 		public static native function get singleton():TextServerManager;
@@ -63570,6 +64007,7 @@ package godot {
 		public static native function get fallbackStylebox():StyleBox;
 		public static native function set fallbackStylebox(value:StyleBox):void;
 		/** Emitted when one of the fallback values had been changed. Use it to refresh the look of controls that may rely on the fallback theme items. */
+		[SignalResult(returns="void")]
 		public static native function get fallbackChanged():Signal;
 		/** The ThemeDB singleton as an object. */
 		public static native function get singleton():ThemeDB;
@@ -63673,6 +64111,7 @@ package godot {
 		public final native function get probability():Number;
 		public final native function set probability(value:Number):void;
 		/** Emitted when any of the properties are changed. */
+		[SignalResult(returns="void")]
 		public final native function get changed():Signal;
 		/** Sets the occluder polygon count in the TileSet occlusion layer with index layerID. */
 		public final native function setOccluderPolygonsCount(layerID:int, polygonsCount:int):void;
@@ -63794,6 +64233,7 @@ package godot {
 		[Godot(value="enum:TileMap.VisibilityMode")]
 		public final native function set navigationVisibilityMode(value:int):void;
 		/** Emitted when the TileSet of this TileMap changes. */
+		[SignalResult(returns="void")]
 		public final native function get changed():Signal;
 		/** Should return true if the tile at coordinates coords on layer layer requires a runtime update.
 		 *
@@ -64075,6 +64515,7 @@ package godot {
 		 *
 		 * https://docs.godotengine.org/en/4.7/classes/class_tilemaplayer.html#class-tilemaplayer-signal-changed
 		 */
+		[SignalResult(returns="void")]
 		public final native function get changed():Signal;
 		/** Should return true if the tile at coordinates coords requires a runtime update.
 		 *
@@ -64892,6 +65333,7 @@ package godot {
 		 */
 		public final native function get timeLeft():Number;
 		/** Emitted when the timer reaches the end. */
+		[SignalResult(returns="void")]
 		public final native function get timeout():Signal;
 		/** Starts the timer, or resets the timer if it was started already. Fails if the timer is not inside the scene tree. If timeSec is greater than 0, this value is used for the waitTime.
 		 *
@@ -64977,8 +65419,10 @@ package godot {
 		[Godot(value="enum:TouchScreenButton.VisibilityMode")]
 		public final native function set visibilityMode(value:int):void;
 		/** Emitted when the button is pressed (down). */
+		[SignalResult(returns="void")]
 		public final native function get pressed():Signal;
 		/** Emitted when the button is released (up). */
+		[SignalResult(returns="void")]
 		public final native function get released():Signal;
 		/** Returns true if this button is currently pressed. */
 		public final native function isPressed():Boolean;
@@ -65299,37 +65743,52 @@ package godot {
 		public final native function get tileScrollHint():Boolean;
 		public final native function set tileScrollHint(value:Boolean):void;
 		/** Emitted when an item is selected. */
+		[SignalResult(returns="void")]
 		public final native function get itemSelected():Signal;
 		/** Emitted when a cell is selected. */
+		[SignalResult(returns="void")]
 		public final native function get cellSelected():Signal;
 		/** Emitted instead of itemSelected if selectMode is set to SELECT_MULTI. */
+		[SignalResult(returns="Array")]
 		public final native function get multiSelected():Signal;
 		/** Emitted when an item is selected with a mouse button. */
+		[SignalResult(returns="Array")]
 		public final native function get itemMouseSelected():Signal;
 		/** Emitted when a mouse button is clicked in the empty space of the tree. */
+		[SignalResult(returns="Array")]
 		public final native function get emptyClicked():Signal;
 		/** Emitted when an item is edited. */
+		[SignalResult(returns="void")]
 		public final native function get itemEdited():Signal;
 		/** Emitted when an item with TreeItem.CELL_MODE_CUSTOM is clicked with a mouse button. */
+		[SignalResult(returns="Int64")]
 		public final native function get customItemClicked():Signal;
 		/** Emitted when an item's icon is double-clicked. For a signal that emits when any part of the item is double-clicked, see itemActivated. */
+		[SignalResult(returns="void")]
 		public final native function get itemIconDoubleClicked():Signal;
 		/** Emitted when an item is expanded or collapsed by clicking on the folding arrow or through code.
 		 *
 		 * https://docs.godotengine.org/en/4.7/classes/class_tree.html#class-tree-signal-item-collapsed
 		 */
+		[SignalResult(returns="TreeItem")]
 		public final native function get itemCollapsed():Signal;
 		/** Emitted when TreeItem.propagateCheck is called. Connect to this signal to process the items that are affected when TreeItem.propagateCheck is invoked. The order that the items affected will be processed is as follows: the item that invoked the method, children of that item, and finally parents of that item. */
+		[SignalResult(returns="Array")]
 		public final native function get checkPropagatedToItem():Signal;
 		/** Emitted when a button on the tree was pressed (see TreeItem.addButton). */
+		[SignalResult(returns="Array")]
 		public final native function get buttonClicked():Signal;
 		/** Emitted when a cell with the TreeItem.CELL_MODE_CUSTOM is clicked to be edited. */
+		[SignalResult(returns="Boolean")]
 		public final native function get customPopupEdited():Signal;
 		/** Emitted when an item is double-clicked, or selected with a ui_accept input event (e.g. using Enter or Space on the keyboard). */
+		[SignalResult(returns="void")]
 		public final native function get itemActivated():Signal;
 		/** Emitted when a column's title is clicked with either MouseButton.LEFT or MouseButton.RIGHT. */
+		[SignalResult(returns="Array")]
 		public final native function get columnTitleClicked():Signal;
 		/** Emitted when a left mouse button click does not select any item. */
+		[SignalResult(returns="void")]
 		public final native function get nothingSelected():Signal;
 		/** Clears the tree. This removes all items.
 		 *
@@ -65910,10 +66369,13 @@ package godot {
 		 */
 		public native function Tween();
 		/** Emitted when one step of the Tween is complete, providing the step index. One step is either a single Tweener or a group of Tweeners running in parallel. */
+		[SignalResult(returns="Int64")]
 		public final native function get stepFinished():Signal;
 		/** Emitted when a full loop is complete (see setLoops), providing the loop index. This signal is not emitted after the final loop, use finished instead for this case. */
+		[SignalResult(returns="Int64")]
 		public final native function get loopFinished():Signal;
 		/** Emitted when the Tween has finished all tweening. Never emitted when the Tween is set to infinite looping (see setLoops). */
+		[SignalResult(returns="void")]
 		public final native function get finished():Signal;
 		/** Creates and appends a PropertyTweener. This method tweens a property of an object between an initial value and finalVal in a span of time equal to duration, in seconds. The initial value by default is the property's value at the time the tweening of the PropertyTweener starts.
 		 *
@@ -66363,6 +66825,7 @@ package godot {
 		public final native function get maxSteps():int;
 		public final native function set maxSteps(value:int):void;
 		/** Called when undo or redo was called. */
+		[SignalResult(returns="void")]
 		public final native function get versionChanged():Signal;
 		/** Create a new action. After this is called, do all your calls to addDoMethod, addUndoMethod, addDoProperty, and addUndoProperty, then commit the action with commitAction.
 		 *
@@ -66697,6 +67160,7 @@ package godot {
 		public final native function get bus():String;
 		public final native function set bus(value:String):void;
 		/** Emitted when playback is finished. */
+		[SignalResult(returns="void")]
 		public final native function get finished():Signal;
 		/** Starts the video playback from the beginning. If the video is paused, this will not unpause the video. */
 		public final native function play():void;
@@ -66811,14 +67275,19 @@ package godot {
 		[Godot(value="enum:VirtualJoystick.VisibilityMode")]
 		public final native function set visibilityMode(value:int):void;
 		/** Emitted when the joystick is pressed. */
+		[SignalResult(returns="void")]
 		public final native function get pressed():Signal;
 		/** Emitted when the joystick is released without moving the tip. */
+		[SignalResult(returns="void")]
 		public final native function get tapped():Signal;
 		/** Emitted when the joystick is released. The inputVector is the final input direction and strength, with a length between 0.0 and 1.0. */
+		[SignalResult(returns="Vector2")]
 		public final native function get released():Signal;
 		/** Emitted when the tip moved outside the deadzone and the joystick is released. The inputVector contains the last input direction and strength before release. Its length is between 0.0 and 1.0. */
+		[SignalResult(returns="Vector2")]
 		public final native function get flicked():Signal;
 		/** Emitted when the tip enters the deadzone after being outside of it. */
+		[SignalResult(returns="void")]
 		public final native function get flickCanceled():Signal;
 	}
 	/** A rectangular region of 2D space that detects whether it is visible on screen.
@@ -66838,8 +67307,10 @@ package godot {
 		public final native function get showRect():Boolean;
 		public final native function set showRect(value:Boolean):void;
 		/** Emitted when the VisibleOnScreenNotifier2D enters the screen. */
+		[SignalResult(returns="void")]
 		public final native function get screenEntered():Signal;
 		/** Emitted when the VisibleOnScreenNotifier2D exits the screen. */
+		[SignalResult(returns="void")]
 		public final native function get screenExited():Signal;
 		/** If true, the bounding rectangle is on the screen.
 		 *
@@ -66887,8 +67358,10 @@ package godot {
 		public final native function get aabb():AABB;
 		public final native function set aabb(value:AABB):void;
 		/** Emitted when the VisibleOnScreenNotifier3D enters the screen. */
+		[SignalResult(returns="void")]
 		public final native function get screenEntered():Signal;
 		/** Emitted when the VisibleOnScreenNotifier3D exits the screen. */
+		[SignalResult(returns="void")]
 		public final native function get screenExited():Signal;
 		/** Returns true if the bounding box is on the screen.
 		 *
@@ -68201,6 +68674,7 @@ package godot {
 		public final native function get inputName():String;
 		public final native function set inputName(value:String):void;
 		/** Emitted when input is changed via inputName. */
+		[SignalResult(returns="void")]
 		public final native function get inputTypeChanged():Signal;
 		/** Returns a translated name of the current constant in the Godot Shader Language. E.g. "ALBEDO" if the inputName equal to "albedo". */
 		public final native function getInputRealName():String;
@@ -69899,13 +70373,16 @@ package godot {
 		 */
 		public native function WebRTCPeerConnection();
 		/** Emitted after a successful call to createOffer or setRemoteDescription (when it generates an answer). The parameters are meant to be passed to setLocalDescription on this object, and sent to the remote peer over the signaling server. */
+		[SignalResult(returns="Array")]
 		public final native function get sessionDescriptionCreated():Signal;
 		/** Emitted when a new ICE candidate has been created. The three parameters are meant to be passed to the remote peer over the signaling server. */
+		[SignalResult(returns="Array")]
 		public final native function get iceCandidateCreated():Signal;
 		/** Emitted when a new in-band channel is received, i.e. when the channel was created with negotiated: false (default).
 		 *
 		 * https://docs.godotengine.org/en/4.7/classes/class_webrtcpeerconnection.html#class-webrtcpeerconnection-signal-data-channel-received
 		 */
+		[SignalResult(returns="WebRTCDataChannel")]
 		public final native function get dataChannelReceived():Signal;
 		/** Sets the extensionClass as the default WebRTCPeerConnectionExtension returned when creating a new WebRTCPeerConnection. */
 		public static native function setDefaultExtension(extensionClass:String):void;
@@ -70185,60 +70662,73 @@ package godot {
 		 */
 		public final native function get visibilityState():String;
 		/** Emitted by isSessionSupported to indicate if the given sessionMode is supported or not. */
+		[SignalResult(returns="Array")]
 		public final native function get sessionSupported():Signal;
 		/** Emitted by XRInterface.initialize if the session is successfully started.
 		 *
 		 * https://docs.godotengine.org/en/4.7/classes/class_webxrinterface.html#class-webxrinterface-signal-session-started
 		 */
+		[SignalResult(returns="void")]
 		public final native function get sessionStarted():Signal;
 		/** Emitted when the user ends the WebXR session (which can be done using UI from the browser or device).
 		 *
 		 * https://docs.godotengine.org/en/4.7/classes/class_webxrinterface.html#class-webxrinterface-signal-session-ended
 		 */
+		[SignalResult(returns="void")]
 		public final native function get sessionEnded():Signal;
 		/** Emitted by XRInterface.initialize if the session fails to start.
 		 *
 		 * https://docs.godotengine.org/en/4.7/classes/class_webxrinterface.html#class-webxrinterface-signal-session-failed
 		 */
+		[SignalResult(returns="String")]
 		public final native function get sessionFailed():Signal;
 		/** Emitted when one of the input source has started its "primary action".
 		 *
 		 * https://docs.godotengine.org/en/4.7/classes/class_webxrinterface.html#class-webxrinterface-signal-selectstart
 		 */
+		[SignalResult(returns="Int64")]
 		public final native function get selectstart():Signal;
 		/** Emitted after one of the input sources has finished its "primary action".
 		 *
 		 * https://docs.godotengine.org/en/4.7/classes/class_webxrinterface.html#class-webxrinterface-signal-select
 		 */
+		[SignalResult(returns="Int64")]
 		public final native function get select():Signal;
 		/** Emitted when one of the input sources has finished its "primary action".
 		 *
 		 * https://docs.godotengine.org/en/4.7/classes/class_webxrinterface.html#class-webxrinterface-signal-selectend
 		 */
+		[SignalResult(returns="Int64")]
 		public final native function get selectend():Signal;
 		/** Emitted when one of the input sources has started its "primary squeeze action".
 		 *
 		 * https://docs.godotengine.org/en/4.7/classes/class_webxrinterface.html#class-webxrinterface-signal-squeezestart
 		 */
+		[SignalResult(returns="Int64")]
 		public final native function get squeezestart():Signal;
 		/** Emitted after one of the input sources has finished its "primary squeeze action".
 		 *
 		 * https://docs.godotengine.org/en/4.7/classes/class_webxrinterface.html#class-webxrinterface-signal-squeeze
 		 */
+		[SignalResult(returns="Int64")]
 		public final native function get squeeze():Signal;
 		/** Emitted when one of the input sources has finished its "primary squeeze action".
 		 *
 		 * https://docs.godotengine.org/en/4.7/classes/class_webxrinterface.html#class-webxrinterface-signal-squeezeend
 		 */
+		[SignalResult(returns="Int64")]
 		public final native function get squeezeend():Signal;
 		/** Emitted when visibilityState has changed. */
+		[SignalResult(returns="void")]
 		public final native function get visibilityStateChanged():Signal;
 		/** Emitted to indicate that the reference space has been reset or reconfigured.
 		 *
 		 * https://docs.godotengine.org/en/4.7/classes/class_webxrinterface.html#class-webxrinterface-signal-reference-space-reset
 		 */
+		[SignalResult(returns="void")]
 		public final native function get referenceSpaceReset():Signal;
 		/** Emitted after the display's refresh rate has changed. */
+		[SignalResult(returns="void")]
 		public final native function get displayRefreshRateChanged():Signal;
 		/** Checks if the given sessionMode is supported by the user's browser.
 		 *
@@ -70535,6 +71025,7 @@ package godot {
 		public final native function get showWhenTracked():Boolean;
 		public final native function set showWhenTracked(value:Boolean):void;
 		/** Emitted when the tracker starts or stops receiving updated tracking data for the pose being tracked. The tracking argument indicates whether the tracker is getting updated tracking data. */
+		[SignalResult(returns="Boolean")]
 		public final native function get trackingChanged():Signal;
 		/** Returns true if the tracker has been registered and the pose is being tracked. */
 		public final native function getIsActive():Boolean;
@@ -70847,14 +71338,19 @@ package godot {
 		 */
 		public native function XRController3D();
 		/** Emitted when a button on this controller is pressed. */
+		[SignalResult(returns="String")]
 		public final native function get buttonPressed():Signal;
 		/** Emitted when a button on this controller is released. */
+		[SignalResult(returns="String")]
 		public final native function get buttonReleased():Signal;
 		/** Emitted when a trigger or similar input on this controller changes value. */
+		[SignalResult(returns="Array")]
 		public final native function get inputFloatChanged():Signal;
 		/** Emitted when a thumbstick or thumbpad on this controller is moved. */
+		[SignalResult(returns="Array")]
 		public final native function get inputVector2Changed():Signal;
 		/** Emitted when the interaction profile on this controller is changed. */
+		[SignalResult(returns="String")]
 		public final native function get profileChanged():Signal;
 		/** Returns true if the button with the given name is pressed.
 		 *
@@ -71575,18 +72071,25 @@ package godot {
 		public static native function get primaryInterface():XRInterface;
 		public static native function set primaryInterface(value:XRInterface):void;
 		/** Emitted when the reference frame transform changes. */
+		[SignalResult(returns="void")]
 		public static native function get referenceFrameChanged():Signal;
 		/** Emitted when a new interface has been added. */
+		[SignalResult(returns="String")]
 		public static native function get interfaceAdded():Signal;
 		/** Emitted when an interface is removed. */
+		[SignalResult(returns="String")]
 		public static native function get interfaceRemoved():Signal;
 		/** Emitted when a new tracker has been added. If you don't use a fixed number of controllers or if you're using XRAnchor3Ds for an AR solution, it is important to react to this signal to add the appropriate XRController3D or XRAnchor3D nodes related to this new tracker. */
+		[SignalResult(returns="Array")]
 		public static native function get trackerAdded():Signal;
 		/** Emitted when an existing tracker has been updated. This can happen if the user switches controllers. */
+		[SignalResult(returns="Array")]
 		public static native function get trackerUpdated():Signal;
 		/** Emitted when a tracker is removed. You should remove any XRController3D or XRAnchor3D points if applicable. This is not mandatory, the nodes simply become inactive and will be made active again when a new tracker becomes available (i.e. a new controller is switched on that takes the place of the previous one). */
+		[SignalResult(returns="Array")]
 		public static native function get trackerRemoved():Signal;
 		/** Emitted when the world origin transform changes. */
+		[SignalResult(returns="void")]
 		public static native function get worldOriginChanged():Signal;
 		/** The XRServer singleton as an object. */
 		public static native function get singleton():XRServer;

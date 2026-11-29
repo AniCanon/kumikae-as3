@@ -243,6 +243,7 @@ class Typer {
 	void returned(Return *p_return);
 	bool worker_payload(const Type *p_type);
 	bool is_signal(const Type *p_type) const;
+	const Type *signal_result(Expr *p_signal);
 	const Type *task_call(Symbol *p_symbol, Call *p_call);
 	const Type *awaited(Expr *p_value, uint32_t p_offset);
 	void check_worker(New *p_new, const Type *p_worker);

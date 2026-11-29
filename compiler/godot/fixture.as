@@ -73,6 +73,7 @@ package godot {
 		public static const CONNECT_ONE_SHOT:int = 4;
 		public static const NOTIFICATION_POSTINITIALIZE:int = 0;
 		public native function GodotObject();
+		[SignalResult(returns="void")]
 		public final native function get scriptChanged():Signal;
 		public final native function getClass():String;
 		public final native function get(property:String):*;
@@ -115,7 +116,9 @@ package godot {
 		public final native function set processMode(value:int):void;
 		public final native function get owner():Node;
 		public final native function set owner(value:Node):void;
+		[SignalResult(returns="void")]
 		public final native function get ready():Signal;
+		[SignalResult(returns="Node")]
 		public final native function get childEnteredTree():Signal;
 		public native function _process(delta:Number):void;
 		public native function _physicsProcess(delta:Number):void;
@@ -164,6 +167,7 @@ package godot {
 	public native class Input extends GodotObject {
 		public static native function get mouseMode():Int64;
 		public static native function set mouseMode(value:Int64):void;
+		[SignalResult(returns="void")]
 		public static native function get joyConnectionChanged():Signal;
 		/** The Input singleton as an object. */
 		public static native function get singleton():Input;

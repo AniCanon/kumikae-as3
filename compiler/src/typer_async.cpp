@@ -7,6 +7,21 @@ bool Typer::is_signal(const Type *p_type) const {
 			p_type->symbol->package == godot_ && p_type->symbol->name == "Signal";
 }
 
+const Type *Typer::signal_result(Expr *p_signal) {
+	const Symbol *signal = p_signal->kind == NodeKind::Name ? static_cast<Name *>(p_signal)->symbol :
+			p_signal->kind == NodeKind::Member ? static_cast<Member *>(p_signal)->resolved() : nullptr;
+	if (signal && signal->getter && signal->owner && signal->unit->is_declaration && signal->owner->package == godot_) {
+		for (const auto &tag : signal->getter->metadata) {
+			if (tag.name == "SignalResult") {
+				const auto name = tag_arguments(tag).returns;
+				if (name == "void") return compilation_.void_type();
+				if (const Type *result = tag_type(signal->owner, tag, name)) return result;
+			}
+		}
+	}
+	return any_;
+}
+
 const Type *Typer::task_call(Symbol *p_symbol, Call *p_call) {
 	const auto &given = p_call->arguments;
 	const auto name = p_symbol->name;
@@ -67,7 +82,7 @@ const Type *Typer::awaited(Expr *p_value, uint32_t p_offset) {
 		return type->element;
 	}
 	if (is_signal(type)) {
-		return any_;
+		return signal_result(p_value);
 	}
 	if (type->kind != Type::Unknown) {
 		error(p_offset, "await requires a Task or a Godot signal");

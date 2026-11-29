@@ -265,6 +265,16 @@ class Fixture(unittest.TestCase):
     def test_property_type_from_a_list(self):
         self.assertIn("public final native function get theme():Texture2D;", self.members("Control"))
 
+    def test_signal_payloads_follow_the_declared_arguments(self):
+        api = fixture()
+        node = next(entry for entry in api["classes"] if entry["name"] == "Node")
+        node["signals"].append({"name": "pair", "arguments": [
+            {"name": "index", "type": "int"}, {"name": "child", "type": "Node"}]})
+        text = generate.generate(api)
+        for result, name in (("void", "ready"), ("Node", "childEnteredTree"), ("Array", "pair")):
+            self.assertIn('[SignalResult(returns="%s")]\n\t\tpublic final native function get %s():Signal;' %
+                          (result, name), text)
+
     def test_signals_are_properties(self):
         self.assertIn("public final native function get ready():Signal;", self.members("Node"))
         self.assertIn("public final native function get childEnteredTree():Signal;", self.members("Node"))

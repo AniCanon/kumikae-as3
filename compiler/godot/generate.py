@@ -517,7 +517,13 @@ class Generator:
             name = naming.member(signal["name"])
             self.claim(owner, name, "the signal " + signal["name"], inherited)
             self.godot_names["%s.%s" % (as3_name, name)] += " signal"
+            arguments = signal.get("arguments", [])
+            payload = "Array" if arguments else "void"
+            if len(arguments) == 1:
+                arg = arguments[0]
+                payload, _ = self.type(arg["type"], arg.get("meta"), "%s.%s" % (owner, name))
             out.extend(self.docs.comment(signal, owner, "signal"))
+            out.append('[SignalResult(returns="%s")]' % payload)
             out.append("public %snative function get %s():Signal;" % (sealed, name))
 
         if static:
