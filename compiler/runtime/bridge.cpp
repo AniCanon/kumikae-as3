@@ -55,7 +55,7 @@ bool call_generated(Host &r_host, uint32_t p_function, const Slot *p_registers, 
 
 // A thunk's catch: an error the library raised is the context's now. With the context failing already,
 // this is what the interpreter raised in place of the error of a generated function (call_generated).
-void take_error(Host &r_host, Slot p_error) {
+void take_error(Host &r_host, Slot p_error, uint32_t p_function) {
 	if (r_host.context.failing && !r_host.carried) {
 		return;
 	}
@@ -64,7 +64,9 @@ void take_error(Host &r_host, Slot p_error) {
 	// An Error the library made took its stack from the interpreter's frames, which are the thunk's: where
 	// the program reads stacks, it is given the generated functions'.
 	Object *object = vm::any::tag(error) == vm::AnyTag::Object ? static_cast<Object *>(vm::any::pointer(error)) : nullptr;
-	if (r_host.program.keeps_stack && object && is_class(&r_host.context, object, r_host.program.known.error)) {
+	const uint32_t thunk = p_function - r_host.program.function_count;
+	const bool awaited = thunk < r_host.program.thunk_count && r_host.program.thunks[thunk].op == static_cast<uint8_t>(ir::Op::TaskRead);
+	if (!awaited && r_host.program.keeps_stack && object && is_class(&r_host.context, object, r_host.program.known.error)) {
 		Str *&stack = field<Str *>(object, ir::ERROR_STACK);
 		put(&r_host.context, stack, vm::new_string(r_host.stack_text(object, false)));
 	}
@@ -96,7 +98,7 @@ bool Host::run_native(uint32_t p_function, uint32_t p_what, uint32_t p_register,
 			context.stack_floor.store(vm::stack_floor(), std::memory_order_relaxed);
 			return p_function < program.function_count && call_generated(*this, p_function, p_registers, p_given, p_extras, r_result);
 		case NativeWhat::Caught:
-			take_error(*this, p_registers[p_register]);
+			take_error(*this, p_registers[p_register], p_function);
 			return true;
 		case NativeWhat::Updated:
 			if (updated) {

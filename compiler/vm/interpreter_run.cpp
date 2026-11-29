@@ -538,6 +538,9 @@ bool Interpreter::run(size_t p_depth, Slot *r_result) {
 			case Op::TaskWait: case Op::TaskRead: case Op::TaskComplete: case Op::TaskFail: case Op::TaskDelay: case Op::TaskCancel:
 				task_op(function, in);
 				break;
+			case Op::TaskRun:
+				run_job(function, in);
+				break;
 			case Op::WorkerOpen: case Op::WorkerPost: case Op::WorkerDrain: case Op::WorkerClose:
 				worker_op(function, in);
 				break;

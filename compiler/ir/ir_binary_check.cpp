@@ -74,6 +74,16 @@ bool instruction_valid(const Module &p_module, const Function &p_fn, const Instr
 			return p_fn.registers[p_in.a] == Kind::Obj && p_fn.registers[p_in.b] == Kind::F64;
 		case Op::TaskComplete: case Op::TaskCancel:
 			return p_fn.registers[p_in.a] == Kind::Obj;
+		case Op::TaskRun: {
+			const auto &fn = p_module.functions[p_in.b];
+			const auto &args = p_fn.argument_lists[p_in.c];
+			if (p_fn.registers[p_in.a] != Kind::Obj || !fn.is_static || fn.rest || args.size() < fn.required || args.size() > fn.parameters ||
+					args.size() > fn.registers.size()) return false;
+			for (size_t i = 0; i < args.size(); ++i) {
+				if (args[i] >= p_fn.registers.size() || p_fn.registers[args[i]] != fn.registers[i]) return false;
+			}
+			return true;
+		}
 		case Op::WorkerOpen: {
 			const auto &args = p_fn.argument_lists[p_in.c];
 			return p_fn.registers[p_in.a] == Kind::Obj && args.size() == 2 &&

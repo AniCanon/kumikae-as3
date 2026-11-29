@@ -1,5 +1,6 @@
 #include "lower_calls.h"
 #include "lower_expressions.h"
+#include "lower_tasks.h"
 
 namespace kas3 {
 namespace ir {
@@ -21,6 +22,24 @@ uint32_t Expressions::open_worker(New *p_new) {
 	}
 	l_.emit(Op::WorkerOpen, at, handle, handler_class, l_.arguments(std::move(callbacks)));
 	return handle;
+}
+
+uint32_t Calls::run_job(Call *p_call) {
+	const uint32_t at = p_call->offset;
+	const auto &given = p_call->arguments;
+	FunctionDecl *job = given.count ? declaration(l_.callee_symbol(given[0])) : nullptr;
+	const auto found = l_.functions_.find(job);
+	if (!job || found == l_.functions_.end()) {
+		l_.refuse(at, "submitting a job without a named AS3 function");
+		return l_.default_value(Kind::Obj, at);
+	}
+	const auto target = found->second;
+	std::vector<uint32_t> args;
+	call_arguments(job, { given.items + 1, given.count - 1 }, at, args);
+	uint32_t task = l_.reg(Kind::Obj);
+	l_.emit(Op::New, at, task, Tasks(l_).base(p_call->type));
+	l_.emit(Op::TaskRun, at, task, target, l_.arguments(std::move(args)));
+	return task;
 }
 
 uint32_t Calls::worker_method(Call *p_call, Member *p_member) {

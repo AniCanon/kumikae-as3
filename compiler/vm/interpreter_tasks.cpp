@@ -39,8 +39,12 @@ void Interpreter::settle_task(Object *p_task, bool p_failed, Slot p_value) {
 }
 
 void Interpreter::finish_standalone_tasks() {
-	for (double delay = next_task_delay(); delay >= 0; delay = next_task_delay()) {
+	for (;;) {
+		double delay = next_task_delay();
+		if (has_jobs()) delay = delay < 0 ? 0.001 : std::min(delay, 0.001);
+		if (delay < 0) break;
 		if (delay > 0) std::this_thread::sleep_for(std::chrono::duration<double>(delay));
+		drain_workers();
 		drain_tasks();
 	}
 }

@@ -302,6 +302,11 @@ uint32_t Calls::call(Call *p_call, Kind p_want) {
 	}
 	if (callee->kind == NodeKind::Member) {
 		auto *member = static_cast<Member *>(callee);
+		const Symbol *owner = l_.callee_symbol(member->object);
+		if (member->name == "run" && owner && owner->unit && owner->unit->is_builtin &&
+				owner->name == "Task" && p_call->type->kind == Type::Task) {
+			return run_job(p_call);
+		}
 		if (member->object && member->object->type && member->object->type->kind == Type::Worker &&
 				member->resolved() && member->resolved()->owner == l_.compilation_.worker_class()) {
 			return worker_method(p_call, member);

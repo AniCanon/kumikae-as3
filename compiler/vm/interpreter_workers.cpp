@@ -1,5 +1,9 @@
 #include "interpreter.h"
 #include "workers.h"
+#include "jobs.h"
+#include "worker_values.h"
+#include "task_scheduler.h"
+#include "async_protocol.h"
 
 namespace kas3 {
 namespace vm {
@@ -18,15 +22,51 @@ bool Interpreter::worker_global(uint32_t p_index) {
 }
 
 void Interpreter::stop_workers() {
+	jobs_.reset();
 	workers_.reset();
 }
 
 bool Interpreter::has_workers() const {
-	return workers_ && !workers_->empty();
+	return has_jobs() || (workers_ && !workers_->empty());
 }
 
 void Interpreter::drain_workers() {
 	if (workers_) workers_->drain();
+	if (jobs_) jobs_->drain();
+}
+
+bool Interpreter::has_jobs() const {
+	return jobs_ && jobs_->busy();
+}
+
+bool Interpreter::wants_job_result(Object *p_task) const {
+	return own_field(p_task, ir::async_protocol::STATUS).i == ir::async_protocol::PENDING &&
+			(!tasks_ || !tasks_->cancellation_requested(p_task));
+}
+
+void Interpreter::run_job(const ir::Function &p_function, const ir::Instruction &p_in) {
+	if (isolated_) {
+		raise(module_.error_class, "A worker cannot start another job.");
+		return;
+	}
+	const Slot *regs = stack_.data() + frames_.back().base;
+	auto *task = static_cast<Object *>(regs[p_in.a].p);
+	if (!task || task->klass >= module_.classes.size() || module_.classes[task->klass].fields.size() <= ir::async_protocol::ERROR ||
+			module_.classes[task->klass].fields[0].name != "$status") {
+		raise(module_.type_error_class, "Task.run requires a task result.");
+		return;
+	}
+	std::vector<Slot> values;
+	const auto &args = p_function.argument_lists[p_in.c];
+	values.reserve(args.size());
+	for (auto reg : args) values.push_back(regs[reg]);
+	WorkerBytes bytes;
+	if (!write_job_arguments(module_, p_in.b, values.data(), values.size(), bytes)) {
+		raise(module_.type_error_class, "Cannot copy the arguments to Task.run.");
+		return;
+	}
+	if (!jobs_) jobs_ = std::make_unique<Jobs>(*this);
+	jobs_->post(task, std::move(bytes));
 }
 
 void Interpreter::worker_op(const ir::Function &p_function, const ir::Instruction &p_in) {
