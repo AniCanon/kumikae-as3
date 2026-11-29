@@ -1494,6 +1494,20 @@ static void test_engine_statics() {
 	ir::Module module;
 	CHECK(ir::lower(compilation, &module, ir::LowerMode::Library));
 	CHECK_EQ(compilation.format_diagnostics(false), std::string());
+	// Debug locations of inlined SDK constants belong to the AS3 expression that reads them.
+	const std::string_view pad(source);
+	const size_t first = pad.find("Key.ESCAPE");
+	const size_t last = pad.find(';', first);
+	unsigned constants = 0;
+	for (const auto &fn : module.functions) {
+		if (fn.name != "Pad/numbers") continue;
+		for (const auto &in : fn.code) {
+			if (in.op != ir::Op::ConstI32) continue;
+			CHECK(in.position >= first && in.position < last);
+			++constants;
+		}
+	}
+	CHECK_EQ(constants, 3u);
 	{
 		FakeEngine engine;
 		engine.module = &module;
