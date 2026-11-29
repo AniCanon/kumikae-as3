@@ -60,8 +60,18 @@ func _process(_delta: float) -> void:
 		return
 	var deferred_ok := bool(initially_deferred and probe.deferredValue == 6)
 	var typed_ok := bool(probe.childName == "signal_child")
+	var stale_ok := true
+	probe.watch("inline", emitter.one)
+	var old_callable: Callable = emitter.one.get_connections()[0]["callable"]
+	emitter.one.emit(20)
+	probe.watch("inline", emitter.one)
+	if old_callable.is_valid():
+		old_callable.call(50)
+	stale_ok = probe.inlineValue == 20
+	emitter.one.emit(21)
+	stale_ok = stale_ok and probe.inlineValue == 21
 	var streams_ok := bool(probe.queued == 123 and probe.latest == 13 and probe.streamEnded and emitter.one.get_connections().is_empty())
-	var ok := bool(streams_ok and inline_ok and deferred_ok and probe.normalized and probe.noArguments and probe.lostEmitter and typed_ok)
+	var ok := bool(stale_ok and streams_ok and inline_ok and deferred_ok and probe.normalized and probe.noArguments and probe.lostEmitter and typed_ok)
 	print("AWAIT_SIGNAL ok=%s inline=%s deferred=%s empty=%s array=%s cancelled=%s typed=%s streams=%s" %
 			[ok, inline_ok, deferred_ok, probe.noArguments, probe.normalized, probe.lostEmitter, typed_ok, streams_ok])
 	emitter.free()

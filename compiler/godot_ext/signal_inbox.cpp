@@ -105,6 +105,7 @@ public:
 
 void disconnected(const Registration &p_wait) {
 	std::lock_guard<std::mutex> held(p_wait->mutex);
+	if (p_wait->closed || (p_wait->fired && !p_wait->stream)) return;
 	p_wait->closed = true;
 	wake_locked(p_wait);
 }

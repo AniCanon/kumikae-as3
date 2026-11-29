@@ -68,7 +68,7 @@ bool connect(vm::Interpreter &p_vm, vm::Object *p_recipient, void *p_signal, boo
 	const auto *value = static_cast<const godot::Variant *>(p_signal);
 	if (!on_main_thread() || !value || value->get_type() != godot::Variant::SIGNAL || waits().count(p_recipient)) return false;
 	static uint64_t next_id = 0;
-	auto wait = std::make_shared<Wait>();
+	auto wait = new_registration();
 	wait->id = ++next_id;
 	wait->vm = &p_vm;
 	wait->recipient = p_recipient;

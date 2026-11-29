@@ -41,6 +41,7 @@ struct Wait {
 	std::unique_ptr<std::deque<Arguments>> pending; // Allocated only on a foreign-thread emission.
 };
 using Registration = std::shared_ptr<Wait>;
+Registration new_registration();
 
 bool watch_source(const Registration &p_wait);
 void unwatch_source(const Registration &p_wait);
