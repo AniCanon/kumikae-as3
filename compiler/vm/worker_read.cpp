@@ -61,6 +61,13 @@ struct Reader {
 
 	Object *read_object(uint32_t p_class, unsigned p_depth) {
 		const ir::Class &type = heap.module.classes[p_class];
+		if (p_class == heap.atomic_class) {
+			uint32_t index;
+			if (!word(index) || index >= bytes.atomics.size()) return nullptr;
+			Object *object = new_atomic(p_class, bytes.atomics[index]);
+			if (object) objects.push_back(object);
+			return object;
+		}
 		if (!worker_class(type)) return nullptr;
 		if (type.element != ir::Kind::Void) return read_vector(type, p_class, p_depth);
 		Object *object = new_object(p_class, heap.object_slots(p_class), heap.list_for(p_class));

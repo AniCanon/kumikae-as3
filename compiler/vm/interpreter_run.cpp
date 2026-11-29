@@ -538,6 +538,12 @@ bool Interpreter::run(size_t p_depth, Slot *r_result) {
 			case Op::TaskWait: case Op::TaskRead: case Op::TaskComplete: case Op::TaskFail: case Op::TaskDelay: case Op::TaskCancel:
 				task_op(function, in);
 				break;
+			case Op::AtomicNew: case Op::AtomicLoad: case Op::AtomicStore: case Op::AtomicAdd: case Op::AtomicCompare:
+				atomic_op(function, in);
+				break;
+			case Op::ParallelEach:
+				parallel_each(r[in.a].i, static_cast<Object *>(r[in.b].p));
+				break;
 			case Op::TaskRun:
 				run_job(function, in);
 				break;

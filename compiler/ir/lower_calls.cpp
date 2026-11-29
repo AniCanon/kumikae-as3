@@ -303,6 +303,16 @@ uint32_t Calls::call(Call *p_call, Kind p_want) {
 	if (callee->kind == NodeKind::Member) {
 		auto *member = static_cast<Member *>(callee);
 		const Symbol *owner = l_.callee_symbol(member->object);
+		const Symbol *method = member->resolved();
+		if (method && method->owner && method->owner->unit->is_builtin && method->owner->name == "AtomicInt") {
+			return atomic_method(p_call, member);
+		}
+		if (member->name == "each" && owner && owner->unit->is_builtin && owner->name == "Parallel") {
+			const uint32_t count = l_.settled(l_.expression(p_call->arguments[0], Kind::I32), Lowerer::writer(p_call->arguments, 1), p_call->offset);
+			const uint32_t body = l_.expression(p_call->arguments[1], Kind::Obj);
+			l_.emit(Op::ParallelEach, p_call->offset, count, body);
+			return 0;
+		}
 		if (member->name == "run" && owner && owner->unit && owner->unit->is_builtin &&
 				owner->name == "Task" && p_call->type->kind == Type::Task) {
 			return run_job(p_call);

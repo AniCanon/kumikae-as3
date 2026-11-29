@@ -162,6 +162,14 @@ uint32_t Expressions::member_value(Expr *p_expression) {
 uint32_t Expressions::new_value(Expr *p_expression) {
 	uint32_t position = p_expression->offset;
 	New *made = static_cast<New *>(p_expression);
+	if (made->type && made->type->symbol && made->type->symbol->unit->is_builtin && made->type->symbol->name == "AtomicInt") {
+		uint32_t klass = NONE;
+		l_.class_index(made->type->symbol, &klass);
+		const uint32_t initial = made->arguments.count ? l_.expression(made->arguments[0], Kind::I32) : l_.default_value(Kind::I32, position);
+		const uint32_t result = l_.reg(Kind::Obj);
+		l_.emit(Op::AtomicNew, position, result, klass, initial);
+		return result;
+	}
 	if (made->type && made->type->kind == Type::Worker) {
 		return open_worker(made);
 	}

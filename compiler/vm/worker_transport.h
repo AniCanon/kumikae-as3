@@ -2,13 +2,19 @@
 #pragma once
 
 #include "ir_module.h"
+#include "atomic_cell.h"
 
 #include <memory>
 
 namespace kas3 {
 namespace vm {
 
-using WorkerBytes = std::vector<uint8_t>;
+struct WorkerBytes : std::vector<uint8_t> {
+	using std::vector<uint8_t>::vector;
+	WorkerBytes() = default;
+	WorkerBytes(std::vector<uint8_t> p_bytes) : std::vector<uint8_t>(std::move(p_bytes)) {}
+	std::vector<AtomicCell> atomics; // Only same-process transports can carry these shared cells.
+};
 
 struct WorkerReply {
 	uint32_t id = 0;

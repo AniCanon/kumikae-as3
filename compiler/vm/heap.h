@@ -54,6 +54,7 @@ public:
 	// Whether an object has been made with object_slots(): from then on, what they say may not change.
 	bool sized() const { return sized_; }
 
+	uint32_t atomic_class = ir::NONE;
 	Heap(const ir::Module &p_module, EngineHandles &p_handles, EngineSource &p_source, Clock &p_clock = SystemClock::instance());
 	Heap(const Heap &) = delete;
 	Heap &operator=(const Heap &) = delete;

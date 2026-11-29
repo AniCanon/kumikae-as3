@@ -1,11 +1,12 @@
 // A waiting worker consumes no CPU. Shutdown drops queued work and waits only for the current bounded call.
 #include "worker_session.h"
+#include "thread_handle.h"
 
 #if !defined(__EMSCRIPTEN__) || defined(__EMSCRIPTEN_PTHREADS__)
 #include <condition_variable>
 #include <deque>
 #include <mutex>
-#include <thread>
+
 
 namespace kas3 {
 namespace vm {
@@ -24,7 +25,15 @@ class WorkerThread final : public WorkerTransport {
 	bool closed_ = false;
 	std::atomic<bool> shutdown_{ false };
 	bool exited_ = false;
-	std::thread thread_;
+	ThreadHandle thread_;
+	const ir::Module &module_;
+	uint32_t handler_, timeout_;
+	static void enter(void *p_self) {
+		auto *self = static_cast<WorkerThread *>(p_self);
+		self->run(self->module_, self->handler_, self->timeout_);
+		std::lock_guard<std::mutex> lock(self->mutex_);
+		self->exited_ = true;
+	}
 
 	void run(const ir::Module &p_module, uint32_t p_handler, uint32_t p_timeout_ms) {
 		WorkerSession session(p_module, p_handler, p_timeout_ms, &shutdown_);
@@ -34,7 +43,6 @@ class WorkerThread final : public WorkerTransport {
 				std::unique_lock<std::mutex> lock(mutex_);
 				available_.wait(lock, [&] { return closed_ || !queued_.empty(); });
 				if (queued_.empty()) {
-					exited_ = true;
 					return;
 				}
 				request = std::move(queued_.front());
@@ -48,7 +56,8 @@ class WorkerThread final : public WorkerTransport {
 
 public:
 	WorkerThread(const ir::Module &p_module, uint32_t p_handler, uint32_t p_timeout_ms) :
-			thread_([this, &p_module, p_handler, p_timeout_ms] { run(p_module, p_handler, p_timeout_ms); }) {}
+			module_(p_module), handler_(p_handler), timeout_(p_timeout_ms) {}
+	bool start() { return thread_.start(enter, this); }
 	~WorkerThread() override {
 		{
 			std::lock_guard<std::mutex> lock(mutex_);
@@ -91,7 +100,8 @@ public:
 } // namespace
 
 std::unique_ptr<WorkerTransport> open_worker_transport(const ir::Module &p_module, uint32_t p_handler, uint32_t p_timeout_ms) {
-	return std::make_unique<WorkerThread>(p_module, p_handler, p_timeout_ms);
+	auto worker = std::make_unique<WorkerThread>(p_module, p_handler, p_timeout_ms);
+	return worker->start() ? std::move(worker) : nullptr;
 }
 
 } // namespace vm

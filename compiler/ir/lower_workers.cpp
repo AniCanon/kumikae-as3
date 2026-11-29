@@ -29,6 +29,22 @@ uint32_t Expressions::open_worker(New *p_new) {
 	return handle;
 }
 
+uint32_t Calls::atomic_method(Call *p_call, Member *p_member) {
+	const auto at = p_call->offset;
+	const auto receiver = l_.settled(l_.expression(p_member->object, Kind::Obj), Lowerer::writer(p_call->arguments), at);
+	std::vector<uint32_t> args;
+	call_arguments(declaration(p_member->resolved()), p_call->arguments, at, args);
+	if (p_member->name == "store") {
+		l_.emit(Op::AtomicStore, at, receiver, args[0]);
+		return 0;
+	}
+	const uint32_t out = l_.reg(Kind::I32);
+	if (p_member->name == "load") l_.emit(Op::AtomicLoad, at, out, receiver);
+	else if (p_member->name == "add") l_.emit(Op::AtomicAdd, at, out, receiver, args[0]);
+	else l_.emit(Op::AtomicCompare, at, out, receiver, l_.arguments(std::move(args)));
+	return out;
+}
+
 uint32_t Calls::run_job(Call *p_call) {
 	const uint32_t at = p_call->offset;
 	const auto &given = p_call->arguments;

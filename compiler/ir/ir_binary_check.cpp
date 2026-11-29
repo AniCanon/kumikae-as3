@@ -50,6 +50,38 @@ bool operand_valid(const Module &p_module, const Function &p_fn, char p_shape, u
 	}
 }
 
+bool job_instruction_valid(const Module &p_module, const Function &p_fn, const Instruction &p_in) {
+	switch (p_in.op) {
+		case Op::ParallelEach:
+			return p_fn.registers[p_in.a] == Kind::I32 && p_fn.registers[p_in.b] == Kind::Obj;
+		case Op::AtomicNew:
+			return p_fn.registers[p_in.a] == Kind::Obj && p_module.classes[p_in.b].name == "kumikae.concurrent.AtomicInt" &&
+					p_module.classes[p_in.b].fields.size() == 1 && p_module.classes[p_in.b].fields[0].kind == Kind::I64 &&
+					p_fn.registers[p_in.c] == Kind::I32;
+		case Op::AtomicStore:
+			return p_fn.registers[p_in.a] == Kind::Obj && p_fn.registers[p_in.b] == Kind::I32;
+		case Op::AtomicLoad: case Op::AtomicAdd: case Op::AtomicCompare: {
+			if (p_fn.registers[p_in.a] != Kind::I32 || p_fn.registers[p_in.b] != Kind::Obj) return false;
+			if (p_in.op == Op::AtomicLoad) return true;
+			if (p_in.op == Op::AtomicAdd) return p_fn.registers[p_in.c] == Kind::I32;
+			const auto &args = p_fn.argument_lists[p_in.c];
+			return args.size() == 2 && args[0] < p_fn.registers.size() && args[1] < p_fn.registers.size() &&
+					p_fn.registers[args[0]] == Kind::I32 && p_fn.registers[args[1]] == Kind::I32;
+		}
+		case Op::TaskRun: {
+			const auto &fn = p_module.functions[p_in.b];
+			const auto &args = p_fn.argument_lists[p_in.c];
+			if (p_fn.registers[p_in.a] != Kind::Obj || !fn.is_static || fn.rest || args.size() < fn.required || args.size() > fn.parameters ||
+					args.size() > fn.registers.size()) return false;
+			for (size_t i = 0; i < args.size(); ++i) {
+				if (args[i] >= p_fn.registers.size() || p_fn.registers[args[i]] != fn.registers[i]) return false;
+			}
+			return true;
+		}
+		default: return false;
+	}
+}
+
 bool instruction_valid(const Module &p_module, const Function &p_fn, const Instruction &p_in) {
 	if (p_in.op == Op::Native) {
 		return false;
@@ -74,16 +106,9 @@ bool instruction_valid(const Module &p_module, const Function &p_fn, const Instr
 			return p_fn.registers[p_in.a] == Kind::Obj && p_fn.registers[p_in.b] == Kind::F64;
 		case Op::TaskComplete: case Op::TaskCancel:
 			return p_fn.registers[p_in.a] == Kind::Obj;
-		case Op::TaskRun: {
-			const auto &fn = p_module.functions[p_in.b];
-			const auto &args = p_fn.argument_lists[p_in.c];
-			if (p_fn.registers[p_in.a] != Kind::Obj || !fn.is_static || fn.rest || args.size() < fn.required || args.size() > fn.parameters ||
-					args.size() > fn.registers.size()) return false;
-			for (size_t i = 0; i < args.size(); ++i) {
-				if (args[i] >= p_fn.registers.size() || p_fn.registers[args[i]] != fn.registers[i]) return false;
-			}
-			return true;
-		}
+		case Op::ParallelEach: case Op::AtomicNew: case Op::AtomicStore: case Op::AtomicLoad: case Op::AtomicAdd: case Op::AtomicCompare:
+		case Op::TaskRun:
+			return job_instruction_valid(p_module, p_fn, p_in);
 		case Op::WorkerOpen: {
 			const auto &args = p_fn.argument_lists[p_in.c];
 			return p_fn.registers[p_in.a] == Kind::Obj && args.size() == 2 &&

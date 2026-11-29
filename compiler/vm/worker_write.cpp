@@ -44,6 +44,18 @@ struct Writer {
 		}
 		if (object->klass >= module.classes.size() || p_depth >= MAX_WORKER_DEPTH) return false;
 		const ir::Class &type = module.classes[object->klass];
+		if (type.name == ATOMIC_CLASS) {
+#if defined(__EMSCRIPTEN__) && !defined(__EMSCRIPTEN_PTHREADS__)
+			return false; // An independent Wasm instance cannot access this atomic memory.
+#else
+			if (!atomic_cell(object)) return false;
+			word(NEW_WORKER_OBJECT | where->second);
+			word(object->klass);
+			word(static_cast<uint32_t>(bytes.atomics.size()));
+			bytes.atomics.push_back(*atomic_cell(object));
+			return true;
+#endif
+		}
 		if (!worker_class(type)) return false;
 		word(NEW_WORKER_OBJECT | where->second);
 		word(object->klass);
@@ -72,6 +84,7 @@ struct Writer {
 
 bool write_worker_value(const ir::Module &p_module, ir::Kind p_kind, Slot p_value, WorkerBytes &r_bytes) {
 	r_bytes.clear();
+	r_bytes.atomics.clear();
 	Writer writer{ p_module, r_bytes, {} };
 	return writer.value(p_kind, p_value, 0);
 }
@@ -81,6 +94,7 @@ bool write_job_arguments(const ir::Module &p_module, uint32_t p_function, const 
 	const auto &job = p_module.functions[p_function];
 	if (!job.is_static || job.rest || p_count < job.required || p_count > job.parameters) return false;
 	r_bytes.clear();
+	r_bytes.atomics.clear();
 	Writer writer{ p_module, r_bytes, {} };
 	writer.word(p_function);
 	writer.word(static_cast<uint32_t>(p_count));

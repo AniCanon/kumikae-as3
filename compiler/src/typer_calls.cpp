@@ -138,6 +138,7 @@ const Type *Typer::call(Call *p_call) {
 				return compilation_.stream_type(value->kind == Type::Void ? any_ : value);
 			}
 		}
+		if (symbol->owner && symbol->owner->unit->is_builtin && symbol->owner->name == "Parallel" && symbol->name == "each") check_parallel(p_call);
 		if (symbol->owner && symbol->owner == compilation_.builtin("Task") && symbol->is_static()) {
 			return task_call(symbol, p_call);
 		}

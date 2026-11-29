@@ -73,6 +73,13 @@ void Interpreter::vector_op(const Function &p_function, const Instruction &p_in,
 	}
 	const ir::Class &klass = module_.classes[vector->klass];
 	const Kind kind = klass.element;
+	if (parallel_index_ >= 0) {
+		const uint32_t where = p_in.op == Op::VecGet ? p_in.c : p_in.b;
+		if ((p_in.op != Op::VecGet && p_in.op != Op::VecSet) || p_function.registers[where] != Kind::I32 || r[where].i != parallel_index_) {
+			raise(module_.range_error_class, "The parallel body may only read or write its own index.");
+			return;
+		}
+	}
 	switch (p_in.op) {
 		case Op::VecGet: {
 			const Kind index = p_function.registers[p_in.c];

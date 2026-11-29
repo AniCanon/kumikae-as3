@@ -1,4 +1,5 @@
 #include "heap.h"
+#include "atomic_cell.h"
 
 #include "any.h"
 #include "constructions.h"
@@ -16,6 +17,10 @@ Heap::Heap(const ir::Module &p_module, EngineHandles &p_handles, EngineSource &p
 		module(p_module), handles(p_handles), source(p_source), clock(p_clock), collector(*this) {
 	methods_.resize(module.classes.size());
 	for (size_t i = 0; i < module.classes.size(); i++) {
+		const auto &type = module.classes[i];
+		if (type.built_in && type.name == ATOMIC_CLASS && type.fields.size() == 1 && type.fields[0].kind == ir::Kind::I64) {
+			atomic_class = static_cast<uint32_t>(i);
+		}
 		for (uint32_t method : module.classes[i].methods) {
 			const std::string &name = module.functions[method].name;
 			methods_[i][name.substr(name.rfind('/') == std::string::npos ? 0 : name.rfind('/') + 1)] = method;
@@ -180,6 +185,7 @@ void Heap::drop_object(Object *p_object) {
 			continue; // The engine still holds its Godot object, and keeps it.
 		}
 		if (task_failures && !task_failures->pending.empty()) task_failures->released(object);
+		if (object->klass == atomic_class) delete atomic_cell(object);
 		std::vector<Entry> taken = take_entries(klass, object);
 		each_held(klass, object, [this](Kind p_kind, Slot &p_slot) { let_go(p_kind, p_slot); });
 		for (Entry &entry : taken) {

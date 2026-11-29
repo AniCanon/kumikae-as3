@@ -12,6 +12,7 @@ namespace ir {
 class Calls {
 	Lowerer &l_;
 
+	uint32_t atomic_method(Call *p_call, Member *p_member);
 	uint32_t run_job(Call *p_call);
 	uint32_t worker_method(Call *p_call, Member *p_member);
 	uint32_t super_call(Call *p_call);

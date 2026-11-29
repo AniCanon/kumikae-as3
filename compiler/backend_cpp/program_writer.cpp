@@ -149,7 +149,7 @@ std::string thunk_tables(const Thunk &p_thunk, size_t p_index, std::string &r_ou
 std::string worker_module(const ir::Module &p_module, std::string &r_tables) {
 	for (const auto &function : p_module.functions) {
 		for (const auto &instruction : function.code) {
-			if (instruction.op != ir::Op::WorkerOpen && instruction.op != ir::Op::TaskRun) continue;
+			if (instruction.op != ir::Op::WorkerOpen && instruction.op != ir::Op::TaskRun && instruction.op != ir::Op::ParallelEach) continue;
 			const auto bytes = ir::write_binary(p_module);
 			r_tables += "const char WORKER_MODULE[] =\n";
 			constexpr char HEX[] = "0123456789abcdef";
