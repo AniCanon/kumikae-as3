@@ -1,0 +1,158 @@
+#if defined(__EMSCRIPTEN__) && !defined(__EMSCRIPTEN_PTHREADS__)
+#include "web_worker_source.h"
+#include "worker_transport.h"
+#include "ir_binary.h"
+
+#include <emscripten.h>
+
+namespace kas3::vm {
+namespace {
+
+WebWorkerSource read_source = nullptr;
+
+// The port table belongs to this Wasm instance. Only copied buffers leave its heap.
+EM_JS(int, open_port, (const uint8_t *source, size_t length, const uint8_t *program, size_t size, uint32_t handler, uint32_t timeout), {
+	const state = Module['kas3WorkerPorts'] || (Module['kas3WorkerPorts'] = {next: 0, ports: new Map()});
+	let url;
+	let worker;
+	try {
+		url = URL.createObjectURL(new Blob([HEAPU8.slice(source, source + length)], {type: 'text/javascript'}));
+		worker = new Worker(url);
+	} catch (error) {
+		if (url) URL.revokeObjectURL(url);
+		return 0;
+	}
+	const id = ++state.next;
+	const port = {worker, url, closing: false, ended: false, pending: new Set(), replies: [], head: 0};
+	state.ports.set(id, port);
+	const text = new TextEncoder();
+	port.fail = message => {
+		if (port.ended) return;
+		port.ended = true;
+		const error = text.encode(message);
+		for (const request of port.pending) port.replies.push({id: request, error});
+		port.pending.clear();
+		worker.terminate();
+	};
+	worker.onerror = event => { event.preventDefault(); port.fail(event.message || 'Web worker failed'); };
+	worker.onmessageerror = () => port.fail('Web worker reply could not be read');
+	worker.onmessage = event => {
+		const reply = event.data;
+		if (reply.fatal) { port.fail(reply.fatal); return; }
+		if (reply.closed) {
+			if (port.pending.size) port.fail('Web worker closed before replying');
+			else port.ended = true;
+			return;
+		}
+		if (port.pending.delete(reply.id)) {
+			port.replies.push(reply.error ? {id: reply.id, error: text.encode(reply.error)} : reply);
+		}
+	};
+	try {
+		const bytes = HEAPU8.slice(program, program + size);
+		worker.postMessage({program: bytes, handler, timeout}, [bytes.buffer]);
+	} catch (error) {
+		worker.terminate();
+		URL.revokeObjectURL(url);
+		state.ports.delete(id);
+		return 0;
+	}
+	return id;
+});
+
+EM_JS(int, send_port, (int port_id, uint32_t id, const uint8_t *input, size_t size), {
+	const port = Module['kas3WorkerPorts'].ports.get(port_id);
+	if (port.closing || port.ended) return 0;
+	try {
+		const bytes = HEAPU8.slice(input, input + size);
+		port.worker.postMessage({id, bytes}, [bytes.buffer]);
+		port.pending.add(id);
+		return 1;
+	} catch (error) {
+		port.fail(String(error));
+		return 0;
+	}
+});
+
+EM_JS(int, peek_port, (int port_id, uint32_t *info), {
+	const port = Module['kas3WorkerPorts'].ports.get(port_id);
+	const reply = port.replies[port.head];
+	if (!reply) return 0;
+	HEAPU32[info >>> 2] = reply.id;
+	HEAPU32[(info >>> 2) + 1] = reply.bytes ? reply.bytes.byteLength : 0;
+	HEAPU32[(info >>> 2) + 2] = reply.error ? reply.error.byteLength : 0;
+	return 1;
+});
+
+EM_JS(void, take_port, (int port_id, uint8_t *data, char *error), {
+	const port = Module['kas3WorkerPorts'].ports.get(port_id);
+	const reply = port.replies[port.head];
+	if (reply.bytes) HEAPU8.set(reply.bytes, data);
+	if (reply.error) HEAPU8.set(reply.error, error);
+	port.replies[port.head++] = null;
+	if (port.head === port.replies.length) { port.replies.length = 0; port.head = 0; }
+});
+
+EM_JS(void, close_port, (int port_id), {
+	const port = Module['kas3WorkerPorts'].ports.get(port_id);
+	if (!port.closing && !port.ended) {
+		port.closing = true;
+		try { port.worker.postMessage({close: true}); } catch (error) { port.fail(String(error)); }
+	}
+});
+
+EM_JS(int, port_finished, (int port_id), {
+	const port = Module['kas3WorkerPorts'].ports.get(port_id);
+	return port.ended && port.head === port.replies.length;
+});
+
+EM_JS(void, release_port, (int port_id), {
+	const ports = Module['kas3WorkerPorts'].ports;
+	const port = ports.get(port_id);
+	port.worker.terminate();
+	URL.revokeObjectURL(port.url);
+	ports.delete(port_id);
+});
+
+class BrowserWorker final : public WorkerTransport {
+	int port_;
+public:
+	explicit BrowserWorker(int p_port) : port_(p_port) {}
+	~BrowserWorker() override { release_port(port_); }
+	bool post(uint32_t p_id, WorkerBytes p_input) override { return send_port(port_, p_id, p_input.data(), p_input.size()); }
+	bool poll(WorkerReply &r_reply) override {
+		uint32_t info[3];
+		if (!peek_port(port_, info)) {
+			return false;
+		}
+		r_reply.id = info[0];
+		r_reply.value.resize(info[1]);
+		r_reply.error.resize(info[2]);
+		take_port(port_, r_reply.value.data(), r_reply.error.data());
+		return true;
+	}
+	void close() override { close_port(port_); }
+	bool finished() override { return port_finished(port_); }
+};
+
+} // namespace
+
+void set_web_worker_source(WebWorkerSource p_source) {
+	read_source = p_source;
+}
+
+std::unique_ptr<WorkerTransport> open_worker_transport(const ir::Module &p_module, uint32_t p_handler, uint32_t p_timeout_ms) {
+	if (!read_source) {
+		return nullptr;
+	}
+	const WorkerBytes source = read_source();
+	if (source.empty()) {
+		return nullptr;
+	}
+	const WorkerBytes program = ir::write_binary(p_module);
+	const int port = open_port(source.data(), source.size(), program.data(), program.size(), p_handler, p_timeout_ms);
+	return port ? std::make_unique<BrowserWorker>(port) : nullptr;
+}
+
+} // namespace kas3::vm
+#endif

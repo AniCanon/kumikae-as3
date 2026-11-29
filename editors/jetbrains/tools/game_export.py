@@ -208,6 +208,9 @@ def stage_web_runtime(stage, native):
             available.add(destination.name)
     if not available:
         raise ValueError("Missing Web AS3 runtime at " + ", ".join(sorted(paths)) + ". Install the Kumikae Web kit.")
+    worker = native / "web/kas3_worker.js"
+    if standard in paths and worker.is_file():
+        shutil.copy2(worker, stage / "bin/web/kas3_worker.js")
     # Stage the host editor extension alongside the Web runtime so Godot runs AS3IOSExport and packs
     # res://.kas3/program.kas3 for the slim runtime-only WebAssembly library.
     for platform, name in (("macos", "libkas3_godot.dylib"), ("linux", "libkas3_godot.so"), ("windows", "kas3_godot.dll")):

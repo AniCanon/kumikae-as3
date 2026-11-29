@@ -240,6 +240,17 @@ endif()
 add_test(NAME inference_controls COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/inference_controls.py)
 add_test(NAME by_name_gate_rules COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/bench/test_by_name_gate.py)
 if(EMSCRIPTEN)
+    if(NOT KAS3_WEB_THREADS)
+        add_executable(kas3_worker tools/web_worker_main.cpp)
+        target_link_libraries(kas3_worker PRIVATE kas3vm)
+        target_compile_options(kas3_worker PRIVATE -fno-exceptions -fno-rtti -Wall -Wextra -Werror)
+        set(worker_driver "${CMAKE_CURRENT_SOURCE_DIR}/tools/web_worker_main.js")
+        set_property(TARGET kas3_worker APPEND PROPERTY LINK_DEPENDS "${worker_driver}")
+        target_link_options(kas3_worker PRIVATE --no-entry -sSUPPORT_LONGJMP=wasm
+            -sMODULARIZE=1 -sEXPORT_NAME=createKumikaeWorker -sSINGLE_FILE=1 -sENVIRONMENT=worker -sALLOW_MEMORY_GROWTH=1
+            "-sEXPORTED_FUNCTIONS=_kas3_worker_open,_kas3_worker_message,_kas3_worker_result,_kas3_worker_size,_kas3_worker_error,_kas3_worker_free,_malloc,_free"
+            "-sEXPORTED_RUNTIME_METHODS=HEAPU8,UTF8ToString" --extern-post-js "${worker_driver}")
+    endif()
     add_executable(test_web_runtime tests/web_runtime.cpp)
     target_link_libraries(test_web_runtime PRIVATE kas3vm)
     if(KAS3_WEB_THREADS)

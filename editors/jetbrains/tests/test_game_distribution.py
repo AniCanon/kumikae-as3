@@ -48,11 +48,13 @@ class GameDistributionTest(unittest.TestCase):
             kit = root / "kit"
             (kit / "web").mkdir(parents=True)
             (kit / "web/libkas3_godot.wasm").write_bytes(b"wasm")
+            (kit / "web/kas3_worker.js").write_bytes(b"worker")
             (kit / "libkas3_godot.dylib").write_bytes(b"host")
             self.exporter.stage_web_runtime(stage, kit)
             self.assertIn('macos = "res://bin/libkas3_godot.dylib"', descriptor.read_text())
             self.assertIn('web.wasm32 = "res://bin/web/libkas3_godot.wasm"', descriptor.read_text())
             self.assertEqual(b"host", (stage / "bin/libkas3_godot.dylib").read_bytes())
+            self.assertEqual(b"worker", (stage / "bin/web/kas3_worker.js").read_bytes())
 
     def test_web_export_stages_legacy_and_custom_runtimes(self):
         with tempfile.TemporaryDirectory() as temporary:

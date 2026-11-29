@@ -244,7 +244,7 @@ tasks.withType<PrepareSandboxTask>().configureEach {
         into("${intellijPlatform.projectName.get()}/native")
     }
     from(root.resolve("compiler/tests/godot_project/bin")) {
-        include("libkas3_godot.*", "web/libkas3_godot.wasm")
+        include("libkas3_godot.*", "web/libkas3_godot.wasm", "web/kas3_worker.js")
         into("${intellijPlatform.projectName.get()}/native")
     }
     from(root.resolve("spike/third_party/godot-ios-template/ios-with-arm64-simulator.zip")) {

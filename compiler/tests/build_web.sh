@@ -50,7 +50,7 @@ emcmake cmake -S "$here" -B "$build" \
 	-DKAS3_GODOT_OUTPUT="$stage" \
 	-DKAS3_WEB_THREADS=OFF \
 	-DKAS3_RUNTIME_ONLY="$runtime_only"
-cmake --build "$build" --target kas3_godot test_web_runtime -j"${KAS3_JOBS:-8}"
+cmake --build "$build" --target kas3_godot kas3_worker test_web_runtime -j"${KAS3_JOBS:-8}"
 ctest --test-dir "$build" --output-on-failure -R '^web_runtime$'
 
 # Shrink the side module further with Binaryen's wasm-opt when available alongside Emscripten.
@@ -77,3 +77,4 @@ else
 fi
 
 echo "Built $out/$output_name"
+cp "$build/kas3_worker.js" "$out/kas3_worker.js"

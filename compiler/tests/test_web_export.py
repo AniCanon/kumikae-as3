@@ -40,6 +40,8 @@ def check_export(godot):
         for host in (fixture / "bin").glob("*"):
             if host.is_file():
                 shutil.copy2(host, project / "bin")
+        kit = b"worker runtime fixture"
+        (project / "bin/web/kas3_worker.js").write_bytes(kit)
         # --export-pack collects files without executing the target library.
         (project / "bin/web/libkas3_godot.wasm").write_bytes(b"\0asm\x01\0\0\0")
         (project / "main.tscn").write_text('[gd_scene format=3]\n[node name="Main" type="Node"]\n')
@@ -56,10 +58,19 @@ def check_export(godot):
         check_process(done)
         with zipfile.ZipFile(dest) as archive:
             assert archive.testzip() is None
+            assert ".kas3/worker.js" not in archive.namelist()
+            assert "bin/web/kas3_worker.js" not in archive.namelist()
             module = archive.read(".kas3/program.kas3")
             assert "Excluded.as" not in archive.namelist()
             assert b"markerIncluded" in module
             assert b"markerExcluded" not in module, "Web module includes a script excluded by the preset"
+        shutil.copy2(fixture / "WorkerDelivery.as", project)
+        done = subprocess.run([godot, "--headless", "--path", str(project), "--export-pack", "Web", str(dest)],
+                              capture_output=True, text=True, timeout=120)
+        check_process(done)
+        with zipfile.ZipFile(dest) as archive:
+            assert archive.read(".kas3/worker.js") == kit
+            assert "bin/web/kas3_worker.js" not in archive.namelist()
     print("web export: OK")
 
 

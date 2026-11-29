@@ -123,9 +123,11 @@ class ProjectTemplateTest {
     @Test fun `a new Web game includes its selected preset and bundled WebAssembly runtime`() {
         val kit = Files.createDirectories(root.resolve("kit/web"))
         Files.writeString(kit.resolve("libkas3_godot.wasm"), "web-runtime")
+        Files.writeString(kit.resolve("kas3_worker.js"), "worker-runtime")
         val game = root.resolve("game")
         ProjectTemplate("Game", setOf(Platform.WEB)).write(game, kit.parent, link = false)
         assertEquals("web-runtime", Files.readString(game.resolve("bin/web/libkas3_godot.wasm")))
+        assertEquals("worker-runtime", Files.readString(game.resolve("bin/web/kas3_worker.js")))
         assertTrue(Files.readString(game.resolve("kas3.gdextension")).contains("res://bin/web/libkas3_godot.wasm"))
         assertTrue(Files.readString(game.resolve("export_presets.cfg")).contains("variant/extensions_support=true"))
     }

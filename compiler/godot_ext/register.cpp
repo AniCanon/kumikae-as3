@@ -5,6 +5,7 @@
 #include "program.h"
 #include "script.h"
 #include "script_editor.h"
+#include "web_worker.h"
 
 #include <godot_cpp/classes/editor_plugin_registration.hpp>
 #include <godot_cpp/classes/engine.hpp>
@@ -14,6 +15,10 @@
 
 #if defined(__EMSCRIPTEN__)
 #include <functional>
+#ifndef __EMSCRIPTEN_PTHREADS__
+#include "web_worker_source.h"
+#include <godot_cpp/classes/file_access.hpp>
+#endif
 #if defined(_LIBCPP_AVAILABILITY_HAS_HASH_MEMORY) && _LIBCPP_AVAILABILITY_HAS_HASH_MEMORY
 // Godot 4.7's Web export template is built with Emscripten 4.0.20 (LLVM 20), whose libc++ dylib does not
 // export std::__hash_memory (added in LLVM 21). Provide it locally so newer Emscripten toolchains link.
@@ -48,6 +53,12 @@ static void initialize(ModuleInitializationLevel p_level) {
 		return;
 	}
 	kas3::note_main_thread();
+#if defined(__EMSCRIPTEN__) && !defined(__EMSCRIPTEN_PTHREADS__)
+	kas3::vm::set_web_worker_source([]() -> std::vector<uint8_t> {
+		const PackedByteArray source = FileAccess::get_file_as_bytes(kas3::WEB_WORKER_PACKED);
+		return source.is_empty() ? std::vector<uint8_t>() : std::vector<uint8_t>(source.ptr(), source.ptr() + source.size());
+	});
+#endif
 	GDREGISTER_CLASS(AS3Language);
 	GDREGISTER_CLASS(AS3Script);
 	GDREGISTER_CLASS(AS3ScriptLoader);

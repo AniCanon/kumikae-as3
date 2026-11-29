@@ -1,4 +1,5 @@
 #include "ios_export.h"
+#include "web_worker.h"
 
 #if !defined(IOS_ENABLED) && !defined(__ANDROID__) && !defined(__EMSCRIPTEN__) && !defined(KAS3_RUNTIME_ONLY)
 #include "ir_binary.h"
@@ -262,6 +263,10 @@ void AS3IOSExport::_export_begin(const PackedStringArray &p_features, bool p_deb
 }
 
 void AS3IOSExport::_export_file(const String &p_path, const String &, const PackedStringArray &) {
+	if (web_ && p_path == kas3::WEB_WORKER_KIT) {
+		skip(); // Added to the pack below only when its program opens a worker.
+		return;
+	}
 	if ((!web_ && !((ios_ || android_ || macos_) && enabled_)) || !p_path.ends_with(".as") || p_path.contains("/.") ||
 			kas3::excluded_script(p_path.utf8().get_data())) {
 		return;
@@ -308,6 +313,20 @@ void AS3IOSExport::_end_customize_scenes() {
 		return;
 	}
 	const std::vector<uint8_t> encoded = kas3::ir::write_binary(module);
+	for (const auto &function : module.functions) {
+		if (std::any_of(function.code.begin(), function.code.end(), [](const auto &instruction) {
+				return instruction.op == kas3::ir::Op::WorkerOpen;
+			})) {
+			const PackedByteArray worker = FileAccess::get_file_as_bytes(kas3::WEB_WORKER_KIT);
+			if (worker.is_empty()) {
+				get_export_platform()->add_message(EditorExportPlatform::EXPORT_MESSAGE_ERROR, "ActionScript",
+						"The Web worker runtime is missing. Install bin/web/kas3_worker.js from the matching Web kit.");
+				return;
+			}
+			add_file(kas3::WEB_WORKER_PACKED, worker, false);
+			break;
+		}
+	}
 	PackedByteArray bytes;
 	if (bytes.resize(static_cast<int64_t>(encoded.size())) != OK) {
 		get_export_platform()->add_message(EditorExportPlatform::EXPORT_MESSAGE_ERROR, "ActionScript", "No memory for the Web program.");

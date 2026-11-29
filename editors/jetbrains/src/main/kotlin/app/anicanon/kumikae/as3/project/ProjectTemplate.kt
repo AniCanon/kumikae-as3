@@ -130,7 +130,10 @@ internal class ProjectTemplate(
                 }
                 val wasm = library.resolve("web/libkas3_godot.wasm")
                 if (Platform.WEB in platforms && Files.isRegularFile(wasm)) {
-                    Files.copy(wasm, Files.createDirectories(bin.resolve("web")).resolve(wasm.fileName))
+                    val web = Files.createDirectories(bin.resolve("web"))
+                    Files.copy(wasm, web.resolve(wasm.fileName))
+                    val worker = wasm.resolveSibling("kas3_worker.js")
+                    if (Files.isRegularFile(worker)) Files.copy(worker, web.resolve(worker.fileName))
                 }
                 val ios = library.resolve("ios")
                 if (Files.isDirectory(ios)) {
