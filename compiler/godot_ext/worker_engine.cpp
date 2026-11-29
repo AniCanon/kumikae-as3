@@ -23,6 +23,12 @@ class WorkerHost final : public vm::NoEngine {
 public:
 	void *copy(void *p_value) override { return local_.copy(p_value); }
 	void drop(void *p_value) override { local_.drop(p_value); }
+	void *boxed(ir::Bare type, vm::Slot value, std::string *error) override {
+		return type == ir::Bare::Vector2 ? local_.boxed(type, value, error) : NoEngine::boxed(type, value, error);
+	}
+	bool unboxed(ir::Bare type, void *handle, vm::Slot *out) override {
+		return type == ir::Bare::Vector2 && local_.unboxed(type, handle, out);
+	}
 	bool assign(void *p_to, const void *p_from) override { return local_.assign(p_to, p_from); }
 	bool present(void *p_value) override { return local_.present(p_value); }
 	bool is_class(void *p_value, std::string_view p_class) override { return local_.is_class(p_value, p_class); }

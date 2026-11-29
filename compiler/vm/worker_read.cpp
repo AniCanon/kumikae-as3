@@ -51,6 +51,10 @@ struct Reader {
 				r_owned = any::wide(wide);
 				return true;
 			}
+			case AnyTag::Value: case AnyTag::Godot:
+				if (!value(tag == AnyTag::Value ? ir::Kind::Val : ir::Kind::Ref, payload, ir::NONE, p_depth) || !payload.p) return false;
+				r_owned = tag == AnyTag::Value ? any::godot_value(payload.p) : any::godot_object(payload.p);
+				return true;
 			case AnyTag::String: case AnyTag::Object:
 				if (!value(tag == AnyTag::String ? ir::Kind::Str : ir::Kind::Obj, payload, ir::NONE, p_depth) || !payload.p) return false;
 				r_owned = tag == AnyTag::String ? any::string(static_cast<Str *>(payload.p)) : any::object(static_cast<Object *>(payload.p));
@@ -152,17 +156,18 @@ struct Reader {
 	Vector *read_vector(const ir::Class &p_type, uint32_t p_class, unsigned p_depth) {
 		uint32_t length, fixed;
 		if (!word(length) || !word(fixed) || fixed > 1 || length > MAX_VECTOR_LENGTH) return nullptr;
-		bool scalar = worker_scalar(p_type.element) && p_type.element != ir::Kind::Bool;
-		if (!scalar && p_type.element != ir::Kind::Bool && p_type.element != ir::Kind::Any && !ir::is_reference(p_type.element)) return nullptr;
-		size_t width = scalar ? place_size(p_type.element == ir::Kind::U8, narrow_places(p_type)) :
+		const bool packed = p_type.element_bare != ir::Bare::None || (worker_scalar(p_type.element) && p_type.element != ir::Kind::Bool);
+		if (!packed && p_type.element != ir::Kind::Bool && p_type.element != ir::Kind::Any &&
+				!ir::is_reference(p_type.element) && !ir::is_engine(p_type.element)) return nullptr;
+		size_t width = packed ? place_size(p_type.element == ir::Kind::U8, narrow_places(p_type)) :
 				p_type.element == ir::Kind::Bool ? 1 : sizeof(uint32_t);
 		if (length > (bytes.size() - cursor) / width) return nullptr;
 		auto *vector = new_vector_of(p_type, p_class, length, fixed != 0, heap.list_for(p_class));
 		if (!vector) return nullptr;
 		objects.push_back(vector);
-		if (scalar) return raw(vector->places, length * width) ? vector : nullptr;
+		if (packed) return raw(vector->places, length * width) ? vector : nullptr;
 		for (uint32_t i = 0; i < length; ++i) {
-			if (!value(p_type.element, slots_of(vector)[i], p_type.element_check, p_depth + 1)) return nullptr;
+			if (!value(p_type.element, slots_of(vector)[i], p_type.element_check, p_depth + 1, p_type.element_type)) return nullptr;
 		}
 		if (p_type.array) {
 			uint32_t count;

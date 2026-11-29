@@ -2,6 +2,7 @@
 #pragma once
 
 #include "worker_values.h"
+#include "worker_engine.h"
 #include "any.h"
 #include "table.h"
 
@@ -20,7 +21,8 @@ inline bool worker_class(const ir::Module &p_module, uint32_t p_index) {
 	if (!p_class.fields.empty() && (p_class.fields[0].name == "$status" || p_class.fields[0].name == "$current")) return false;
 	return !p_class.built_in && !p_class.table && !p_class.array && !p_class.is_interface &&
 			p_class.native_base.empty() && p_class.name != "kumikae.concurrent.Worker" &&
-			p_class.element_bare == ir::Bare::None;
+			(p_class.element_bare == ir::Bare::None ||
+			(p_class.element_bare == ir::Bare::Vector2 && supports_worker_type("Vector2")));
 }
 
 inline bool worker_scalar(ir::Kind p_kind) {

@@ -38,6 +38,9 @@ struct Writer {
 				payload.l = static_cast<Wide *>(any::pointer(p_value))->value;
 				raw(&payload.l, sizeof(int64_t));
 				return true;
+			case AnyTag::Value: case AnyTag::Godot:
+				payload.p = any::pointer(p_value);
+				return value(tag == AnyTag::Value ? ir::Kind::Val : ir::Kind::Ref, payload, p_depth);
 			case AnyTag::String: case AnyTag::Object:
 				payload.p = any::pointer(p_value);
 				return value(tag == AnyTag::String ? ir::Kind::Str : ir::Kind::Obj, payload, p_depth);
@@ -109,11 +112,11 @@ struct Writer {
 			const auto *vector = static_cast<const Vector *>(object);
 			word(vector->length);
 			word(vector->fixed);
-			if (worker_scalar(type.element) && type.element != ir::Kind::Bool) {
+			if (type.element_bare != ir::Bare::None || (worker_scalar(type.element) && type.element != ir::Kind::Bool)) {
 				raw(vector->places, vector->length * place_size(vector));
 				return true;
 			}
-			if (type.element != ir::Kind::Bool && type.element != ir::Kind::Any && !ir::is_reference(type.element)) return false;
+			if (type.element != ir::Kind::Bool && type.element != ir::Kind::Any && !ir::is_reference(type.element) && !ir::is_engine(type.element)) return false;
 			for (uint32_t i = 0; i < vector->length; ++i) {
 				if (!value(type.element, place(vector, i), p_depth + 1)) return false;
 			}
