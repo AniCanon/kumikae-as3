@@ -219,7 +219,8 @@ inline bool is_held(Kind p_kind) {
 	X(StreamResults, "RR-") X(StreamSignal, "RRR") X(StreamPull, "RR-") X(StreamClose, "RR-") \
 	X(StreamOwn, "RR-") X(StreamEnd, "R--") \
 	X(TaskWorkers, "R--") \
-	X(WorkerSupports, "RR-")
+	X(WorkerSupports, "RR-") \
+	X(TaskChild, "RR-") X(TaskEscape, "R--")
 
 enum class Op : uint8_t {
 #define X(name, shape) name,
@@ -241,7 +242,7 @@ inline bool first_is_read(Op p_op) {
 		case Op::TaskSignal: case Op::TaskOwn: case Op::TaskAll: case Op::TaskAny: case Op::TaskRun:
 		case Op::ParallelEach: case Op::AtomicStore:
 		case Op::StreamResults: case Op::StreamSignal: case Op::StreamPull: case Op::StreamClose:
-		case Op::StreamOwn: case Op::StreamEnd:
+		case Op::TaskChild: case Op::TaskEscape: case Op::StreamOwn: case Op::StreamEnd:
 		case Op::VecSet:
 		case Op::VecSetLength:
 		case Op::VecSetFixed:
