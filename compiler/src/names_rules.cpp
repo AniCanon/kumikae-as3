@@ -20,7 +20,11 @@ class Rules {
 	}
 
 	// AS3 wants the parameters and the return type repeated exactly.
-	bool same_signature(const FunctionDecl *p_a, const FunctionDecl *p_b) const {
+	bool same_signature(const FunctionDecl *p_a, const FunctionDecl *p_b, bool p_override = false) const {
+		if (p_a->is_async != p_b->is_async && !(p_override && p_a->is_async &&
+				p_b->return_type && p_b->return_type->form == TypeRef::Void)) {
+			return false;
+		}
 		if (p_a->parameters.count != p_b->parameters.count) {
 			return false;
 		}
@@ -82,7 +86,7 @@ class Rules {
 			if (!base || !base->symbol || !base->symbol->owner || base->symbol->owner->unit->is_builtin) {
 				continue;
 			}
-			if (!same_signature(function, base)) {
+			if (!same_signature(function, base, true)) {
 				p_class->unit->diagnostics.error(function->name_offset, same_message(function, base->symbol->owner));
 			}
 		}

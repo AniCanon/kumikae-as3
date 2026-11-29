@@ -68,6 +68,8 @@ struct Type {
 		Unknown, // Could not be worked out; an error has been reported, or the rule is not built yet.
 		Instance, // An object of a class or interface.
 		Vector, // Vector.<element>
+		Task, // element is the eventual value, void for a bare Task.
+		Stream, // element is produced by for each await.
 		Worker, // element is the input, second_element is the output.
 		Sequence, // Sequence.<element>, advanced by for each.
 		FixedArray, // []element

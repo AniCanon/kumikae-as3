@@ -19,6 +19,9 @@ const Type *Compilation::instance_type(Symbol *p_class) {
 	if (!p_class) {
 		return &unknown_;
 	}
+	if (p_class == task_) {
+		return task_type(&void_);
+	}
 	if (p_class == vector_) {
 		return vector_type(&any_);
 	}
@@ -32,6 +35,19 @@ const Type *Compilation::instance_type(Symbol *p_class) {
 	type->symbol = p_class;
 	instance_types_.emplace(p_class, type);
 	return type;
+}
+
+const Type *Compilation::task_type(const Type *p_value) {
+	return element_type(p_value, Type::Task, task_types_);
+}
+
+const Type *Compilation::stream_type(const Type *p_value) {
+	return element_type(p_value, Type::Stream, stream_types_);
+}
+
+const Type *Compilation::function_result(const FunctionDecl *p_function, const Type *p_element) {
+	const Type *declared = type_of(p_function->return_type, p_element);
+	return p_function->is_async && declared->kind != Type::Stream ? task_type(declared) : declared;
 }
 
 const Type *Compilation::worker_type(const Type *p_input, const Type *p_output) {
@@ -63,6 +79,11 @@ const Type *Compilation::element_type(const Type *p_element, Type::Kind p_kind, 
 	types_.emplace_back();
 	Type *type = &types_.back();
 	type->kind = p_kind;
+	if (p_kind == Type::Task) {
+		type->symbol = task_;
+	} else if (p_kind == Type::Stream) {
+		type->symbol = stream_;
+	}
 	type->element = p_element;
 	r_types.emplace(p_element, type);
 	return type;
@@ -120,6 +141,12 @@ const Type *Compilation::type_of(const TypeRef *p_type, const Type *p_element) {
 	}
 	if (p_type->form == TypeRef::Applied) {
 		const Type *element = type_of(p_type->argument, p_element);
+		if (p_type->symbol == task_) {
+			return task_type(element);
+		}
+		if (p_type->symbol == stream_) {
+			return stream_type(element);
+		}
 		if (p_type->symbol == worker_) {
 			return worker_type(element, type_of(p_type->second_argument));
 		}
@@ -132,6 +159,12 @@ const Type *Compilation::type_of(const TypeRef *p_type, const Type *p_element) {
 }
 
 Symbol *Compilation::builtin(std::string_view p_name) const {
+	if (p_name == "Task") {
+		return task_;
+	}
+	if (p_name == "Stream") {
+		return stream_;
+	}
 	if (p_name == "byte") {
 		return byte_;
 	}
@@ -163,6 +196,17 @@ std::string Compilation::type_name(const Type *p_type) const {
 				return prefix + std::string(p_type->symbol->name) + suffix;
 			case Type::FixedArray:
 				prefix += "[]";
+				break;
+			case Type::Task:
+				if (p_type->element->kind == Type::Void) {
+					return prefix + "Task" + suffix;
+				}
+				prefix += "Task.<";
+				suffix = ">" + suffix;
+				break;
+			case Type::Stream:
+				prefix += "Stream.<";
+				suffix = ">" + suffix;
 				break;
 			case Type::Worker:
 				return prefix + "Worker.<" + type_name(p_type->element) + ", " + type_name(p_type->second_element) + ">" + suffix;

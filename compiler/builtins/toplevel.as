@@ -117,6 +117,19 @@ package {
 		public native function valueOf():Int64;
 	}
 
+	/** Represents the eventual result of an async call. */
+	public final native class Task {
+		public static native function delay(seconds:Number):Task;
+		public static native function all(tasks:*):*;
+		public static native function any(tasks:*):*;
+		public static native function results(tasks:*):*;
+		public static native function run(work:Function, ...args):*;
+		public native function cancel():void;
+	}
+
+	/** Values produced on demand by an async generator. Written Stream.<T>. */
+	public final native class Stream {}
+
 	/** The values produced on demand by a synchronous generator. Written Sequence.<T>. */
 	public final native class Sequence {}
 

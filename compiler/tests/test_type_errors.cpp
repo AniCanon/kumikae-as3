@@ -92,6 +92,20 @@ static void test_sequences() {
 			{ UNRELATED("Sequence.<int>", "Sequence.<String>") });
 }
 
+static void test_async_functions() {
+	expect("package { public class Main implements Loader { public async function load():int { return 2; } "
+		   "public async function read():int { var t:Task.<int> = load(); return 1 + await t; } "
+		   "public async function idle():void { await Task.delay(0.5); } "
+		   "public function start():void { var task:Task = idle(); } } } interface Loader { async function load():int; }", {});
+	expect("package { public class Main { public async function bad():int { return /*!*/await \"no\"; } } }",
+			{ "await requires a Task or a Godot signal" });
+	expect("package { public class Main { public async function value():int { return /*!*/\"wrong\"; } } }",
+			{ UNRELATED("String", "int") });
+	expect("package { public class Main { public async function events():Stream.<int> { yield 1; await Task.delay(0); yield 2; } "
+		   "public async function read():void { for each await (var item:int in events()) { trace(item); } } } }", {});
+	expect("package { public class Main { var async:int; var await:int; function Task():void {} } }", {});
+}
+
 static void test_workers() {
 	const std::string head = "package { import kumikae.concurrent.Worker; public class Main { "
 			"function reply(id:uint, value:String):void {} function fail(id:uint, trace:String):void {} "
@@ -626,6 +640,7 @@ int main() {
 	test_conversions_accepted();
 	test_fixed_arrays();
 	test_sequences();
+	test_async_functions();
 	test_workers();
 	test_callback_signatures();
 	test_conversions_rejected();

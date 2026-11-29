@@ -213,6 +213,8 @@ const Type *Typer::compute(Expr *p_expression) {
 		case NodeKind::ObjectLit:
 		case NodeKind::VectorLit:
 			return literal_type(p_expression);
+		case NodeKind::Await:
+			return awaited(static_cast<Await *>(p_expression)->value, p_expression->offset);
 		case NodeKind::ThisExpr:
 			if (static_) {
 				return unknown_; // Reported by the names pass.

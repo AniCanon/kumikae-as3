@@ -55,7 +55,7 @@ static void add_match(const Compilation &p_compilation, const Context &p_from, S
 // a library's `Object` is the library's.
 Found Compilation::lookup_package_level(const Context &p_from, std::string_view p_name, bool p_applied_type) const {
 	Found found;
-	if (p_from.unit->is_builtin && (p_name == "float" || p_name == "byte")) {
+	if (p_from.unit->is_builtin && (p_name == "float" || p_name == "byte" || p_name == "Task")) {
 		found.first = builtin(p_name);
 		return found;
 	}
@@ -91,8 +91,10 @@ Found Compilation::lookup_package_level(const Context &p_from, std::string_view 
 		}
 	}
 	if (!found.first && !found.hidden && !found.suppressed) {
-		if (p_name == "float" || p_name == "byte") {
+		if (p_name == "float" || p_name == "byte" || p_name == "Task") {
 			found.first = builtin(p_name);
+		} else if (p_applied_type && p_name == "Stream") {
+			found.first = stream_;
 		} else if (p_applied_type && p_name == "Sequence") {
 			found.first = sequence_;
 		}
@@ -182,6 +184,9 @@ Symbol *Compilation::resolve_type(const Context &p_from, TypeRef *p_type) {
 		diagnostics.error(p_type->offset, quoted(shown) + " is not a type");
 		return nullptr;
 	}
+	if (found.first == stream_ && p_type->argument->form == TypeRef::Void) {
+		diagnostics.error(p_type->argument->offset, "a Stream element must have a value");
+	}
 	if (found.first == sequence_ && p_type->argument->form == TypeRef::Void) {
 		diagnostics.error(p_type->argument->offset, "a Sequence element must have a value");
 	}
@@ -193,7 +198,8 @@ Symbol *Compilation::resolve_type(const Context &p_from, TypeRef *p_type) {
 		diagnostics.error(p_type->second_argument->offset, quoted(shown) + " takes at most one type argument");
 		return nullptr;
 	}
-	if (p_type->form == TypeRef::Applied && found.first != worker_ && found.first != vector_ && found.first != sequence_) {
+	if (p_type->form == TypeRef::Applied && found.first != worker_ && found.first != vector_ && found.first != sequence_ &&
+			found.first != task_ && found.first != stream_) {
 		diagnostics.error(p_type->offset, "only Vector and Sequence take a type parameter");
 		return nullptr;
 	}

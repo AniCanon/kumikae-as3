@@ -147,7 +147,11 @@ auto Typer::fits(const Type *p_from, const Type *p_to) const -> Typer::Fit {
 	if (p_to->kind == Type::ClassObject || p_to->kind == Type::Null) {
 		return Fit::Yes; // Not a type that can be written.
 	}
-	if (p_from->kind == Type::Worker || p_to->kind == Type::Worker ||
+	if (p_from->kind == Type::Task && p_to->kind == Type::Task && p_to->element->kind == Type::Void) {
+		return Fit::Yes; // A non-generic Task can be awaited without consuming its result.
+	}
+	if (p_from->kind == Type::Task || p_to->kind == Type::Task || p_from->kind == Type::Stream || p_to->kind == Type::Stream ||
+			p_from->kind == Type::Worker || p_to->kind == Type::Worker ||
 			p_from->kind == Type::Sequence || p_to->kind == Type::Sequence) {
 		return p_from == object_ ? Fit::Cast : Fit::No; // The same instantiation matched above.
 	}

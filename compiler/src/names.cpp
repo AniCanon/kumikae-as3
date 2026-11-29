@@ -380,6 +380,14 @@ void Compilation::declare_package_level(Unit &p_unit, Symbol *p_symbol, bool p_i
 	if (p_unit.is_builtin && p_unit.package->name == "kumikae.concurrent" && p_symbol->name == "Worker") {
 		worker_ = p_symbol;
 	}
+	if (p_unit.is_builtin && p_symbol->name == "Task") {
+		task_ = p_symbol;
+		return;
+	}
+	if (p_unit.is_builtin && p_symbol->name == "Stream") {
+		stream_ = p_symbol;
+		return;
+	}
 	if (p_unit.is_builtin && p_symbol->name == "Sequence") {
 		sequence_ = p_symbol;
 		return;

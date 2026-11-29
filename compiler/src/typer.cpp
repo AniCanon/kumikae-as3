@@ -50,6 +50,12 @@ void Typer::loop_statement(Stmt *p_statement) {
 void Typer::for_in(ForIn *p_loop) {
 	expression(p_loop->target);
 	const Type *collection = expression(p_loop->collection);
+	if (collection && p_loop->awaited && collection->kind != Type::Stream && collection->kind != Type::Unknown) {
+		error(p_loop->collection->offset, "'for each await' requires a Stream or a Godot signal");
+	}
+	if (collection && collection->kind == Type::Stream && !p_loop->awaited) {
+		error(p_loop->collection->offset, "iterate a Stream with 'for each await'");
+	}
 	if (collection && collection->kind == Type::Sequence && !p_loop->each) {
 		error(p_loop->collection->offset, "iterate a Sequence with 'for each'");
 	}
@@ -59,7 +65,7 @@ void Typer::for_in(ForIn *p_loop) {
 		const Type *variable = p_loop->declaration && p_loop->declaration->declarators.count == 1
 				? compilation_.type_of(p_loop->declaration->declarators[0].type)
 				: p_loop->target ? p_loop->target->type : nullptr;
-		if (collection->kind == Type::Sequence || (collection->vector_or_fixed_array() &&
+		if (collection->kind == Type::Sequence || (p_loop->awaited && collection->kind == Type::Stream) || (collection->vector_or_fixed_array() &&
 				(collection->contains_fixed_array_or_sequence() || (variable && variable->contains_fixed_array_or_sequence())))) {
 			p_loop->element = collection->element;
 		} else if (rules && rules->element && !rules->keyed && rules->element->kind != Type::Any) {
@@ -128,7 +134,7 @@ void Typer::statement(Stmt *p_statement) {
 			Expr *value = static_cast<Yield *>(p_statement)->value;
 			shown(value);
 			const Type *result = compilation_.type_of(current_->return_type);
-			if (result->kind == Type::Sequence) {
+			if (result->kind == Type::Sequence || result->kind == Type::Stream) {
 				store(value, result->element, true);
 			}
 		} break;

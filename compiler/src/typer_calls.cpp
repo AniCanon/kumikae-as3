@@ -131,7 +131,7 @@ const Type *Typer::call(Call *p_call) {
 						  symbol->kind == SymbolKind::LocalFunction)) {
 		FunctionDecl *function = static_cast<FunctionDecl *>(symbol->node);
 		arguments(function, symbol->name, p_call->arguments, name_offset(callee), element);
-		return compilation_.type_of(function->return_type, element);
+		return compilation_.function_result(function, element);
 	}
 	switch (type->kind) {
 		case Type::Callback:

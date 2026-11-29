@@ -241,6 +241,7 @@ class Typer {
 	void statement(Stmt *p_statement);
 
 	void returned(Return *p_return);
+	const Type *awaited(Expr *p_value, uint32_t p_offset);
 	void check_worker(New *p_new, const Type *p_worker);
 
 	void infer_storage(Block *p_body);

@@ -129,6 +129,8 @@ class Compilation {
 	Symbol *object_ = nullptr;
 	Symbol *vector_ = nullptr;
 	Symbol *worker_ = nullptr;
+	Symbol *task_ = nullptr;
+	Symbol *stream_ = nullptr;
 	Symbol *sequence_ = nullptr; // Offered only in an unqualified, applied type annotation.
 	Symbol *byte_ = nullptr;
 	Symbol *float_ = nullptr; // Offered only after ordinary AS3 lookup finds nothing.
@@ -146,6 +148,8 @@ class Compilation {
 	using ElementTypes = std::unordered_map<const Type *, const Type *>;
 	const Type *element_type(const Type *p_element, Type::Kind p_kind, ElementTypes &r_types);
 	std::unordered_map<const Type *, ElementTypes> worker_types_;
+	ElementTypes task_types_;
+	ElementTypes stream_types_;
 	ElementTypes sequence_types_;
 	ElementTypes vector_types_;
 	ElementTypes fixed_array_types_;
@@ -255,6 +259,9 @@ public:
 	const Type *unknown_type() const { return &unknown_; }
 	const Type *instance_type(Symbol *p_class); // Vector.<*> for the Vector class itself.
 	const Type *callback_type(std::vector<const Type *> p_parameters, const Type *p_result);
+	const Type *task_type(const Type *p_value);
+	const Type *stream_type(const Type *p_value);
+	const Type *function_result(const FunctionDecl *p_function, const Type *p_element = nullptr);
 	const Type *worker_type(const Type *p_input, const Type *p_output);
 	const Type *vector_type(const Type *p_element, bool p_fixed_array = false);
 	const Type *class_object_type(const Type *p_instance);
