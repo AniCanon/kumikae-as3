@@ -9,7 +9,7 @@ namespace {
 
 using frames::Code;
 using Awaits = std::vector<std::pair<uint32_t, uint32_t>>;
-constexpr uint32_t STATE = async_protocol::ERROR + 1;
+constexpr uint32_t STATE = async_protocol::COMPLETION_ORDER + 1;
 constexpr uint32_t SAVED = STATE + 1;
 
 // The await expression stays in its original try. Both a synchronous result and a resumed one run the

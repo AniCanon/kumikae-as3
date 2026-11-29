@@ -31,7 +31,7 @@ uint32_t Tasks::base(const Type *p_task) {
 	if (is_engine(kind) && value->symbol) {
 		result.engine_type = godot_name(value->symbol->name, {}).value_or("");
 	}
-	task.fields = { { "$status", Kind::I32 }, std::move(result), { "$error", Kind::Any } };
+	task.fields = { { "$status", Kind::I32 }, std::move(result), { "$error", Kind::Any }, { "$completedAt", Kind::I64 } };
 	const uint32_t index = static_cast<uint32_t>(l_.module_.classes.size());
 	l_.task_classes_[p_task] = index;
 	Function resume;
@@ -61,6 +61,14 @@ std::optional<uint32_t> Tasks::call(Call *p_call) {
 		return 0;
 	}
 	const Symbol *owner = l_.callee_symbol(member->object);
+	if (member->name == "results" && owner && owner->unit && owner->unit->is_builtin && owner->name == "Task" &&
+			p_call->arguments.count == 1 && p_call->type->kind == Type::Stream) {
+		const uint32_t tasks = l_.expression(p_call->arguments[0], Kind::Obj);
+		const uint32_t stream = l_.reg(Kind::Obj);
+		l_.emit(Op::New, at, stream, Streams(l_).buffered(p_call->type));
+		l_.emit(Op::StreamResults, at, stream, tasks);
+		return stream;
+	}
 	if ((member->name != "delay" && member->name != "all" && member->name != "any") ||
 			p_call->arguments.count != 1 || !owner || !owner->unit || !owner->unit->is_builtin ||
 			owner->name != "Task" || p_call->type->kind != Type::Task) {

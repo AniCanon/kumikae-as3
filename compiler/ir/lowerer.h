@@ -49,6 +49,7 @@ class Lowerer {
 
 	std::unordered_map<const Symbol *, uint32_t> classes_;
 	std::unordered_map<const Type *, uint32_t> stream_classes_;
+	std::unordered_map<const Type *, uint32_t> buffered_stream_classes_;
 	std::unordered_map<const Type *, uint32_t> task_classes_;
 	std::unordered_map<const Type *, uint32_t> sequence_classes_;
 	std::unordered_map<const Type *, uint32_t> vector_classes_; // The class made for each Vector.<T> met.

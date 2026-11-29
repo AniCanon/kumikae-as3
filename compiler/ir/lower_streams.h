@@ -16,6 +16,7 @@ public:
 	static constexpr uint32_t ADVANCE = 0;
 	static constexpr uint32_t CLOSE = 1;
 	uint32_t base(const Type *p_stream);
+	uint32_t buffered(const Type *p_stream);
 	void finish(FunctionDecl *p_decl);
 };
 
