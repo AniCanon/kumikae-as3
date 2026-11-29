@@ -70,6 +70,7 @@ package game {
 |---|---|
 | **The whole Godot API, typed** | All 1,036 Godot classes are available under AS3 names and checked at compile time, including arithmetic on `Vector2` and the other math types. |
 | **The AS3 language** | Classes, interfaces, closures, `Array`, `Vector.<T>`, `Dictionary`, `try`/`catch`, `RegExp`, `Date`, `JSON`, and AS3's runtime errors with stack traces. |
+| **Async and background work** | Await Godot signals, iterate typed streams, and send typed messages to persistent workers on desktop and Web. [AS3 syntax and examples](docs/language.md#async-functions-and-streams). |
 | **Hot reload** | Save a script while the game runs and the game takes the new code and keeps its state. On desktop and in the iOS Simulator. [How it works](docs/hot-reload.md). |
 | **Native speed** | The same scripts compile to native code, level with or ahead of Godot C# on the ten macOS frame benchmarks. [The numbers and the techniques](docs/performance.md). |
 | **Editor support** | Syntax highlighting and completion in [Godot's Script editor](docs/godot.md#edit-scripts-in-godot). [Rider](editors/jetbrains/README.md) and [VS Code](editors/vscode/README.md) also use the language server for live errors, navigation and hover. Rider adds run configurations, scene editors, device panels and a test runner. |

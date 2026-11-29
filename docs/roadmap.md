@@ -27,6 +27,9 @@ state of the project changes.
 
 ### The language at run time
 
+- **Async functions and generators** support typed tasks, sequences and streams. Waiting tasks report AS3 source locations across suspension, cancellation and worker failure. [Language guide](language.md#async-functions-and-streams).
+- **Background jobs and persistent workers** run on native Godot threads and independent browser workers. A typed worker receives each request in its `onMessage` method. [Worker API and examples](standard-library.md#keep-a-worker-alive).
+
 - **Fixed-length typed arrays.** `[]T` supports allocation by length, list initialization, indexed reads and writes, and nominal runtime type checks.
 
 - **Typed callbacks** such as `(int)=>int` check scalar signatures and script-class parameters and carry arguments and results in their declared register kinds.
