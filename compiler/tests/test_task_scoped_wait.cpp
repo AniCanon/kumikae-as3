@@ -1,4 +1,5 @@
 #include "check.h"
+#include "generate.h"
 #include "interpreter.h"
 #include "ir_binary.h"
 #include "lower.h"
@@ -50,6 +51,12 @@ int main() {
 		}
 	}
 	CHECK(scoped > 0);
+	const auto native = backend_cpp::generate(module);
+	bool direct_read = false;
+	for (const auto &file : native.files) {
+		if (file.text.find("ready_task_read(c,") != std::string::npos) direct_read = true;
+	}
+	CHECK(direct_read);
 	const auto bytes = ir::write_binary(module);
 	ir::Module loaded;
 	CHECK(!ir::read_binary(bytes.data(), bytes.size(), &loaded));

@@ -2,6 +2,8 @@
 #include "function_writer.h"
 
 #include "names.h"
+#include "async_protocol.h"
+#include "source_function.h"
 
 #include <algorithm>
 
@@ -87,6 +89,18 @@ std::string FunctionWriter::still_declared() const {
 bool FunctionWriter::object(const Instruction &p_in) {
 	const auto field = [&](uint32_t p_object, uint32_t p_field, Kind p_kind) { return field_of(p_object, p_field, p_kind); };
 	switch (p_in.op) {
+		case Op::TaskRead: {
+			if (p_in.b != 0 || p_in.c == NONE || !ir::async_resume(function_.name) || function_.parameter_classes.empty()) return false;
+			const uint32_t frame = function_.parameter_classes.front();
+			if (frame >= module_.classes.size() || module_.classes[frame].fields.size() <= ir::async_protocol::COMPLETION_ORDER) return false;
+			const Kind result = p_in.a == NONE ? Kind::Void : kind(p_in.a);
+			if (ir::is_engine(result)) return false;
+			line("if (KAS3_LIKELY(ready_task_read(c, r0, " + reg(p_in.c) + ", " + std::to_string(static_cast<uint8_t>(result)) + "))) {");
+			if (p_in.a != NONE) share(p_in.a, field(p_in.c, ir::async_protocol::RESULT, result));
+			line("} else");
+			by_thunk(p_in);
+			return true;
+		}
 		case Op::Move:
 			if (p_in.a == p_in.b) { // A register moved to itself is nothing, and C++ warns of it.
 				return true;
