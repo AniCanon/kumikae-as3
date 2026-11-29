@@ -287,3 +287,27 @@ The median of the process medians was **50.251 ms** with the interpreted worker 
 `9ab9bb0a` and **1.667 ms** with the native handler. The respective process medians ranged
 from 41.925 to 52.725 ms and from 1.521 to 1.846 ms. All batches produced the same checksum.
 These times cover the desktop mixer workload and its message delivery.
+
+
+## Stored results and interface dispatch
+
+`MaterializedTasks.as` keeps 64 completed tasks in a vector and reads them in reverse order.
+Across 200,000 calls, every process must print 6,500,000. A pre-existing completed task from a
+six-argument sum retained its result of 21 and its completion order through a reload into the
+new compiler’s layout. On Apple silicon the macOS allocator reported 128 bytes for the original
+object and 80 bytes for its migrated copy. Those sizes describe that particular function.
+
+On an Apple M5 Pro, whole-process medians for `9ab9bb0a` and `6db5f071` were 66.94 and
+53.19 ms in the interpreter and 26.88 and 25.09 ms for generated AS3. Each number is the
+median of 16 process runs after two warmup pairs. Build order alternated, and every checksum
+was checked. The native ranges overlapped.
+
+`AwaitDispatch.as` calls scalar and occasionally suspended implementations through an interface,
+400,000 calls in total. All 11 paired processes per mode printed 51,587,712. Native medians
+were 68.41 and 25.73 ms, and interpreter medians were 129.99 and 57.25 ms.
+Run the native comparison from the repository root.
+
+```sh
+python3 compiler/tests/bench/run_native_bench.py compiler/build --against /path/to/baseline/build --only MaterializedTasks.as --runs 16
+python3 compiler/tests/bench/run_native_bench.py compiler/build --against /path/to/baseline/build --only AwaitDispatch.as --runs 11
+```

@@ -38,6 +38,30 @@ interpreted and generated AS3 callers, compare both with C# in the same release 
 report the process memory used by 50,000 waiting listeners. The Web frame benchmark measures
 the longest gap between game frames while a dedicated worker generates terrain. [Measurements and commands](../compiler/tests/bench/concurrency/README.md).
 
+A stored Task has an identity that AS3 code can compare. A function that returns a scalar by simple
+arithmetic can settle that Task in the generated function without retaining its arguments. This separates the
+lifetime of the result from the lifetime of the instruction that computes it. Escape analysis gives
+a way to prove which objects stay within a call. Kotlin’s coroutine calling
+convention also allows a synchronous result to return directly. [Choi et al., *Escape Analysis for Java*](https://faculty.cc.gatech.edu/~harrold/6340/cs6340_fall2009/Readings/choi99escape.pdf).
+[Kotlin coroutine specification](https://kotlinlang.org/spec/asynchronous-programming-with-coroutines.html#continuation-passing-style).
+
+At a directly awaited interface call, the compiler can specialize the call when every permitted
+receiver leads to the same implementation. The proof includes classes Godot can construct from a
+scene. Reload checks the new module’s dispatch tables. [Dean, Grove and Chambers, *Optimization
+of Object-Oriented Programs Using Static Class Hierarchy Analysis*](https://dada.cs.washington.edu/research/tr/1994/12/UW-CSE-94-12-01.pdf).
+
+A persistent worker owns its handler whether it executes native instructions or AS3 bytecode.
+Messages cross heaps as snapshots, preserving aliases within a message. This keeps isolation
+independent of the compiler’s choice of executor. Kilim studies a related ownership discipline for
+messages between actors. [Srinivasan and Mycroft, *Kilim: Isolation-Typed Actors for Java*](https://www.cl.cam.ac.uk/~am21/papers/ecoop08.pdf).
+
+On the Web, a cross-origin-isolated page can share the four bytes of an `AtomicInt` between
+workers and still keep their Wasm heaps private. A synchronous `Parallel.each` must finish
+its writes before the next AS3 statement runs. Browser windows cannot block in an atomic wait,
+so the independent-worker export runs this loop locally. Use `Task.run` and `await Task.all(...)`
+when the next step can wait for worker replies. [ECMAScript atomics](https://tc39.es/ecma262/multipage/structured-data.html#sec-atomics-object).
+[Emscripten on browser main-thread blocking](https://emscripten.org/docs/porting/pthreads.html#blocking-on-the-main-browser-thread).
+
 ### Measure it yourself
 
 The benchmarks are in [`compiler/tests/bench/languages/`](../compiler/tests/bench/languages). You need a

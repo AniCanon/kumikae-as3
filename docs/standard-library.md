@@ -68,7 +68,7 @@ and `GodotDictionary`. Their declarations and calling conventions are in [Using 
 
 ### Keep a worker alive
 
-A `Worker.<Input,Output>` creates one instance of your handler in its own interpreter. Declare an
+A `Worker.<Input,Output>` constructs one handler in a private execution context. Declare an
 interface with a public `onMessage(value:Input):Output` method and implement it in a class that
 can be constructed without arguments. The runtime calls that method once for each message, in order.
 

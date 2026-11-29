@@ -11,7 +11,7 @@ from its synchronous path gives the caller the typed result. Before entering a p
 registering a scoped child or waiting, it allocates the Task, saves only the live registers and
 continues at that instruction. An uncaught synchronous error becomes a failed Task so the caller's
 await checks cancellation and preserves the AS3 error trace. Godot-owned instance methods,
-virtual calls, explicitly stored tasks, optional/rest arguments and untyped or engine results use
+calls with several possible targets, explicitly stored tasks, optional/rest arguments and untyped or engine results use
 the ordinary factory. Each exposed Task has its own identity.
 
 For a numeric or Boolean leaf that returns a constant, a parameter or simple arithmetic, the
@@ -19,6 +19,25 @@ factory evaluates the result directly from its arguments. The returned Task reco
 and its completion order. It has no argument spills and shares the base Task’s empty resume
 method. This also applies when a caller invokes an override, stores the Task in a field, awaits
 it repeatedly or passes it to a group. Its named class and result survive hot reload.
+
+A directly awaited typed method can use the same scalar or stack-first entry as a private method when
+its implementation is known. A direct construction or a local with exactly one construction and no
+other write gives an exact receiver. For other typed receivers, the lowerer checks the class or
+interface dispatch slot on every assignable concrete script class in the module, including classes
+that only a scene or a dynamic `Class` value might construct. A differing slot target keeps normal
+dispatch. Arguments are evaluated before a null receiver throws, and a materialized Task keeps its
+ordinary virtual call.
+
+These proofs last for one module. A hot reload rebuilds all dispatch tables and selects the entry
+again. A new override can change the caller's suspension layout, which changes the frame fingerprint
+checked when migrating a pending task. A native library must match the module fingerprint before
+Godot can load it.
+
+
+The receiver-set rule follows [Dean, Grove and Chambers' class hierarchy analysis](https://dada.cs.washington.edu/research/tr/1994/12/UW-CSE-94-12-01.pdf).
+[Bacon and Sweeney's rapid type analysis](https://se421-fall2018.github.io/resources/readings/Bacon96Fast.pdf)
+can narrow that set using reachable allocation sites. Godot can instantiate script classes from scenes
+and host callbacks, so Kumikae includes all classes declared in the loaded module.
 
 **Depends on:** `src/` only. It includes no Godot header and nothing from `vm/`.
 
@@ -114,22 +133,3 @@ Its lowering goes in the `lower_*.cpp` that owns that kind of code.
 
 `test_ir`, `test_ir_binary`, `test_constructors`, `test_vm`, and the `programs` group, which runs every program in
 `tests/run/`.
-
-A directly awaited typed method can use the same scalar or stack-first entry as a private method when
-its implementation is known. A direct construction or a local with exactly one construction and no
-other write gives an exact receiver. For other typed receivers, the lowerer checks the class or
-interface dispatch slot on every assignable concrete script class in the module, including classes
-that only a scene or a dynamic `Class` value might construct. A differing slot target keeps normal
-dispatch. Arguments are evaluated before a null receiver throws, and a materialized Task keeps its
-ordinary virtual call.
-
-These proofs last for one module. A hot reload rebuilds all dispatch tables and selects the entry
-again. A new override can change the caller's suspension layout, which changes the frame fingerprint
-checked when migrating a pending task. A native library must match the module fingerprint before
-Godot can load it.
-
-
-The receiver-set rule follows [Dean, Grove and Chambers' class hierarchy analysis](https://dada.cs.washington.edu/research/tr/1994/12/UW-CSE-94-12-01.pdf).
-[Bacon and Sweeney's rapid type analysis](https://se421-fall2018.github.io/resources/readings/Bacon96Fast.pdf)
-can narrow that set using reachable allocation sites. Godot can instantiate script classes from scenes
-and host callbacks, so Kumikae includes all classes declared in the loaded module.
