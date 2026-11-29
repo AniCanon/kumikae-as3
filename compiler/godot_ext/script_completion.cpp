@@ -202,12 +202,12 @@ CompletionRange editor_word(std::string_view p_source, uint32_t p_caret) {
 	return word;
 }
 
-std::optional<String> declaration_text(const Completion &p_item, const std::optional<CompletionRange> &p_word,
+std::optional<String> word_edit_text(const Completion &p_item, const std::optional<CompletionRange> &p_word,
 		std::string_view p_source) {
-	if (!p_word || (p_item.kind != SymbolKind::Method && p_item.kind != SymbolKind::Property)) return std::nullopt;
+	if (!p_word) return std::nullopt;
 	const auto &edit = *p_item.edit;
 	if (edit.begin > p_word->begin || edit.end != p_word->end) return std::nullopt;
-	// Keep declarations such as 'public function' that are already present. CodeEdit can only replace its word.
+	// CodeEdit can only replace its word. Any earlier part of the compiler's edit must already match.
 	const auto preserved = p_source.substr(edit.begin, p_word->begin - edit.begin);
 	std::string_view insert = edit.text;
 	if (insert.substr(0, preserved.size()) != preserved) return std::nullopt;
@@ -226,7 +226,7 @@ Array editor_options(const CompletionResult &p_result, const std::optional<Compl
 	for (const Completion &item : p_result.items) {
 		if (item.additional_edit) continue;
 		const String name = String::utf8(item.name.c_str());
-		const auto insert = item.edit && !item.is_keyword ? declaration_text(item, p_word, p_source) : std::optional{ name };
+		const auto insert = item.edit && !item.is_keyword ? word_edit_text(item, p_word, p_source) : std::optional{ name };
 		if (!insert) continue;
 		Dictionary option;
 		option["kind"] = option_kind(item);

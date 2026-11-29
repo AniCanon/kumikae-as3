@@ -31,6 +31,10 @@ Open an existing `.as` file from Godot's **FileSystem** panel to edit it in the 
 Godot colors ActionScript syntax and suggests keywords, locals, types and members as you type.
 Completion uses unsaved text in open ActionScript tabs and the project's saved scripts.
 Use **Edit → Completion Query** to request suggestions by hand.
+In a type annotation, accepting `Task.<T>`, `Sequence`, `Stream` or an imported `Worker` inserts
+the type arguments. For example, completing `Wor` gives `Worker.<int,int>`. Edit the two types
+to match the handler's input and output.
+
 For a class that implements a worker handler interface, type `public function onM` and accept
 `onMessage`. Godot inserts the interface's parameter and return types and an indented method body.
 You can also start with `onM` to insert the whole declaration. Use a single caret with no selection.

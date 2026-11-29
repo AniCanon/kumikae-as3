@@ -55,9 +55,9 @@ ordinary AS3 field or local with the same spelling keeps its identifier color.
 Completion uses a separate incremental compilation with open editor buffers overlaid on the project's
 saved sources. It reads files through Godot. Saving or a filesystem change marks the saved sources for
 refresh on the editor thread.
-The editor turns compiler candidates into Godot's insertions at the caret. For an interface or override
-stub it checks the word CodeEdit replaces, preserves any matching text before it, and lets CodeEdit
-merge a matching suffix after the caret. It offers declaration edits for a single caret with no selection.
+The editor turns compiler candidates into Godot's insertions at the caret. For generic type arguments and
+interface or override stubs it checks the word CodeEdit replaces, preserves any matching text before it, and lets CodeEdit
+merge a matching suffix after the caret. It offers these edits for a single caret with no selection.
 Candidates that require a separate edit to the imports or existing modifiers need an LSP editor.
 
 - **One program for each project.** Every `.as` file under the project is compiled together when the first

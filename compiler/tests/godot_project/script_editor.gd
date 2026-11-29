@@ -56,6 +56,21 @@ func check_concurrency(code: CodeEdit, highlighter: SyntaxHighlighter, keyword: 
 	ask(code, 12, code.get_line(12).length())
 	check(has_completion(code, "run", CodeEdit.KIND_FUNCTION), "Task completion offers run")
 
+func check_concurrent_types(code: CodeEdit) -> void:
+	var source := "package {\nimport kumikae.concurrent.Worker;\npublic class Player {\n\tprivate var value:%s;\n}\n}"
+	for entry in [["Wor", "Worker", "Worker.<int,int>"], ["Ta", "Task.<T>", "Task.<int>"],
+			["St", "Stream", "Stream.<*>"], ["Seq", "Sequence", "Sequence.<*>"]]:
+		code.text = source % entry[0]
+		ask(code, 3, code.get_line(3).find(";"))
+		if has_completion(code, entry[1], CodeEdit.KIND_CLASS):
+			code.confirm_code_completion()
+			check(code.text == source % entry[2], "inserting %s supplies its type arguments" % entry[1])
+		else:
+			check(false, "generic type completion offers %s" % entry[1])
+	code.text = source.replace("import kumikae.concurrent.Worker;", "") % "Wor"
+	ask(code, 3, code.get_line(3).find(";"))
+	check(not has_completion(code, "Worker", CodeEdit.KIND_CLASS), "a completion needing a separate import is filtered")
+
 func check_handler_stub(code: CodeEdit) -> void:
 	var template := "package { /* 🎮 */\n\tpublic class Player implements Handler {\n\t\t%s\n\t}\n}\n" \
 		+ "interface Handler { function onMessage(value:int):String; }"
@@ -182,6 +197,7 @@ func run() -> void:
 
 	check_concurrency(code, highlighter, keyword)
 	check_handler_stub(code)
+	check_concurrent_types(code)
 	code.text = script.source_code + "// saved from the Script editor\n"
 	scripts.save_all_scripts()
 	check(FileAccess.get_file_as_string(script.resource_path).ends_with("// saved from the Script editor\n"),
