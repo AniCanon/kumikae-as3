@@ -328,6 +328,14 @@ check("statics.gd: a call from a worker thread is refused and says so",
 check("statics.gd: no AS3 error", "Error #" not in output and "does not run" not in output and "Godot has no" not in output,
       output[-900:])
 
+# A persistent worker delivers replies in the language frame, including after an earlier message threw.
+run = subprocess.run([godot, "--headless", "--path", project, "--max-fps", "120", "res://worker_mailbox.tscn"],
+                     capture_output=True, text=True, timeout=30)
+output = run.stdout + run.stderr
+check("typed worker error recovery, transfer and close", run.returncode == 0 and
+      "WORKER_MAILBOX ok=true failed_id=1 reply_id=2 failures=1 replies=1 copy=true closed=true source=true" in output,
+      output[-1500:])
+
 # A script reached from Godot's worker threads: what would run AS3 there is refused, and said so; what Godot
 # frees there is freed on the main thread.
 output = compare("threads.gd", [
