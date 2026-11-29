@@ -1,4 +1,5 @@
 #include "lower_task_frames.h"
+#include "lower_task_start.h"
 #include "async_protocol.h"
 #include "lower_frame_code.h"
 
@@ -16,7 +17,8 @@ constexpr uint32_t SAVED = STATE + 1;
 
 // The await expression stays in its original try. Both a synchronous result and a resumed one run the
 // same TaskRead, so a failed child or an explicit cancellation throws exactly where the source awaited.
-void body(Code &code, const Function &p_original, const Awaits &p_awaits, const SequenceSpills &p_spills) {
+void body(Code &code, const Function &p_original, const Awaits &p_awaits, const SequenceSpills &p_spills,
+		const std::vector<uint32_t> &p_entries) {
 	const uint32_t state = code.reg(Kind::I32);
 	const uint32_t test = code.reg(Kind::I32);
 	const uint32_t more = code.reg(Kind::Bool);
@@ -78,19 +80,25 @@ void body(Code &code, const Function &p_original, const Awaits &p_awaits, const 
 		code.emit(Op::Jump, p_awaits[i].second + 1);
 		code.fn.code[next].b = code.pc();
 	}
+	for (uint32_t i = 0; i < p_entries.size(); ++i) {
+		const uint32_t next = frames::none_again(code, state, test, more, static_cast<uint32_t>(p_awaits.size()) + 1 + i);
+		code.emit(Op::Jump, p_entries[i] + 1);
+		code.fn.code[next].b = code.pc();
+	}
 	code.emit(Op::Jump, done);
 }
 
 } // namespace
 
-void make_task_frame(Module &p_module, uint32_t p_function, uint32_t p_base, const Awaits &p_awaits, std::string_view p_source) {
+void make_task_frame(Module &p_module, uint32_t p_function, uint32_t p_base, const Awaits &p_awaits, std::string_view p_source, uint32_t p_start) {
 	Function original = std::move(p_module.functions[p_function]);
 	std::map<uint32_t, uint32_t> payloads;
 	for (const auto &in : original.code) {
 		if (in.op == Op::TaskSignalWait) payloads.emplace(in.c, 0);
 	}
-	const auto spills = sequence_spills(original, p_awaits, SAVED + !payloads.empty());
-	Class frame = frames::layout(p_module, original, p_base, spills, p_source, "$task:");
+	const auto plan = p_start != NONE ? task_promotion_points(original) : TaskStart{};
+	const auto spills = sequence_spills(original, p_awaits, SAVED + !payloads.empty(), {}, plan.entries);
+	Class frame = frames::layout(p_module, original, p_base, spills, p_source, "$task:", p_start != NONE);
 	if (!payloads.empty()) {
 		frame.fields.insert(frame.fields.begin() + SAVED, { "$signalIndex", Kind::U32 });
 		for (auto &[descriptor, slot] : payloads) {
@@ -119,11 +127,14 @@ void make_task_frame(Module &p_module, uint32_t p_function, uint32_t p_base, con
 		}
 	}
 	Code code{ resume, original.position };
-	body(code, original, p_awaits, spills);
+	body(code, original, p_awaits, spills, plan.entries);
 	frame.methods = { target };
 	p_module.functions.push_back(std::move(resume));
 	const bool owned = !original.is_static && original.owner != NONE && !p_module.classes[original.owner].native_base.empty();
 	p_module.functions[p_function] = frames::factory(original, index, spills, target, owned);
+	if (p_start != NONE) {
+		p_module.functions[p_start] = task_start(original, frame, index, target, static_cast<uint32_t>(p_awaits.size()) + 1, plan, spills);
+	}
 	p_module.classes.push_back(std::move(frame));
 }
 

@@ -160,3 +160,14 @@ process medians for 2,000 listeners fell from 1,766 to 1,377 µs in the interpre
 memory fell from 47,392 to 35,552 KiB in the interpreter and from 47,520 to 35,584 KiB in
 native AS3. Quiet-frame medians were 24 and 29 µs in the interpreter and 24 µs in both native
 builds.
+
+## Stack-first direct awaits
+
+`StackFirst.as` directly awaits a private function 200,000 times. The function computes a local
+before a conditional timer, suspends on 98 calls and returns a checksum of 26,193,856. The
+standalone native benchmark runner above includes it alongside the virtual-call frame reuse case.
+
+Against the direct-signal build at `f0a70a7b`, two warmups and twelve alternating release
+processes per version on the same Apple M5 Pro gave **37.39 to 5.30 ms** for generated native
+AS3 and **49.36 to 27.16 ms** for interpreted AS3. These are whole-process medians. The native
+ranges were 36.01–54.66 ms before and 3.84–7.39 ms after. Both modes verified the checksum.

@@ -106,17 +106,11 @@ uint32_t Tasks::await(Expr *p_operand, const Type *p_result, uint32_t p_position
 			auto found = l_.ready_bodies_.find(static_cast<FunctionDecl *>(symbol->node));
 			if (found != l_.ready_bodies_.end()) {
 				const uint32_t result = Calls(l_).script_call(call, symbol, found->second, p_result);
-				// The frame transform resolves this field to the running task. Only a requested cancellation
-				// enters the scheduler. The ordinary await stays a load and branch in generated code.
-				const uint32_t flag = l_.reg(Kind::I64);
-				const uint32_t cancel = l_.reg(Kind::Bool);
-				l_.emit(Op::GetField, p_position, flag, result, NONE);
-				l_.emit(Op::I64ToBool, p_position, cancel, flag);
-				const uint32_t ready = l_.emit(Op::JumpIfNot, p_position, cancel);
-				l_.emit(Op::TaskRead, p_position, NONE, result, NONE);
-				l_.patch(ready, l_.here());
+				check_cancel(result, p_position);
 				return result;
 			}
+			const auto start = l_.start_bodies_.find(static_cast<FunctionDecl *>(symbol->node));
+			if (start != l_.start_bodies_.end()) return await_start(call, symbol, start->second, p_result, p_position);
 		}
 	}
 	if (signal) {
@@ -184,7 +178,9 @@ void Tasks::finish(FunctionDecl *p_decl) {
 	}
 	const uint32_t klass = base(l_.compilation_.task_type(l_.result_type_));
 	const std::string_view source = l_.unit_->source.text();
-	make_task_frame(l_.module_, l_.function_index_, klass, l_.awaits_, source.substr(p_decl->offset, p_decl->end - p_decl->offset));
+	const auto start = l_.start_bodies_.find(p_decl);
+	make_task_frame(l_.module_, l_.function_index_, klass, l_.awaits_, source.substr(p_decl->offset, p_decl->end - p_decl->offset),
+			start == l_.start_bodies_.end() ? NONE : start->second);
 }
 
 } // namespace ir

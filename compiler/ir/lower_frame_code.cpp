@@ -92,7 +92,7 @@ uint32_t none_again(Code &p_code, uint32_t p_state, uint32_t p_test, uint32_t p_
 }
 
 Class layout(const Module &p_module, const Function &source, uint32_t p_base, const SequenceSpills &spills,
-		std::string_view p_source, std::string_view p_prefix) {
+		std::string_view p_source, std::string_view p_prefix, bool p_stack_start) {
 	// A changed suspension layout must not remap a live frame onto unrelated registers during hot reload.
 	uint64_t digest = 14695981039346656037ull;
 	const auto hash = [&](std::string_view text) {
@@ -101,6 +101,7 @@ Class layout(const Module &p_module, const Function &source, uint32_t p_base, co
 		}
 	};
 	hash(p_source);
+	if (p_stack_start) hash("stack-start-v1");
 	hash(print(p_module, source));
 	for (Kind kind : source.registers) {
 		hash(kind_name(kind));

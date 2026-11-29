@@ -9,6 +9,9 @@ namespace ir {
 class Tasks {
 	Lowerer &l_;
 	void mark_child(Expr *p_expr);
+	void check_cancel(uint32_t p_marker, uint32_t p_position);
+	uint32_t await_start(Call *p_call, Symbol *p_symbol, uint32_t p_start, const Type *p_result, uint32_t p_position);
+	bool can_start(FunctionDecl *p_decl, Symbol *p_symbol) const;
 
 public:
 	explicit Tasks(Lowerer &p_lowerer) : l_(p_lowerer) {}

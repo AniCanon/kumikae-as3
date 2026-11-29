@@ -51,8 +51,9 @@ void uses(Block &p_block, const Function &p_fn, const Instruction &p_in) {
 	}
 }
 
-std::vector<uint32_t> boundaries(const Function &p_fn, const Yields &p_yields) {
+std::vector<uint32_t> boundaries(const Function &p_fn, const Yields &p_yields, const std::vector<uint32_t> &p_entries) {
 	std::set<uint32_t> starts = { 0, static_cast<uint32_t>(p_fn.code.size()) };
+	starts.insert(p_entries.begin(), p_entries.end());
 	for (uint32_t at = 0; at < p_fn.code.size(); ++at) {
 		const auto &in = p_fn.code[at];
 		if (terminates(in.op) || in.op == Op::JumpIf || in.op == Op::JumpIfNot) {
@@ -113,10 +114,11 @@ void solve(std::vector<Block> &p_blocks) {
 
 } // namespace
 
-SequenceSpills sequence_spills(const Function &p_fn, const Yields &p_yields, uint32_t p_first_field, const Yields &p_inner_awaits) {
+SequenceSpills sequence_spills(const Function &p_fn, const Yields &p_yields, uint32_t p_first_field, const Yields &p_inner_awaits,
+		const std::vector<uint32_t> &p_entries) {
 	Yields all = p_yields;
 	all.insert(all.end(), p_inner_awaits.begin(), p_inner_awaits.end());
-	const auto starts = boundaries(p_fn, all);
+	const auto starts = boundaries(p_fn, all, p_entries);
 	std::vector<Block> blocks(starts.size() - 1);
 	std::vector<uint32_t> containing(p_fn.code.size());
 	for (uint32_t b = 0; b < blocks.size(); ++b) {
@@ -159,6 +161,11 @@ SequenceSpills sequence_spills(const Function &p_fn, const Yields &p_yields, uin
 		const auto &cleanup = blocks[containing[at + 1]].live;
 		live.insert(cleanup.begin(), cleanup.end());
 		out.yields.emplace_back(live.begin(), live.end());
+		saved.insert(live.begin(), live.end());
+	}
+	for (uint32_t entry : p_entries) {
+		const auto &live = blocks[containing[entry]].live;
+		out.entries.emplace_back(live.begin(), live.end());
 		saved.insert(live.begin(), live.end());
 	}
 	Regs args;

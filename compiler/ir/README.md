@@ -6,6 +6,14 @@ tree that `src/` gives.
 
 Calling a `Sequence.<T>` generator creates a script object. Its first advance starts the body. Each yield stores the typed result and the registers needed by the next advance or close. A close takes the return path through active finally blocks. The interpreter and generated C++ execute the same frame methods. The frame's class identity includes its lowered body and register layout so hot reload can recognize a changed suspension point.
 
+A direct await of a statically bound async function can start in ordinary call registers. Returning
+from its synchronous path gives the caller the typed result. Before entering a protected region,
+registering a scoped child or waiting, it allocates the Task, saves only the live registers and
+continues at that instruction. An uncaught synchronous error becomes a failed Task so the caller's
+await checks cancellation and preserves the AS3 error trace. Godot-owned instance methods,
+virtual calls, explicitly stored tasks, optional/rest arguments and untyped or engine results use
+the ordinary factory. Each exposed Task has its own identity.
+
 **Depends on:** `src/` only. It includes no Godot header and nothing from `vm/`.
 
 Fixed-length arrays have distinct class names, including the element type (`[]int`, for example). They use the vector allocation, index and length instructions. Packed modules and generated programs retain that class identity.
