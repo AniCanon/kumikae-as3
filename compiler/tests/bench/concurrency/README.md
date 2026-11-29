@@ -323,3 +323,26 @@ for generated AS3 and **94.75 to 59.38 ms** for the interpreter. Every process r
 A separate instrumented native run counted construction of the two callee Task classes, including
 reuse of pooled blocks. The count fell from 400,000 to 98. Run the paired native benchmark with
 `--only PolymorphicAwait.as --runs 13`.
+
+
+## Optional arguments and exception cleanup
+
+`OptionalAwait.as` calls a method with an omitted argument 200,000 times. Every call increments a
+counter in `finally`, and 98 calls wait on a timer. The expected output is `26093856 200000`.
+On an Apple M5 Pro, the following whole-process medians compare `096b71ca` with the integrated
+compiler at `bedb1d6e`. Each row uses eleven alternating process pairs after two warmup pairs.
+Every process produced its expected checksum.
+
+| Workload | Native before | Native after | Interpreter before | Interpreter after |
+|---|---:|---:|---:|---:|
+| Optional argument with `finally` | 17.78 ms | 4.68 ms | 63.96 ms | 31.18 ms |
+| Direct calls through different overrides | 54.16 ms | 26.83 ms | 109.46 ms | 65.75 ms |
+| Store and read completed Tasks | 24.38 ms | 23.01 ms | 49.27 ms | 51.99 ms |
+
+The stored-Task ranges overlapped in both execution modes. Each stored Task still has its own
+identity. For the optional-argument workload, the native process ranges were 17.25–20.18 ms
+before and 4.25–5.20 ms after. Repeat the native comparison from the repository root.
+
+```sh
+python3 compiler/tests/bench/run_native_bench.py compiler/build --against /path/to/baseline/build --only OptionalAwait.as --runs 11
+```
