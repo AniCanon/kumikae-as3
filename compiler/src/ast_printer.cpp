@@ -102,6 +102,11 @@ void Printer::node(const Node *p_node, int p_depth) {
 		case NodeKind::New:
 			print_new(p_node, p_depth);
 			break;
+		case NodeKind::Await:
+			head("Await", p_depth);
+			at(p_node->offset);
+			node(static_cast<const Await *>(p_node)->value, p_depth + 1);
+			break;
 		case NodeKind::Unary: {
 			const Unary *unary = static_cast<const Unary *>(p_node);
 			head("Unary", p_depth);

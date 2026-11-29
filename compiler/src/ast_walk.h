@@ -85,6 +85,9 @@ void walk(Node *p_node, F &&p_visit) {
 			walk(static_cast<New *>(p_node)->callee, p_visit);
 			each(static_cast<New *>(p_node)->arguments);
 			break;
+		case NodeKind::Await:
+			walk(static_cast<Await *>(p_node)->value, p_visit);
+			break;
 		case NodeKind::Unary:
 			walk(static_cast<Unary *>(p_node)->operand, p_visit);
 			break;

@@ -27,7 +27,7 @@ struct List {
 	X(TypeRef) \
 	X(NumberLit) X(StringLit) X(RegexLit) X(BoolLit) X(NullLit) X(ThisExpr) X(SuperExpr) X(Name) \
 	X(ArrayLit) X(ObjectLit) X(VectorLit) X(FunctionExpr) X(Member) X(Index) X(TypeApply) X(Call) X(New) \
-	X(Unary) X(Postfix) X(Binary) X(Assign) X(Conditional) \
+	X(Await) X(Unary) X(Postfix) X(Binary) X(Assign) X(Conditional) \
 	X(Block) X(ExprStmt) X(Empty) X(VarStmt) X(If) X(While) X(DoWhile) X(For) X(ForIn) X(Switch) X(Break) \
 	X(Continue) X(Return) X(Yield) X(Throw) X(Try) X(Labeled) X(FunctionStmt) X(ImportStmt) \
 	X(VarDecl) X(FunctionDecl) X(ClassDecl) X(InterfaceDecl) X(Import) X(PackageDecl) X(Program)
@@ -88,7 +88,8 @@ struct Modifiers {
 		Final = 32,
 		Override = 64,
 		Dynamic = 128,
-		Native = 256
+		Native = 256,
+		Async = 512
 	};
 	uint16_t bits = 0;
 };
@@ -123,6 +124,7 @@ struct FunctionDecl : Node {
 	static const NodeKind KIND = NodeKind::FunctionDecl;
 	enum Accessor : uint8_t { None, Getter, Setter };
 	Accessor accessor = None;
+	bool is_async = false;
 	bool is_generator = false; // Contains a yield in its own body.
 	bool has_parameter_list = false; // Distinguishes an unfinished completion name from a written signature.
 	std::string_view name; // Empty for an anonymous function expression.

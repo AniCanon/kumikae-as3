@@ -109,10 +109,10 @@ Expr *Parser::parse_object_literal() {
 	return finish(object);
 }
 
-Expr *Parser::parse_function_expression() {
+Expr *Parser::parse_function_expression(Modifiers p_modifiers) {
 	Token keyword = advance();
 	FunctionExpr *expression = node<FunctionExpr>(keyword.offset);
-	expression->function = parse_function_rest(keyword.offset, Modifiers(), List<Metadata>(), true, false, false);
+	expression->function = parse_function_rest(keyword.offset, p_modifiers, List<Metadata>(), true, false, false);
 	grow(function_height_ + 1);
 	return finish(expression);
 }

@@ -49,6 +49,7 @@ struct For : Stmt {
 struct ForIn : Stmt { // Exactly one of declaration and target is set.
 	static const NodeKind KIND = NodeKind::ForIn;
 	bool each = false;
+	bool awaited = false;
 	// The element type a typed collection or sequence provides to this loop.
 	const Type *element = nullptr;
 	VarDecl *declaration = nullptr;

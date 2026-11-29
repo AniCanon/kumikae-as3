@@ -98,6 +98,10 @@ struct New : Expr {
 	List<Expr *> arguments;
 	bool has_arguments = false;
 };
+struct Await : Expr {
+	static const NodeKind KIND = NodeKind::Await;
+	Expr *value = nullptr;
+};
 struct Unary : Expr { // Prefix: + - ! ~ ++ -- typeof void delete
 	static const NodeKind KIND = NodeKind::Unary;
 	TokenKind op = TokenKind::Error;

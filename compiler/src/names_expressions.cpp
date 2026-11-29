@@ -222,6 +222,9 @@ void Resolver::expression(Expr *p_expression) {
 			expression(static_cast<New *>(p_expression)->callee);
 			expressions(static_cast<New *>(p_expression)->arguments);
 			break;
+		case NodeKind::Await:
+			expression(static_cast<Await *>(p_expression)->value);
+			break;
 		case NodeKind::Unary:
 		case NodeKind::Postfix:
 		case NodeKind::Binary:

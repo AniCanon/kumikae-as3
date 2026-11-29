@@ -79,6 +79,7 @@ private:
 	bool has_error_offset_ = false;
 	uint32_t last_error_offset_ = 0; // One diagnostic per position: later ones at the same place are dropped.
 
+	bool in_async_body_ = false;
 	FunctionDecl *sequence_function_ = nullptr; // The enclosing function if its return type admits yield.
 	bool no_in_ = false; // Inside a `for` header's first clause, where `in` is not an operator.
 	bool bracket_ends_initializer_ = false; // In member and top-level initialisers: a `[` on a new line is metadata.
@@ -151,7 +152,7 @@ private:
 	Expr *parse_regex();
 	Expr *parse_array_literal();
 	Expr *parse_object_literal();
-	Expr *parse_function_expression();
+	Expr *parse_function_expression(Modifiers p_modifiers = {});
 
 	// Types and dotted names. In parser_types.cpp.
 	TypeRef *parse_type();
@@ -171,12 +172,13 @@ private:
 	Block *parse_block();
 	Stmt *parse_if();
 	Stmt *parse_var_statement(uint32_t p_start);
-	Stmt *parse_function_statement(uint32_t p_start);
+	Stmt *parse_function_statement(uint32_t p_start, Modifiers p_modifiers = {});
 	Stmt *parse_labeled(uint32_t p_start);
 	// What `for (` and its first clause were, before it is known which loop it is.
 	struct ForHead {
 		uint32_t start;
 		bool each;
+		bool awaited;
 		Token open;
 		VarDecl *declaration;
 		Expr *first;

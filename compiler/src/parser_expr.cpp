@@ -204,6 +204,16 @@ Expr *Parser::parse_binary(int p_min_level) {
 }
 
 Expr *Parser::parse_unary() {
+	if (in_async_body_ && at_word("await")) {
+		if (!enter()) {
+			return missing_expression();
+		}
+		Await *wait = node<Await>(advance().offset);
+		wait->value = parse_unary();
+		grow(last_height_ + 1);
+		leave();
+		return finish(wait);
+	}
 	if (!is_prefix_operator(current_.kind)) {
 		return parse_postfix();
 	}
@@ -454,6 +464,10 @@ Expr *Parser::parse_primary() {
 			last_height_ = 1;
 			return finish(node<SuperExpr>(advance().offset));
 		case TokenKind::Identifier: {
+			if (at_word("async") && peek2().kind == TokenKind::KwFunction) {
+				advance();
+				return parse_function_expression(Modifiers{ Modifiers::Async });
+			}
 			Name *name = node<Name>(current_.offset);
 			name->text = text(advance());
 			last_height_ = 1;
