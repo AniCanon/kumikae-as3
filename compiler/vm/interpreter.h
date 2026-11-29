@@ -28,6 +28,7 @@ namespace vm {
 namespace regex {
 struct Program;
 }
+class Workers;
 class Interpreter {
 	friend class Reload; // Moves a running program's objects onto a newer build.
 	friend class Json; // JSON.parse and JSON.stringify (vm/json_work.h).
@@ -59,6 +60,7 @@ private:
 
 	const ir::Module &module_;
 	Host host_;
+	std::unique_ptr<Workers> workers_;
 	uint64_t random_state_ = 0; // Seeded the first time this interpreter runs Math.random().
 	NamedSites named_sites_;
 	CountedLoops loops_{ module_ };
@@ -244,6 +246,7 @@ private:
 	Vector *fresh_vector(uint32_t p_class, uint64_t p_length) { return library_.fresh_vector(p_class, p_length); }
 	// Function values (interpreter_functions.cpp).
 	Object *make_function(uint32_t p_function, Object *p_first) { return vm::make_function(library_, p_function, p_first); }
+	void worker_op(const ir::Function &p_function, const ir::Instruction &p_in);
 	void function_op(const ir::Function &p_function, const ir::Instruction &p_in);
 	void callback_this(Slot p_callback, Slot p_this);
 	Object *function_in(ir::Kind p_kind, Slot p_value) { return vm::function_in(library_, p_kind, p_value); }
@@ -388,6 +391,7 @@ public:
 	// the next call. An entry may be made while another is in progress.
 	// Runs the static initializers, the first time it is called.
 	bool start();
+	void drain_workers();
 	// A new object of the class, its constructor run with no arguments. One reference, the caller's: give
 	// it back with release_object(). Null if the constructor failed.
 	// For a script class, p_owner is a handle on the Godot object it is attached to. The handle is handed

@@ -532,6 +532,9 @@ bool Interpreter::run(size_t p_depth, Slot *r_result) {
 			case Op::Arguments:
 				arguments_array(in);
 				break;
+			case Op::WorkerOpen: case Op::WorkerPost: case Op::WorkerDrain: case Op::WorkerClose:
+				worker_op(function, in);
+				break;
 			case Op::Native:
 				native_op(in); // `frame` and `r` may be stale after this.
 				break;

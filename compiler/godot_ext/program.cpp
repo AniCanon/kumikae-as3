@@ -275,6 +275,7 @@ void Project::collect_step() {
 	free_instances_freed_elsewhere();
 	free_detached();
 	if (program && program->valid_) {
+		program->interpreter().drain_workers();
 		program->interpreter().collect_step(COLLECTOR_WORK);
 	}
 	play::poll();

@@ -1,0 +1,118 @@
+#include "workers.h"
+
+#include "interpreter.h"
+#include "worker_values.h"
+
+namespace kas3 {
+namespace vm {
+namespace {
+
+const ir::Function *callback(const ir::Module &p_module, Object *p_callback, ir::Kind p_kind) {
+	if (!p_callback || p_callback->klass != p_module.function_class) return nullptr;
+	uint32_t index = static_cast<uint32_t>(own_field(p_callback, ir::FUNCTION_INDEX).i);
+	if (index >= p_module.functions.size()) return nullptr;
+	const auto &function = p_module.functions[index];
+	return matches_callback(function, ir::Kind::Void, 2, [&](size_t i) { return i ? p_kind : ir::Kind::U32; }) ? &function : nullptr;
+}
+
+} // namespace
+
+Workers::~Workers() {
+	for (auto &entry : entries_) release(entry);
+}
+
+void Workers::release(Entry &p_entry) {
+	p_entry.transport.reset();
+	owner_.release_object(p_entry.handle);
+	owner_.release_object(p_entry.reply);
+	owner_.release_object(p_entry.error);
+}
+
+Workers::Entry *Workers::find(Object *p_handle) {
+	for (auto &entry : entries_) {
+		if (entry.handle == p_handle) return &entry;
+	}
+	return nullptr;
+}
+
+bool Workers::open(Object *p_handle, uint32_t p_handler, Object *p_reply, Object *p_error) {
+	const auto &module = owner_.module();
+	if (!p_handle || find(p_handle) || p_handler >= module.classes.size()) return false;
+	uint32_t index = owner_.find_method(p_handler, "onMessage");
+	if (index >= module.functions.size()) return false;
+	const auto &method = module.functions[index];
+	if (method.is_static || method.parameters != 2 || !callback(module, p_reply, method.result) ||
+			!callback(module, p_error, ir::Kind::Str)) return false;
+	auto transport = open_worker_transport(module, p_handler, owner_.time_limit());
+	if (!transport) return false;
+	entries_.push_back({ p_handle, p_reply, p_error, method.registers[1], method.result, 0, std::move(transport) });
+	retain(p_handle);
+	retain(p_reply);
+	retain(p_error);
+	return true;
+}
+
+uint32_t Workers::post(Object *p_handle, ir::Kind p_kind, Slot p_value) {
+	Entry *entry = find(p_handle);
+	if (!entry || entry->serial == UINT32_MAX || entry->input != p_kind) return 0;
+	WorkerBytes bytes;
+	if (!write_worker_value(owner_.module(), p_kind, p_value, bytes) ||
+			!entry->transport->post(entry->serial + 1, std::move(bytes))) return 0;
+	return ++entry->serial;
+}
+
+void Workers::close(Object *p_handle) {
+	if (Entry *entry = find(p_handle)) entry->transport->close();
+}
+
+void Workers::deliver(const Entry &p_entry, WorkerReply &p_reply) {
+	Slot args[3], result;
+	args[1].bits = args[2].bits = result.bits = 0;
+	args[1].u = p_reply.id;
+	Object *target = p_entry.reply;
+	ir::Kind kind = p_entry.output;
+	if (p_reply.error.empty()) {
+		const auto &callee = *callback(owner_.module(), target, kind);
+		const size_t value = callee.is_static ? 1 : 2;
+		const auto klass = value < callee.parameter_classes.size() ? callee.parameter_classes[value] : ir::NONE;
+		if (!read_worker_value(owner_.heap(), kind, p_reply.value, args[2], klass)) {
+			p_reply.error = "The worker reply did not match the callback's declared type.";
+		}
+	}
+	if (!p_reply.error.empty()) {
+		target = p_entry.error;
+		kind = ir::Kind::Str;
+		args[2].p = new_string(p_reply.error);
+	}
+	uint32_t index = static_cast<uint32_t>(own_field(target, ir::FUNCTION_INDEX).i);
+	bool bound = !owner_.module().functions[index].is_static;
+	args[0] = own_field(target, ir::FUNCTION_FIRST);
+	owner_.call_function(index, args + !bound, bound ? 3 : 2, &result);
+	owner_.discard(kind, args[2]);
+}
+
+void Workers::drain(Object *p_handle) {
+	if (draining_) return; // A reply can post, close or ask to drain again.
+	draining_ = true;
+	size_t remaining = entries_.size();
+	size_t delivered = 0;
+	while (remaining-- && delivered < 64) {
+		auto it = entries_.begin();
+		entries_.splice(entries_.end(), entries_, it);
+		if (p_handle && it->handle != p_handle) continue;
+		WorkerReply reply;
+		while (it->transport->poll(reply)) {
+			deliver(*it, reply);
+			++delivered;
+			if (!p_handle || delivered == 64) break;
+		}
+		if (it->transport->finished()) {
+			release(*it);
+			entries_.erase(it);
+		}
+	}
+	draining_ = false;
+}
+
+} // namespace vm
+} // namespace kas3
