@@ -56,6 +56,51 @@ func check_concurrency(code: CodeEdit, highlighter: SyntaxHighlighter, keyword: 
 	ask(code, 12, code.get_line(12).length())
 	check(has_completion(code, "run", CodeEdit.KIND_FUNCTION), "Task completion offers run")
 
+func check_handler_stub(code: CodeEdit) -> void:
+	var template := "package { /* 🎮 */\n\tpublic class Player implements Handler {\n\t\t%s\n\t}\n}\n" \
+		+ "interface Handler { function onMessage(value:int):String; }"
+	var stub := 'public function onMessage(value:int):String {\n\t\t\tthrow new Error("Not implemented");\n\t\t}'
+	for declaration in ["public function onM", "onM", "public function onMessage"]:
+		code.text = template % declaration
+		# The last case leaves an existing matching suffix to the right of the caret.
+		ask(code, 2, code.get_line(2).find("onM") + 3)
+		if has_completion(code, "onMessage", CodeEdit.KIND_FUNCTION):
+			code.confirm_code_completion()
+			check(code.text == template % stub, "accepting a typed handler inserts one indented declaration")
+		else:
+			check(false, "typed interface handler offered for '%s'" % declaration)
+	var async_template := template.replace("interface Handler { function", "interface Handler { async function")
+	code.text = async_template % "public function onM"
+	ask(code, 2, code.get_line(2).length())
+	check(not has_completion(code, "onMessage", CodeEdit.KIND_FUNCTION), "inserting async before function needs a second edit")
+	code.text = async_template % "public async function onM"
+	ask(code, 2, code.get_line(2).length())
+	if has_completion(code, "onMessage", CodeEdit.KIND_FUNCTION):
+		code.confirm_code_completion(true)
+		check(code.text == async_template % stub.replace("public function", "public async function"),
+			"replace-completion preserves an existing async modifier")
+	else:
+		check(false, "async interface method gets a stub with its modifiers in place")
+	var dollar_template := template.replace("onMessage", "on$Message")
+	code.text = dollar_template % "public function on$M"
+	ask(code, 2, code.get_line(2).length())
+	if has_completion(code, "on$Message", CodeEdit.KIND_FUNCTION):
+		code.confirm_code_completion()
+		check(code.text == dollar_template % stub.replace("onMessage", "on$Message"),
+			"a dollar sign before Godot's current word stays in the method name")
+	else:
+		check(false, "an AS3 method name containing a dollar sign gets a stub")
+	for declaration in ["function onM", "public function onMwrong"]:
+		code.text = template % declaration
+		ask(code, 2, code.get_line(2).find("onM") + 3)
+		check(not has_completion(code, "onMessage", CodeEdit.KIND_FUNCTION),
+			"a declaration needing another edit is not offered for '%s'" % declaration)
+	code.text = template % "public function onM"
+	code.add_caret(3, 0)
+	ask(code, 2, code.get_line(2).length())
+	check(not has_completion(code, "onMessage", CodeEdit.KIND_FUNCTION), "handler stubs need one caret")
+	code.remove_secondary_carets()
+
 func run() -> void:
 	var scripts := EditorInterface.get_script_editor()
 	await process_frame
@@ -136,6 +181,7 @@ func run() -> void:
 	check(syntax.get(division, {}).get("color") == symbol, "a division operator is colored as a symbol")
 
 	check_concurrency(code, highlighter, keyword)
+	check_handler_stub(code)
 	code.text = script.source_code + "// saved from the Script editor\n"
 	scripts.save_all_scripts()
 	check(FileAccess.get_file_as_string(script.resource_path).ends_with("// saved from the Script editor\n"),

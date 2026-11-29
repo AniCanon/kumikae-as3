@@ -8,6 +8,7 @@
 
 #include <godot_cpp/classes/code_edit.hpp>
 #include <godot_cpp/classes/file_access.hpp>
+#include <godot_cpp/variant/char_utils.hpp>
 
 #include <algorithm>
 #include <atomic>
@@ -40,20 +41,27 @@ void strip_byte_order_mark(std::string &r_text) {
 	}
 }
 
-Buffers open_buffers(const String &p_active, std::string p_text) {
-	Buffers buffers;
-	buffers.emplace(utf8(p_active), std::move(p_text));
+struct EditorBuffers {
+	Buffers files;
+	bool single_caret = false;
+};
+
+EditorBuffers open_buffers(const String &p_active, std::string p_text) {
+	EditorBuffers buffers;
+	buffers.files.emplace(utf8(p_active), std::move(p_text));
 	for (const auto &[script_id, editor_id] : editor_tabs()) {
 		const auto *script = Object::cast_to<Script>(ObjectDB::get_instance(ObjectID(script_id)));
 		const auto *code = Object::cast_to<CodeEdit>(ObjectDB::get_instance(ObjectID(editor_id)));
-		if (!script || !code || code->get_version() == code->get_saved_version()) {
+		if (!script || !code) {
 			continue;
 		}
 		const String path = script->get_path();
-		if (path != p_active && path.begins_with("res://")) {
+		if (path == p_active) {
+			buffers.single_caret = code->get_caret_count() == 1 && !code->has_selection();
+		} else if (path.begins_with("res://") && code->get_version() != code->get_saved_version()) {
 			std::string text = utf8(code->get_text());
 			strip_byte_order_mark(text);
-			buffers.emplace(utf8(path), std::move(text));
+			buffers.files.emplace(utf8(path), std::move(text));
 		}
 	}
 	return buffers;
@@ -136,9 +144,9 @@ public:
 		compilation_.reset();
 	}
 
-	CompletionResult complete(const String &p_path, std::string p_text, uint32_t p_offset) {
-		sync(open_buffers(p_path, std::move(p_text)));
-		Unit &unit = *files_.at(utf8(p_path)).unit;
+	CompletionResult complete(const std::string &p_path, const Buffers &p_files, uint32_t p_offset) {
+		sync(p_files);
+		Unit &unit = *files_.at(p_path).unit;
 		compilation_->check_bodies(unit);
 		compilation_->settle_doubt();
 		Queries queries(*compilation_);
@@ -177,18 +185,53 @@ CodeEdit::CodeCompletionKind option_kind(const Completion &p_item) {
 	}
 }
 
-Array editor_options(const CompletionResult &p_result) {
+// CodeEdit merges matching characters to the right of its current word on Enter.
+// Its word boundaries differ from AS3 for characters such as '$' and '/'.
+CompletionRange editor_word(std::string_view p_source, uint32_t p_caret) {
+	CompletionRange word{ p_caret, p_caret, p_caret };
+	while (word.begin > 0) {
+		const auto c = static_cast<unsigned char>(p_source[word.begin - 1]);
+		if (c <= ' ' || (c != '/' && is_symbol(c))) break;
+		--word.begin;
+	}
+	while (word.end < p_source.size()) {
+		const auto c = static_cast<unsigned char>(p_source[word.end]);
+		if (c <= ' ' || is_symbol(c)) break;
+		++word.end;
+	}
+	return word;
+}
+
+std::optional<String> declaration_text(const Completion &p_item, const std::optional<CompletionRange> &p_word,
+		std::string_view p_source) {
+	if (!p_word || (p_item.kind != SymbolKind::Method && p_item.kind != SymbolKind::Property)) return std::nullopt;
+	const auto &edit = *p_item.edit;
+	if (edit.begin > p_word->begin || edit.end != p_word->end) return std::nullopt;
+	// Keep declarations such as 'public function' that are already present. CodeEdit can only replace its word.
+	const auto preserved = p_source.substr(edit.begin, p_word->begin - edit.begin);
+	std::string_view insert = edit.text;
+	if (insert.substr(0, preserved.size()) != preserved) return std::nullopt;
+	insert.remove_prefix(preserved.size());
+	const String text = String::utf8(insert.data(), insert.size());
+	if (p_word->caret < p_word->end) {
+		const String left = String::utf8(p_source.data() + p_word->begin, p_word->caret - p_word->begin);
+		const String right = String::utf8(p_source.data() + p_word->caret, p_word->end - p_word->caret);
+		if (text.substr(left.length(), right.length()) != right) return std::nullopt;
+	}
+	return text;
+}
+
+Array editor_options(const CompletionResult &p_result, const std::optional<CompletionRange> &p_word, std::string_view p_source) {
 	Array options;
 	for (const Completion &item : p_result.items) {
-		// Godot inserts a single string at the caret. A keyword can still be offered without its snippet.
-		if (item.additional_edit || (item.edit && !item.is_keyword)) {
-			continue;
-		}
+		if (item.additional_edit) continue;
 		const String name = String::utf8(item.name.c_str());
+		const auto insert = item.edit && !item.is_keyword ? declaration_text(item, p_word, p_source) : std::optional{ name };
+		if (!insert) continue;
 		Dictionary option;
 		option["kind"] = option_kind(item);
 		option["display"] = name;
-		option["insert_text"] = name;
+		option["insert_text"] = *insert;
 		option["font_color"] = Color();
 		option["icon"] = Variant();
 		option["default_value"] = Variant();
@@ -230,7 +273,11 @@ Dictionary AS3Language::_complete_code(const String &p_code, const String &p_pat
 	strip_byte_order_mark(text);
 	const uint32_t offset = static_cast<uint32_t>(text.size());
 	text += utf8(p_code.substr(caret + 1));
-	const Array options = editor_options(editor_completion().complete(p_path, std::move(text), offset));
+	const auto buffers = open_buffers(p_path, std::move(text));
+	const auto path = utf8(p_path);
+	const auto &source = buffers.files.at(path);
+	const auto word = buffers.single_caret ? std::optional{ editor_word(source, offset) } : std::nullopt;
+	const Array options = editor_options(editor_completion().complete(path, buffers.files, offset), word, source);
 	Dictionary result;
 	result["options"] = options;
 	result["force"] = false;
