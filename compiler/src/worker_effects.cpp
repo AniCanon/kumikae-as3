@@ -10,7 +10,8 @@ void WorkerEffects::root(Unit &p_from, Symbol *p_target) {
 	dirty_ = true;
 }
 
-void WorkerEffects::forget(Unit &p_file) {
+void WorkerEffects::forget(Unit &p_file, bool p_declarations) {
+	if (p_declarations) types_.changed(p_file);
 	if (roots_.erase(&p_file) || read_.count(&p_file)) dirty_ = true;
 	summaries_.erase(&p_file);
 }
@@ -22,6 +23,15 @@ Symbol *member_of(Symbol *p_class, std::string_view p_name) {
 	}
 	return nullptr;
 }
+Symbol *dispatch(Symbol *p_declared, Symbol *p_receiver) {
+	for (auto *klass = p_receiver; klass && klass->klass; klass = klass->klass->base) {
+		auto *member = find_in(klass->klass->members, p_declared->name);
+		if (!member || member->kind != p_declared->kind || (member->modifiers & Modifiers::Private)) continue;
+		if (member == p_declared || (member->modifiers & Modifiers::Override) ||
+				(p_declared->owner->kind == SymbolKind::Interface && (member->modifiers & Modifiers::Public))) return member;
+	}
+	return p_declared;
+}
 struct Body {
 	Unit *unit;
 	Node *node;
@@ -30,7 +40,8 @@ struct Body {
 } // namespace
 
 void WorkerEffects::settle(Compilation &p_compilation) {
-	if (!dirty_) return;
+	if (!types_.refresh() && !dirty_) return;
+	types_.begin();
 	dirty_ = false;
 	for (auto *unit : reported_) unit->worker_errors.clear();
 	reported_.clear();
@@ -96,17 +107,17 @@ void WorkerEffects::settle(Compilation &p_compilation) {
 				construct(s);
 				continue;
 			}
-			auto *receiver = edge.receiver ? edge.receiver : s->owner;
-			if (s->is_static()) receiver = nullptr;
-			else if (edge.on_this && self) receiver = self;
-			if (receiver && edge.on_this && self && !(s->modifiers & Modifiers::Private)) {
-				if (auto *override = member_of(receiver, s->name); override && override->kind == s->kind && usable(override->unit)) s = override;
-			}
-			if (edge.use == WorkerEdge::Get || edge.use == WorkerEdge::Set) {
-				auto *fn = edge.use == WorkerEdge::Get ? s->getter : s->setter;
-				if (fn && fn->symbol && usable(fn->symbol->unit)) method(fn->symbol->unit, fn, receiver);
-			} else if (s->node && s->node->kind == NodeKind::FunctionDecl) {
-				method(s->unit, static_cast<FunctionDecl *>(s->node), receiver);
+			for (auto *receiver : types_.receivers(p_compilation, edge, self)) {
+				if (receiver && !usable(receiver->unit)) continue;
+				auto *target = receiver && !edge.super && !(s->modifiers & (Modifiers::Private | Modifiers::Final)) ?
+						dispatch(s, receiver) : s;
+				if (!usable(target->unit)) continue;
+				if (edge.use == WorkerEdge::Get || edge.use == WorkerEdge::Set) {
+					auto *fn = edge.use == WorkerEdge::Get ? target->getter : target->setter;
+					if (fn && fn->symbol && usable(fn->symbol->unit)) method(fn->symbol->unit, fn, receiver);
+				} else if (target->node && target->node->kind == NodeKind::FunctionDecl) {
+					method(target->unit, static_cast<FunctionDecl *>(target->node), receiver);
+				}
 			}
 		}
 	}
@@ -117,8 +128,8 @@ void Compilation::worker_root(Unit &p_unit, Symbol *p_target) {
 	worker_effects_->root(p_unit, p_target);
 }
 
-void Compilation::forget_worker_effects(Unit &p_unit) {
-	if (worker_effects_) worker_effects_->forget(p_unit);
+void Compilation::forget_worker_effects(Unit &p_unit, bool p_declarations) {
+	if (worker_effects_) worker_effects_->forget(p_unit, p_declarations);
 }
 
 void Compilation::settle_worker_effects() {

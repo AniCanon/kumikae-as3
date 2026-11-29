@@ -9,7 +9,38 @@ static void settle(Compilation &p_compilation) {
 	p_compilation.settle_doubt();
 }
 
+static void interface_dispatch_edits() {
+	Compilation project;
+	project.add("Job.as", R"AS(package { public class Job {
+		public static function work():int { return through(new Safe()); }
+		private static function through(op:Op):int { return op.run(); }
+		public function go():void { Task.run(work); }
+	} })AS");
+	project.add("Op.as", "package { public interface Op { function run():int; } }");
+	project.add("Safe.as", "package { public class Safe implements Op { public function run():int { return 0; } } }");
+	const std::string idle = "package { public class Other { static var shared:int; public function run():int { return shared; } } }";
+	const std::string possible = "package { public class Other implements Op { static var shared:int; public function run():int { return shared; } } }";
+	auto *other = project.add("Other.as", idle);
+	project.prepare();
+	settle(project);
+	CHECK_EQ(project.format_diagnostics(false), std::string());
+	CHECK(project.update({ { other, parse_file("Other.as", possible) } }));
+	settle(project);
+	CHECK(project.format_diagnostics(false).find("worker code cannot access mutable global 'Other.shared'") != std::string::npos);
+	CHECK(project.update({ { other, parse_file("Other.as", idle) } }));
+	settle(project);
+	CHECK_EQ(project.format_diagnostics(false), std::string());
+	CHECK(project.update({ { other, parse_file("Other.as", "package { public class Other extends Safe {} }") } }));
+	settle(project);
+	CHECK_EQ(project.format_diagnostics(false), std::string());
+	const char *override = "package { public class Other extends Safe { static var shared:int; override public function run():int { return shared; } } }";
+	CHECK(project.update({ { other, parse_file("Other.as", override) } }));
+	settle(project);
+	CHECK(project.format_diagnostics(false).find("worker code cannot access mutable global 'Other.shared'") != std::string::npos);
+}
+
 int main() {
+	interface_dispatch_edits();
 	const std::string root = "package { public class Game { public static function job():int { return Util.middle(); } "
 			"public function start():void { Task.run(job); } } }";
 	const std::string clean = "package { public class Util { private static var shared:int; public static function middle():int { return 7; } } }";

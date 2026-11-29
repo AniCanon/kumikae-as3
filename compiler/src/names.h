@@ -202,7 +202,7 @@ class Compilation {
 	void renumber();
 	bool propagate(std::vector<Unit *> p_work, std::vector<Dependency> p_changed, std::vector<Unit *> p_done);
 	std::vector<Unit *> cycle_files(const std::vector<Symbol *> &p_classes, const std::vector<Unit *> &p_units);
-	void forget_worker_effects(Unit &p_unit);
+	void forget_worker_effects(Unit &p_unit, bool p_declarations);
 	void settle_worker_effects();
 	void retract(Unit &p_unit); // names_retract.cpp
 	void remove_definition(Symbol *p_symbol);

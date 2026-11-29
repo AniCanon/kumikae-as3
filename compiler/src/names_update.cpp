@@ -433,7 +433,7 @@ void Compilation::check_bodies(Unit &p_unit) {
 	if (!p_unit.unchecked) {
 		return;
 	}
-	forget_worker_effects(p_unit);
+	forget_worker_effects(p_unit, false);
 	if (p_unit.bodies_only) {
 		// Back to where its signatures left it.
 		p_unit.bodies_only = false;

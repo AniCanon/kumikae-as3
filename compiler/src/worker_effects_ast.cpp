@@ -15,7 +15,9 @@ WorkerEdge edge(Expr *p_expr, Symbol *p_symbol, WorkerEdge::Use p_use) {
 	auto *member = p_expr->kind == NodeKind::Member ? static_cast<Member *>(p_expr) : nullptr;
 	const Type *receiver = member ? member->object->type : nullptr;
 	return { p_symbol, p_use, !member || member->object->kind == NodeKind::ThisExpr,
-		receiver && receiver->kind == Type::Instance ? receiver->symbol : nullptr };
+		receiver && receiver->kind == Type::Instance ? receiver->symbol : nullptr,
+		member && (member->object->kind == NodeKind::SuperExpr || member->object->kind == NodeKind::New),
+		member && member->object->kind == NodeKind::SuperExpr };
 }
 
 bool node_type(const Symbol *p_type, const Symbol *p_node) {

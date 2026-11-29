@@ -90,7 +90,9 @@ one file at a time, in any order. A full check is the same pipeline with every f
   `new Worker`, the checker follows resolved calls, property accessors and constructors across files.
   A mutable global, scene node or engine singleton is reported at its use. Each reachable body has a
   cached summary until its file is rechecked. Removing the last launch also clears its helpers' errors.
-  Dynamic calls still use the worker runtime's isolated host.
+  For a call through an interface or an extensible class, the checker examines its project
+  implementations. The first such call builds an inheritance index. Editing a declaration replaces
+  only that file's entries. Calls through untyped values still use the worker runtime's isolated host.
 - **Order.** Each file keeps a rank that decides which definition of a duplicate name wins and where a
   cycle of base classes is cut. The result doesn't depend on the order edits arrive in.
 - **Doubt** (`names_doubt`). While a file has a syntax error, errors in other files that it could have

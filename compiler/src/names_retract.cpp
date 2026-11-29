@@ -74,7 +74,7 @@ Symbol *Compilation::reused(SymbolKind p_kind, std::string_view p_name, Unit *p_
 }
 
 void Compilation::retract(Unit &p_unit) {
-	forget_worker_effects(p_unit);
+	forget_worker_effects(p_unit, true);
 	Tracking &tracking = *tracking_;
 	tracking.prints.forget(p_unit.declared);
 	for (Symbol *symbol : p_unit.declared) {
