@@ -87,6 +87,16 @@ uint32_t Streams::buffered(const Type *p_stream) {
 	return index;
 }
 
+uint32_t Streams::signal(Expr *p_signal, Expr *p_capacity, const Type *p_type, uint32_t p_offset) {
+	const uint32_t signal = l_.expression(p_signal, Kind::Val);
+	const uint32_t capacity = p_capacity ? l_.expression(p_capacity, Kind::I32) : l_.default_value(Kind::I32, p_offset);
+	const uint32_t stream = l_.reg(Kind::Obj);
+	l_.vector_class(l_.compilation_.instance_type(l_.array_)); // Several emitted arguments form one AS3 Array.
+	l_.emit(Op::New, p_offset, stream, buffered(p_type));
+	l_.emit(Op::StreamSignal, p_offset, stream, signal, capacity);
+	return stream;
+}
+
 void Streams::finish(FunctionDecl *p_decl) {
 	const auto &text = l_.unit_->source.text();
 	const auto source = std::string_view(text).substr(p_decl->offset, p_decl->end - p_decl->offset);

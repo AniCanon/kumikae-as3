@@ -13,11 +13,13 @@ void Statements::sequence_call(uint32_t p_sequence, uint32_t p_class, uint32_t p
 
 void Statements::sequence_loop(ForIn *p_loop) {
 	const uint32_t position = p_loop->offset;
-	const Type *type = p_loop->collection->type;
+	const bool signal = p_loop->awaited && l_.signal_ && p_loop->collection->type->symbol == l_.signal_;
+	const Type *type = signal ? l_.compilation_.stream_type(p_loop->element) : p_loop->collection->type;
 	const bool stream = type->kind == Type::Stream;
 	const uint32_t base = stream ? Streams(l_).base(type) : Sequences(l_).base(type);
 	const uint32_t sequence = l_.reg(Kind::Obj);
-	l_.emit(Op::Move, position, sequence, l_.expression(p_loop->collection, Kind::Obj));
+	const uint32_t source = signal ? Streams(l_).signal(p_loop->collection, nullptr, type, position) : l_.expression(p_loop->collection, Kind::Obj);
+	l_.emit(Op::Move, position, sequence, source);
 	const uint32_t empty = l_.emit(Op::JumpIfNot, position, l_.convert(sequence, Kind::Bool, position), 0);
 
 	TryBlock cleanup;

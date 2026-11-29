@@ -17,6 +17,7 @@ public:
 	static constexpr uint32_t CLOSE = 1;
 	uint32_t base(const Type *p_stream);
 	uint32_t buffered(const Type *p_stream);
+	uint32_t signal(Expr *p_signal, Expr *p_capacity, const Type *p_type, uint32_t p_offset);
 	void finish(FunctionDecl *p_decl);
 };
 

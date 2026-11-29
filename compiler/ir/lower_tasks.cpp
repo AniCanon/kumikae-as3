@@ -60,6 +60,9 @@ std::optional<uint32_t> Tasks::call(Call *p_call) {
 		l_.emit(Op::TaskCancel, at, task);
 		return 0;
 	}
+	if (member->name == "stream" && l_.signal_ && receiver && receiver->symbol == l_.signal_ && p_call->type->kind == Type::Stream) {
+		return Streams(l_).signal(member->object, p_call->arguments.count ? p_call->arguments[0] : nullptr, p_call->type, at);
+	}
 	const Symbol *owner = l_.callee_symbol(member->object);
 	if (member->name == "results" && owner && owner->unit && owner->unit->is_builtin && owner->name == "Task" &&
 			p_call->arguments.count == 1 && p_call->type->kind == Type::Stream) {
