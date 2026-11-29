@@ -30,6 +30,15 @@ Read the table with these limits in mind:
   times its median. Native AS3's takes 131 µs.
 - **Only macOS on Apple silicon has been measured.**
 
+### Async and worker performance
+
+The paired concurrency suite measures frame time with 50,000 waiting tasks, ready awaits, signal
+delivery, streams, job dispatch, vector transfer and indexed parallel loops. It checks a result for
+every measurement. In the first release run, delivering a signal to 2,000 waiting functions took
+1,498 µs in generated AS3 and 14,440 µs in C#. Submitting and collecting 1,000 tiny jobs took
+4,295 µs in generated AS3 and 538 µs in C#. The second workload measures the overhead of crossing
+worker boundaries. [Measurements and commands](../compiler/tests/bench/concurrency/README.md).
+
 ### Measure it yourself
 
 The benchmarks are in [`compiler/tests/bench/languages/`](../compiler/tests/bench/languages). You need a

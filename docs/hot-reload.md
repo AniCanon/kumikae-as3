@@ -116,6 +116,16 @@ frames aren't made of object creation sees none of it. A library built with `--r
 nothing is remembered, such as an exported game, tests one flag for each object it creates, which costs
 about 3% on the same two programs.
 
+## Waiting functions and workers
+
+Unedited async functions keep their wait and resume in the new program. The runtime rebinds signal
+listeners, timers and groups. If an edit changes a waiting function, its awaiter receives `Cancelled`
+and the log names the old function. A sequence or stream whose producer changed ends. A pending
+stream read receives `Cancelled`. An unchanged producer keeps its current position.
+
+Reload cancels outstanding `Task.run` jobs. A persistent worker has its own live handler and mailbox.
+Close it and let accepted replies arrive before reloading.
+
 ## Limits
 
 - **Native code isn't reloaded yet.** Hot reload is a feature of the interpreter. If you edit a script

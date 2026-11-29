@@ -130,6 +130,11 @@ void restore(Code &code, const Function &p_source, const SequenceSpills &p_spill
 			auto [at, fresh] = zero.emplace(kind, 0);
 			if (fresh) {
 				at->second = code.reg(kind);
+				if (is_engine(kind)) {
+					// One null handle clears spills of several different engine types.
+					code.fn.engine_types.resize(at->second + 1);
+					code.fn.engine_types[at->second] = ANY_GODOT_TYPE;
+				}
 				code.emit(kind == Kind::Any ? Op::AnyConst : Op::ConstNull, at->second);
 			}
 			code.emit(Op::SetField, 0, slot, at->second);

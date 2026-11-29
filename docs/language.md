@@ -149,13 +149,29 @@ private async function spawnWaves():void {
 
 `Task.delay(seconds)` uses game time. A task can have several awaiters. A failed child throws at
 the caller's `await`. Calling `task.cancel()` delivers `Cancelled` at a suspension point on the
-next drain. Catch `Cancelled` explicitly to handle it, or use `finally` for cleanup.
+next drain or at the next await in a running frame. Catch `Cancelled` explicitly or use `finally` for cleanup.
+When an async scope ends, it cancels pending tasks it started and kept in locals. Returning a task,
+storing it in a field, or passing it to another function lets it outlive that scope. A bare async call
+starts detached work. Godot cancels an attached script’s waiting tasks when its owner is freed.
 
 | Operation | Result |
 | --- | --- |
 | `Task.run(work, ...args)` | A task for a synchronous named static or package function. The runtime copies the arguments into an isolated worker. |
 | `Task.all(tasks)` | Results in input order. The first observed failure cancels remaining work. |
-| `Task.any(tasks)` | The index of the first task to finish. Other tasks keep running. |
+| `Task.any(tasks)` | The index of the first task to finish, including tasks that finished before the call. Other tasks keep running. |
+| `Task.results(tasks)` | A stream of results in completion order. Leaving the loop early cancels its outstanding inputs. |
+| `await signal` | Resumes with the signal payload. A signal with no arguments gives `null` when read dynamically, one gives the argument, and several give an `Array`. |
+| `signal.stream(n)` | A stream of emissions. A positive capacity keeps the most recent `n` buffered emissions. The default FIFO reports overflow at 65,536 buffered emissions. |
+
+A one-shot signal emitted on the owning thread resumes its awaiters inline. An emission from
+another thread reaches them on the owner during a game frame. Data from Godot’s API supplies the
+payload type for statically known signals. A stream starts listening on its first read.
+
+```actionscript
+private async function watchDoor(gate:Area2D):void {
+    for each await (var body:Node2D in gate.bodyEntered) trace(body.name);
+}
+```
 
 ### Persistent typed workers
 
@@ -198,7 +214,9 @@ owner thread during the game frame. A standalone host can call `drain()` to deli
 The desktop extension hosts the worker on a native thread. A Web export with GDExtension support
 and thread support turned off uses a dedicated browser Worker with its own Wasm instance. The
 exporter packs the matching `bin/web/kas3_worker.js` when the game's compiled program uses workers.
-This path runs without cross-origin isolation.
+This path runs without cross-origin isolation. The package also supplies `Parallel.each` for
+indexed loops and `AtomicInt` for shared native counters. Execution modes, transferable values
+and the supported Godot image operations are listed in the [standard library](standard-library.md).
 
 ### Fixed-length typed arrays
 

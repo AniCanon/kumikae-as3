@@ -46,3 +46,11 @@ On an Apple M5 Pro with 18 logical CPUs, Godot .NET 4.7.2 and .NET SDK 10.0.107,
 | ParallelSaxpy | 402 | 20,434 | 23,105 |
 
 Adding 50,000 pending signal waits increased the process RSS by **22,768 KiB** for C#, **47,232 KiB** for the AS3 interpreter and **47,856 KiB** for AS3 native. The empty setup changed RSS by 16 KiB, 0 KiB and 0 KiB respectively. The Jobs case submitted all 1,000 requests to a four-lane AS3 worker pool. These runs measured submission through collection, without instrumenting individual thread occupancy.
+
+
+After the compiler gained a scalar fast path at `f6c49770`, the same `AwaitDone` workload took
+**6 µs** in native AS3, **1,110 µs** in the interpreter and **42 µs** in C#. These are medians of
+three process medians with the same warmup, sample count and checksum as the baseline. A direct
+await of a private or static scalar leaf avoids creating a task and preserves the cancellation check.
+The native compiler can inline the arithmetic in this loop. Calls through a virtual method and tasks
+stored for later still use the full task representation.
