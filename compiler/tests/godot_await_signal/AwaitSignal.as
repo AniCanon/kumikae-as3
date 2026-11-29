@@ -60,5 +60,9 @@ package {
 			await Task.delay(0);
 			throw new Error("unobserved async test failure");
 		}
+		public var foreignLost:Boolean;
+		public async function watchForeignCancel(s:Signal):void {
+			try { await s; } catch (stopped:Cancelled) { foreignLost = true; }
+		}
 	}
 }

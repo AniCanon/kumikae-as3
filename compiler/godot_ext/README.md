@@ -247,8 +247,9 @@ A one-shot signal await registers the running async frame. The generated frame r
 field for its payload, and the scheduler tracks its source line in a compact list. Godot keeps
 the ordinary listener order, including listeners written in other languages. A main-thread emit
 reads Godot's arguments directly. A foreign-thread emit copies them into an inbox before waking
-the owner. Reusing a finished registration waits for the last weak reference, including a callable
-saved by script. Hot reload rebinds a live wait to the compatible frame or disconnects it when
+the owner. The GDExtension callable uses the registration address as its identity. A callable saved
+by script keeps the record alive until that copy is released. Waiting records share a bounded set of
+locks, and each emitter watches its listeners in a compact array. Hot reload rebinds a live wait to the compatible frame or disconnects it when
 its suspension point changed.
 
 ### Godot calls from workers

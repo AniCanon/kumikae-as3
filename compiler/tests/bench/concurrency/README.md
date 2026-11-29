@@ -114,6 +114,17 @@ end-to-end time fell from 350.5 to 52.5 µs with an interpreted caller and from 
 generated caller. C#'s reference median was 220.5 µs. This measures sparse input submission through
 delivery. Repeat with `--cases JobInput`.
 
+## Pending signal registration memory
+
+On Godot .NET 4.7.2 and Apple M5 Pro, four alternating pairs of fresh release processes compared
+`79d91f19` with compact signal registrations. Each process verified 50,000 live Godot listeners.
+The median process RSS increase after setup was **35,600 → 23,896 KiB** for interpreted AS3 and
+**35,624 → 23,704 KiB** for generated AS3. C# used **22,752 KiB** in the same comparison.
+RSS includes the Godot process, its allocator and script frames. Separately, the time to resume the
+2,000 listeners in AwaitSignal fell from 1,554 to 1,359 µs in the interpreter and from 1,209.5 to
+1,142 µs in generated AS3. Each timing is the median of four process medians with three warmups and
+nine checked samples. Repeat with `--cases PendingAwaits,AwaitSignal --runs 4 --warmup 3 --samples 9`.
+
 ## Frame timing on Web
 
 Build the Web runtime and host Godot extension, then run from the repository root, substituting the

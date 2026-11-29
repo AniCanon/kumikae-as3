@@ -67,21 +67,19 @@ void fail(const Registration &p_wait, bool p_overflow) {
 bool connect(vm::Interpreter &p_vm, vm::Object *p_recipient, void *p_signal, bool p_stream, int32_t p_capacity, uint32_t p_field = ir::NONE) {
 	const auto *value = static_cast<const godot::Variant *>(p_signal);
 	if (!on_main_thread() || !value || value->get_type() != godot::Variant::SIGNAL || waits().count(p_recipient)) return false;
-	static uint64_t next_id = 0;
 	auto wait = new_registration();
-	wait->id = ++next_id;
 	wait->vm = &p_vm;
-	wait->recipient = p_recipient;
 	wait->stream = p_stream;
 	wait->capacity = p_capacity;
 	wait->frame_field = p_field;
-	wait->signal = static_cast<godot::Signal>(*value);
-	if (!watch_source(wait)) return false;
-	if (wait->signal.connect(listener(wait, true), p_stream ? 0 : godot::Object::CONNECT_ONE_SHOT) != godot::OK) {
+	auto signal = static_cast<godot::Signal>(*value);
+	if (!watch_source(wait, signal)) return false;
+	if (signal.connect(listener(wait, true), p_stream ? 0 : godot::Object::CONNECT_ONE_SHOT) != godot::OK) {
 		unwatch_source(wait);
 		return false;
 	}
 	vm::retain(p_recipient);
+	wait->recipient = p_recipient; // A rejected connection can already have a notification in the inbox.
 	waits().emplace(p_recipient, std::move(wait));
 	return true;
 }
@@ -91,15 +89,16 @@ void drop(vm::Object *p_recipient) {
 	if (entry.empty()) return;
 	auto &wait = entry.mapped();
 	wait->recipient = nullptr;
-	unwatch_source(wait);
+	auto signal = unwatch_source(wait);
+	std::unique_ptr<std::deque<Arguments>> discarded;
 	{
-		std::lock_guard<std::mutex> held(wait->mutex);
+		std::lock_guard<std::mutex> held(wait->mutex());
 		wait->closed = true;
-		wait->pending.reset();
+		discarded.swap(wait->pending);
 	}
-	if (godot::ObjectDB::get_instance(wait->signal.get_object_id())) {
+	if (signal.get_object_id() && godot::ObjectDB::get_instance(signal.get_object_id())) {
 		const godot::Callable key = listener(wait, false);
-		if (wait->signal.is_connected(key)) wait->signal.disconnect(key);
+		if (signal.is_connected(key)) signal.disconnect(key);
 	}
 	wait->vm->release_object(p_recipient);
 }
@@ -131,7 +130,7 @@ void flush(const Registration &p_wait) {
 	std::unique_ptr<std::deque<Arguments>> pending;
 	bool closed, overflow;
 	{
-		std::lock_guard<std::mutex> held(p_wait->mutex);
+		std::lock_guard<std::mutex> held(p_wait->mutex());
 		pending.swap(p_wait->pending);
 		closed = p_wait->closed;
 		overflow = p_wait->overflow;
@@ -177,7 +176,7 @@ void GodotHost::move_signal_wait(vm::Object *p_old, vm::Interpreter &p_fresh, vm
 
 void GodotHost::drain_signal_waits() {
 	for (auto &entry : signal_inbox::take_ready()) {
-		if (auto wait = entry.lock()) signal_inbox::flush(wait);
+		signal_inbox::flush(entry);
 	}
 }
 

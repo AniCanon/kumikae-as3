@@ -4,7 +4,7 @@
 #include "stream_protocol.h"
 
 #include <godot_cpp/variant/array.hpp>
-#include <godot_cpp/variant/callable_custom.hpp>
+#include <godot_cpp/core/gdextension_interface_loader.hpp>
 #include <godot_cpp/variant/dictionary.hpp>
 
 namespace kas3::signal_inbox {
@@ -12,7 +12,7 @@ namespace kas3::signal_inbox {
 namespace {
 struct Inbox {
 	std::mutex mutex;
-	std::vector<std::weak_ptr<Wait>> ready;
+	std::vector<Registration> ready;
 	std::atomic<bool> pending{ false };
 };
 Inbox &inbox() {
@@ -29,10 +29,10 @@ void wake_locked(const Registration &p_wait) {
 	state.pending.store(true, std::memory_order_release);
 }
 
-Arguments snapshot(const godot::Variant **p_args, int p_count) {
+Arguments snapshot(const godot::Variant *const *p_args, size_t p_count) {
 	Arguments result;
 	result.reserve(p_count);
-	for (int i = 0; i < p_count; ++i) {
+	for (size_t i = 0; i < p_count; ++i) {
 		const auto &value = *p_args[i];
 		if (value.get_type() == godot::Variant::ARRAY) {
 			result.emplace_back(godot::Array(value).duplicate(true));
@@ -45,78 +45,76 @@ Arguments snapshot(const godot::Variant **p_args, int p_count) {
 	return result;
 }
 
-// Store no owning copy of this callable in the registry. Dropping Godot's connection wakes the waiter,
-// including when the emitter is freed. To disconnect, reconstruct its stable comparison key.
-class Continuation final : public godot::CallableCustom {
-	std::weak_ptr<Wait> wait_;
-	uint64_t id_;
-	bool connection_;
-
-public:
-	Continuation(const Registration &p_wait, bool p_connection) : wait_(p_wait), id_(p_wait->id), connection_(p_connection) {}
-	~Continuation() override {
-		if (!connection_) return;
-		if (auto wait = wait_.lock()) {
-			disconnected(wait);
-		}
-	}
-	uint32_t hash() const override { return static_cast<uint32_t>(id_ ^ (id_ >> 32)); }
-	godot::String get_as_text() const override { return "AS3 signal"; }
-	CompareEqualFunc get_compare_equal_func() const override {
-		return [](const CallableCustom *a, const CallableCustom *b) {
-			return static_cast<const Continuation *>(a)->id_ == static_cast<const Continuation *>(b)->id_;
-		};
-	}
-	CompareLessFunc get_compare_less_func() const override {
-		return [](const CallableCustom *a, const CallableCustom *b) {
-			return static_cast<const Continuation *>(a)->id_ < static_cast<const Continuation *>(b)->id_;
-		};
-	}
-	bool is_valid() const override { return !wait_.expired(); }
-	godot::ObjectID get_object() const override { return {}; }
-
-	void call(const godot::Variant **p_args, int p_count, godot::Variant &, GDExtensionCallError &r_error) const override {
-		r_error.error = GDEXTENSION_CALL_OK;
-		auto wait = wait_.lock();
-		if (!wait) return;
-		const bool main = on_main_thread();
-		{
-			std::lock_guard<std::mutex> held(wait->mutex);
-			if (wait->closed || wait->overflow || (wait->fired && !wait->stream)) return;
-			wait->fired = true;
-			if (!main) {
-				if (!wait->pending) wait->pending = std::make_unique<std::deque<Arguments>>();
-				auto &pending = *wait->pending;
-				if (wait->capacity > 0 && pending.size() >= static_cast<size_t>(wait->capacity)) {
-					pending.pop_front();
-				} else if (pending.size() >= ir::stream_protocol::MAX_SIGNAL_BACKLOG) {
-					pending.clear();
-					wait->overflow = true;
-				}
-				if (!wait->overflow) pending.emplace_back(snapshot(p_args, p_count));
-				wake_locked(wait);
-				return;
+void call(void *p_data, const GDExtensionConstVariantPtr *p_args, GDExtensionInt p_count, GDExtensionVariantPtr, GDExtensionCallError *r_error) {
+	r_error->error = GDEXTENSION_CALL_OK;
+	auto wait = Registration::share(static_cast<Wait *>(p_data));
+	// Godot retains each Callable across its invocation, including one-shots disconnected before emit.
+	const auto args = reinterpret_cast<const godot::Variant *const *>(p_args);
+	const bool main = on_main_thread();
+	// Dropping a queued Variant can free a Callable, which may reenter this inbox.
+	Arguments evicted;
+	std::unique_ptr<std::deque<Arguments>> overflowed;
+	{
+		std::lock_guard<std::mutex> held(wait->mutex());
+		if (wait->closed || wait->overflow || (wait->fired && !wait->stream)) return;
+		wait->fired = true;
+		if (!main) {
+			if (!wait->pending) wait->pending = std::make_unique<std::deque<Arguments>>();
+			auto &pending = *wait->pending;
+			if (wait->capacity > 0 && pending.size() >= static_cast<size_t>(wait->capacity)) {
+				evicted = std::move(pending.front());
+				pending.pop_front();
+			} else if (pending.size() >= ir::stream_protocol::MAX_SIGNAL_BACKLOG) {
+				overflowed = std::move(wait->pending);
+				wait->overflow = true;
 			}
+			if (!wait->overflow) pending.emplace_back(snapshot(args, p_count));
+			wake_locked(wait);
+			return;
 		}
-		deliver(wait, { p_args, nullptr, static_cast<size_t>(p_count) });
 	}
-};
+	deliver(wait, { args, nullptr, static_cast<size_t>(p_count) });
+}
+
+void free_connection(void *p_data) {
+	auto wait = Registration::take(static_cast<Wait *>(p_data));
+	disconnected(wait);
+}
+void free_key(void *p_data) { static_cast<Wait *>(p_data)->release(); }
+GDExtensionBool valid(void *p_data) { return !static_cast<Wait *>(p_data)->closed.load(std::memory_order_relaxed); }
+void describe(void *, GDExtensionBool *r_valid, GDExtensionStringPtr r_text) {
+	*static_cast<godot::String *>(r_text) = "AS3 signal";
+	*r_valid = true;
+}
 } // namespace
 
 void disconnected(const Registration &p_wait) {
-	std::lock_guard<std::mutex> held(p_wait->mutex);
+	std::lock_guard<std::mutex> held(p_wait->mutex());
 	if (p_wait->closed || (p_wait->fired && !p_wait->stream)) return;
 	p_wait->closed = true;
 	wake_locked(p_wait);
 }
 
 godot::Callable listener(const Registration &p_wait, bool p_connection) {
-	return godot::Callable(memnew(Continuation(p_wait, p_connection)));
+	// Godot compares a GDExtension custom callable by its call function and userdata when given no
+	// custom comparator. Rebuilding a lookup key therefore needs no extra wrapper or numeric ID.
+	static char token;
+	GDExtensionCallableCustomInfo2 info{};
+	info.callable_userdata = p_wait.get();
+	info.token = &token;
+	info.call_func = &call;
+	info.is_valid_func = &valid;
+	info.free_func = p_connection ? &free_connection : &free_key;
+	info.to_string_func = &describe;
+	p_wait->retain();
+	godot::Callable result;
+	godot::gdextension_interface::callable_custom_create2(result._native_ptr(), &info);
+	return result;
 }
 
-std::vector<std::weak_ptr<Wait>> take_ready() {
+std::vector<Registration> take_ready() {
 	auto &state = inbox();
-	std::vector<std::weak_ptr<Wait>> ready;
+	std::vector<Registration> ready;
 	if (state.pending.load(std::memory_order_acquire)) {
 		std::lock_guard<std::mutex> held(state.mutex);
 		state.ready.swap(ready);

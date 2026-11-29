@@ -345,6 +345,12 @@ with tempfile.TemporaryDirectory() as scratch:
           "AWAIT_SIGNAL ok=true inline=true deferred=true empty=true array=true cancelled=true typed=true streams=true" in output,
           output[-1800:])
 
+    reloaded = subprocess.run([godot, "--headless", "--path", fixture, "--quit-after", "30", "--", "--reload-wait"],
+                              capture_output=True, text=True, timeout=30, env=dict(os.environ, KAS3_NATIVE_PLAY="0"))
+    output = reloaded.stdout + reloaded.stderr
+    check("live Godot signal registrations follow compatible frames and release edited waits", reloaded.returncode == 0 and
+          "RELOAD_WAIT moved=true dropped=true" in output, output[-1800:])
+
     failed = subprocess.run([godot, "--headless", "--path", fixture, "--max-fps", "120", "--quit-after", "10", "--", "--unobserved"],
                             capture_output=True, text=True, timeout=30)
     output = failed.stdout + failed.stderr
