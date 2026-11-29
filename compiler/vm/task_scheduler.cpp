@@ -42,6 +42,12 @@ void TaskScheduler::remove_timer(Object *p_task) {
 	vm_.release_object(p_task);
 }
 
+uint64_t TaskScheduler::order(Object *p_task) const {
+	const auto &fields = vm_.module().classes[p_task->klass].fields;
+	return fields.size() > COMPLETION_ORDER && fields[COMPLETION_ORDER].name == "$completedAt"
+			? own_field(p_task, COMPLETION_ORDER).bits : 0;
+}
+
 void TaskScheduler::settle(Object *p_task, bool p_failed, Slot p_value) {
 	if (own_field(p_task, STATUS).i != PENDING) return;
 	const uint32_t slot = p_failed ? ERROR : RESULT;

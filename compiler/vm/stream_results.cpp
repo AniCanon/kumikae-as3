@@ -59,10 +59,7 @@ void StreamBuffers::begin(Object *p_stream) {
 			interests_[child].push_back(p_stream);
 			retain(p_stream);
 		} else {
-			const auto &fields = vm_.module().classes[child->klass].fields;
-			const auto order = fields.size() > task::COMPLETION_ORDER && fields[task::COMPLETION_ORDER].name == "$completedAt"
-					? own_field(child, task::COMPLETION_ORDER).bits : 0;
-			completed.push_back({ order, child });
+			completed.push_back({ scheduler_.order(child), child });
 		}
 	}
 	std::stable_sort(completed.begin(), completed.end(), [](const auto &a, const auto &b) { return a.order < b.order; });

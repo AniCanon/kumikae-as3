@@ -64,7 +64,14 @@ bool TaskGroups::start(Object *p_task, Vector *p_tasks, bool p_first) {
 		if (own_field(child, STATUS).i == PENDING) interests_[child].push_back({ p_task, i });
 		else completed.push_back(i);
 	}
-	for (uint32_t index : completed) receive(p_task, index);
+	if (p_first && !completed.empty()) {
+		const uint32_t winner = *std::min_element(completed.begin(), completed.end(), [&](uint32_t a, uint32_t b) {
+			return scheduler_.order(group.children[a]) < scheduler_.order(group.children[b]);
+		});
+		receive(p_task, winner);
+	} else {
+		for (uint32_t index : completed) receive(p_task, index);
+	}
 	return true;
 }
 

@@ -50,6 +50,7 @@ public:
 	explicit TaskScheduler(Interpreter &p_vm) : vm_(p_vm), groups_(p_vm, *this), streams_(p_vm, *this) {}
 	~TaskScheduler();
 	bool wait(Object *p_parent, Object *p_child);
+	uint64_t order(Object *p_task) const;
 	void settle(Object *p_task, bool p_failed, Slot p_value);
 	void observed(Object *p_task);
 	void remember_failure(Object *p_task, Slot p_value);

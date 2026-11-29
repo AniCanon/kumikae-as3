@@ -9,6 +9,7 @@ package {
 			var a:Task.<int> = now(1);
 			var b:Task.<int> = now(2);
 			var v:Vector.<Task.<int>> = new <Task.<int>>[b, later(3), a, b];
+			trace("already settled winner", await Task.any(v));
 			var results:Stream.<int> = Task.results(v);
 			v.length = 0;
 			for each await (var x:int in results) trace("got", x);
