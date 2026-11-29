@@ -69,6 +69,8 @@ class Lowerer {
 	uint32_t function_index_ = 0; // By index: the list of functions can grow while a body is lowered.
 	Symbol *class_ = nullptr;
 	FunctionDecl *generator_ = nullptr;
+	FunctionDecl *async_ = nullptr;
+	std::vector<std::pair<uint32_t, uint32_t>> awaits_; // Pending return and the TaskRead where it resumes.
 	std::vector<std::pair<uint32_t, uint32_t>> yields_; // The suspension instruction and where the body resumes.
 	bool constructor_ = false;
 	const Type *result_type_ = nullptr; // What the function being lowered says it returns, if it says.

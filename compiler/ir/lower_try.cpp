@@ -1,5 +1,6 @@
 #include "lower_statements.h"
 #include "lower_sequences.h"
+#include "lower_tasks.h"
 
 namespace kas3 {
 namespace ir {
@@ -68,6 +69,9 @@ void Statements::leave_return(uint32_t p_position, uint32_t p_value) {
 // anything (NONE) for `*`, `Object` or no type.
 uint32_t Statements::catch_type(const CatchClause &p_clause) {
 	const Type *type = p_clause.type ? l_.compilation_.type_of(p_clause.type) : nullptr;
+	if (type && type->kind == Type::Task) {
+		return Tasks(l_).base(type);
+	}
 	if (type && type->kind == Type::Sequence) {
 		return Sequences(l_).base(type);
 	}

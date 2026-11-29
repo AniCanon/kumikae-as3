@@ -41,5 +41,61 @@ uint32_t Tasks::base(const Type *p_task) {
 	return index;
 }
 
+std::optional<uint32_t> Tasks::call(Call *p_call) {
+	if (p_call->callee->kind != NodeKind::Member) {
+		return std::nullopt;
+	}
+	auto *member = static_cast<Member *>(p_call->callee);
+	const uint32_t at = p_call->offset;
+	const Type *receiver = member->object->type;
+	if (receiver && receiver->kind == Type::Task && member->name == "cancel" && !p_call->arguments.count) {
+		const uint32_t task = l_.expression(member->object, Kind::Obj);
+		l_.emit(Op::NullCheck, at, task);
+		l_.emit(Op::TaskCancel, at, task);
+		return 0;
+	}
+	const Symbol *owner = l_.callee_symbol(member->object);
+	if (member->name != "delay" || p_call->arguments.count != 1 || !owner || !owner->unit ||
+			!owner->unit->is_builtin || owner->name != "Task" || p_call->type->kind != Type::Task) {
+		return std::nullopt;
+	}
+	const uint32_t duration = l_.expression(p_call->arguments[0], Kind::F64);
+	const uint32_t task = l_.reg(Kind::Obj);
+	l_.emit(Op::New, at, task, base(p_call->type));
+	l_.emit(Op::TaskDelay, at, task, duration);
+	return task;
+}
+
+uint32_t Tasks::await(Expr *p_operand, const Type *p_result, uint32_t p_position) {
+	if (!l_.async_ || !p_operand->type || p_operand->type->kind != Type::Task) {
+		l_.refuse(p_position, "awaiting this value");
+		return l_.default_value(Kind::Any, p_position);
+	}
+	const uint32_t child = l_.reg(Kind::Obj);
+	l_.emit(Op::Move, p_position, child, l_.expression(p_operand, Kind::Obj));
+	Kind kind = Kind::Any;
+	l_.kind_of(p_result, &kind);
+	const uint32_t value = kind == Kind::Void ? NONE : l_.engine_reg(kind, p_result);
+	const uint32_t ready = l_.reg(Kind::Bool);
+	// The transform replaces the second operand with the running frame after source registers are shifted.
+	l_.emit(Op::TaskWait, p_position, ready, child, child);
+	const uint32_t immediate = l_.emit(Op::JumpIf, p_position, ready, 0);
+	const uint32_t pending = l_.emit(Op::ReturnVoid, p_position);
+	l_.patch(immediate, l_.here());
+	l_.awaits_.emplace_back(pending, l_.here());
+	l_.emit(Op::TaskRead, p_position, value, child, child);
+	return value == NONE ? 0 : value;
+}
+
+void Tasks::finish(FunctionDecl *p_decl) {
+	if (p_decl->is_generator) {
+		l_.error(p_decl->offset, "an asynchronous stream requires a stream frame");
+		return;
+	}
+	const uint32_t klass = base(l_.compilation_.task_type(l_.result_type_));
+	const std::string_view source = l_.unit_->source.text();
+	make_task_frame(l_.module_, l_.function_index_, klass, l_.awaits_, source.substr(p_decl->offset, p_decl->end - p_decl->offset));
+}
+
 } // namespace ir
 } // namespace kas3

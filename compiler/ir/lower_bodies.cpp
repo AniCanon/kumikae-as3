@@ -4,6 +4,7 @@
 #include "lower_functions.h"
 #include "lower_statements.h"
 #include "lower_sequences.h"
+#include "lower_tasks.h"
 
 namespace kas3 {
 namespace ir {
@@ -14,6 +15,8 @@ void Bodies::begin(uint32_t p_function, Unit &p_unit, Symbol *p_class) {
 	l_.class_ = p_class;
 	l_.constructor_ = false;
 	l_.generator_ = nullptr;
+	l_.async_ = nullptr;
+	l_.awaits_.clear();
 	l_.yields_.clear();
 	l_.result_type_ = nullptr;
 	l_.locals_.clear();
@@ -102,18 +105,23 @@ void Bodies::parameters(FunctionDecl *p_function) {
 void Bodies::end(uint32_t p_position) {
 	if (l_.fn().result == Kind::Void) {
 		l_.emit(Op::ReturnVoid, p_position);
-		if (l_.generator_) {
-			Sequences(l_).finish(l_.generator_);
-		}
 	} else {
 		// Falling off the end gives the type's default value.
 		l_.emit(Op::Return, p_position, l_.fn().result == Kind::Any ? l_.empty_untyped(l_.result_type_, p_position) : l_.default_value(l_.fn().result, p_position, l_.result_type_));
+	}
+	if (l_.async_) {
+		Tasks(l_).finish(l_.async_);
+	} else if (l_.generator_) {
+		Sequences(l_).finish(l_.generator_);
 	}
 }
 
 bool Bodies::signature(FunctionDecl *p_function) {
 	TypeRef *result = p_function->return_type;
 	l_.result_type_ = result ? l_.compilation_.type_of(result) : l_.compilation_.any_type();
+	if (p_function->is_async) {
+		l_.async_ = p_function;
+	}
 	parameters(p_function);
 	if (p_function->is_generator) {
 		l_.generator_ = p_function;

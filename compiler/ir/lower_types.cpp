@@ -21,6 +21,10 @@ bool Lowerer::kind_of(const Type *p_type, Kind *r_kind) const {
 		*r_kind = Kind::Any;
 		return true;
 	}
+	if (p_type->kind == Type::Task) {
+		*r_kind = Kind::Obj;
+		return true;
+	}
 	if (p_type->vector_or_fixed_array() || p_type->kind == Type::Sequence) {
 		// The collection is an object, if its elements have a runtime representation.
 		Kind element = Kind::Void;

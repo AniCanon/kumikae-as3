@@ -7,6 +7,7 @@
 #include "lower_library.h"
 #include "lower_operators.h"
 #include "lower_vectors.h"
+#include "lower_tasks.h"
 
 namespace kas3 {
 namespace ir {
@@ -16,7 +17,8 @@ bool Lowerer::is_null(const Expr *p_expression) {
 }
 
 bool Lowerer::gives_nothing(const Expr *p_expression) {
-	return p_expression->kind == NodeKind::Call && p_expression->type && p_expression->type->kind == Type::Void;
+	return (p_expression->kind == NodeKind::Call || p_expression->kind == NodeKind::Await) &&
+			p_expression->type && p_expression->type->kind == Type::Void;
 }
 
 void Lowerer::effect(Expr *p_expression) {
@@ -325,6 +327,8 @@ uint32_t Expressions::evaluate(Expr *p_expression, Kind p_want) {
 		return held->second;
 	}
 	switch (p_expression->kind) {
+		case NodeKind::Await:
+			return Tasks(l_).await(static_cast<Await *>(p_expression)->value, p_expression->type, p_expression->offset);
 		case NodeKind::NumberLit:
 			return l_.number_literal(p_expression, p_want);
 		case NodeKind::StringLit:

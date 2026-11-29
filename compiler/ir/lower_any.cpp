@@ -1,6 +1,7 @@
 #include "lower_dynamic.h"
 #include "lower_operators.h"
 #include "lower_sequences.h"
+#include "lower_tasks.h"
 
 namespace kas3 {
 namespace ir {
@@ -223,6 +224,9 @@ uint32_t Lowerer::from_untyped(uint32_t p_any, const Type *p_type, Kind p_kind, 
 }
 
 std::optional<uint32_t> Lowerer::class_code(const Type *p_class) {
+	if (p_class && p_class->kind == Type::Task) {
+		return Tasks(*this).base(p_class);
+	}
 	if (p_class && p_class->kind == Type::Sequence) {
 		return Sequences(*this).base(p_class);
 	}
@@ -259,6 +263,9 @@ std::optional<uint32_t> Lowerer::check_for(const Type *p_type, Kind p_kind) {
 	}
 	if (p_kind != Kind::Obj) {
 		return NONE;
+	}
+	if (p_type && p_type->kind == Type::Task) {
+		return Tasks(*this).base(p_type);
 	}
 	if (p_type && p_type->kind == Type::Sequence) {
 		return Sequences(*this).base(p_type);

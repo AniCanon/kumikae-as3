@@ -1,0 +1,6 @@
+before
+twice 3
+value 10
+caught failed child
+finally 4
+after

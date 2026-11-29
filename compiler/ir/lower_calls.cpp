@@ -5,6 +5,7 @@
 #include "lower_engine_calls.h"
 #include "lower_expressions.h"
 #include "lower_functions.h"
+#include "lower_tasks.h"
 #include "lower_library.h"
 #include "lower_members.h"
 #include "lower_vectors.h"
@@ -55,7 +56,10 @@ Expr *Lowerer::writer(const List<Expr *> &p_expressions, uint32_t p_from, uint32
 uint32_t Calls::call_result(Symbol *p_function, uint32_t p_position, Kind *r_kind) {
 	// A function with no return type written gives `*`; `:void` is written, and gives nothing.
 	Kind kind = Kind::Any;
-	const Type *const type = p_function->type ? l_.compilation_.type_of(p_function->type) : nullptr;
+	const Type *type = p_function->type ? l_.compilation_.type_of(p_function->type) : nullptr;
+	if (p_function->node && p_function->node->kind == NodeKind::FunctionDecl) {
+		type = l_.compilation_.function_result(static_cast<FunctionDecl *>(p_function->node), type);
+	}
 	if (type && !l_.kind_of(type, &kind)) {
 		l_.refuse(p_position, "a call to a function that returns '" + l_.compilation_.type_name(type) + "'");
 	}
@@ -293,6 +297,9 @@ uint32_t Calls::script_call(Call *p_call, Symbol *p_symbol, uint32_t p_function)
 
 uint32_t Calls::call(Call *p_call, Kind p_want) {
 	Expr *callee = p_call->callee;
+	if (const auto task = Tasks(l_).call(p_call)) {
+		return *task;
+	}
 	if (callee->kind == NodeKind::Member) {
 		auto *member = static_cast<Member *>(callee);
 		if (member->object && member->object->type && member->object->type->kind == Type::Worker &&
