@@ -131,6 +131,9 @@ const Type *Typer::call(Call *p_call) {
 						  symbol->kind == SymbolKind::LocalFunction)) {
 		FunctionDecl *function = static_cast<FunctionDecl *>(symbol->node);
 		arguments(function, symbol->name, p_call->arguments, name_offset(callee), element);
+		if (symbol->owner && symbol->owner == compilation_.builtin("Task") && symbol->is_static()) {
+			return task_call(symbol, p_call);
+		}
 		return compilation_.function_result(function, element);
 	}
 	switch (type->kind) {

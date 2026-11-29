@@ -2,9 +2,7 @@
 
 namespace kas3 {
 
-namespace {
-
-bool payload(Compilation &p_compilation, const Type *p_type) {
+bool Typer::worker_payload(const Type *p_type) {
 	std::vector<const Type *> pending{ p_type };
 	std::unordered_set<const Type *> seen;
 	while (!pending.empty()) {
@@ -24,7 +22,7 @@ bool payload(Compilation &p_compilation, const Type *p_type) {
 		if (symbol->unit->is_declaration) {
 			bool scalar = false;
 			for (auto name : { "Boolean", "byte", "int", "uint", "Int64", "float", "Number", "String" }) {
-				scalar |= symbol == p_compilation.builtin(name);
+				scalar |= symbol == compilation_.builtin(name);
 			}
 			if (!scalar) {
 				return false;
@@ -34,17 +32,19 @@ bool payload(Compilation &p_compilation, const Type *p_type) {
 		if (symbol->modifiers & Modifiers::Dynamic) {
 			return false;
 		}
-		if (symbol->klass->base && symbol->klass->base != p_compilation.object_class()) {
-			pending.push_back(p_compilation.instance_type(symbol->klass->base));
+		if (symbol->klass->base && symbol->klass->base != compilation_.object_class()) {
+			pending.push_back(compilation_.instance_type(symbol->klass->base));
 		}
 		for (const auto &[name, member] : symbol->klass->members) {
 			if (member->kind == SymbolKind::Field) {
-				pending.push_back(p_compilation.type_of(member->type));
+				pending.push_back(compilation_.type_of(member->type));
 			}
 		}
 	}
 	return true;
 }
+
+namespace {
 
 bool handles(Compilation &p_compilation, Symbol *p_handler, const Type *p_worker) {
 	if (!p_handler || p_handler->kind != SymbolKind::Class || p_handler->unit->is_declaration) {
@@ -81,7 +81,7 @@ bool handles(Compilation &p_compilation, Symbol *p_handler, const Type *p_worker
 
 void Typer::check_worker(New *p_new, const Type *p_worker) {
 	for (const Type *type : { p_worker->element, p_worker->second_element }) {
-		if (!payload(compilation_, type)) {
+		if (!worker_payload(type)) {
 			error(p_new->offset, quoted(compilation_.type_name(type)) + " cannot be copied between worker interpreters");
 			return;
 		}

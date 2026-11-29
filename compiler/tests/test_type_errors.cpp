@@ -106,6 +106,20 @@ static void test_async_functions() {
 	expect("package { public class Main { var async:int; var await:int; function Task():void {} } }", {});
 }
 
+static void test_task_groups() {
+	const std::string head = "package { public class Main { public static function bake(size:int):int { return size; } "
+			"public async function run(tasks:Vector.<Task.<int>>):void { ";
+	const std::string tail = " } } }";
+	expect(head + "var v:Vector.<int> = await Task.all(tasks); var fastest:int = await Task.any(tasks); "
+			"var done:Stream.<int> = Task.results(tasks); var result:int = await Task.run(bake, 1);" + tail, {});
+	expect(head + "var v:String = /*!*/await Task.all(tasks); var n:String = /*!*/await Task.any(tasks);"
+			"Task.run(bake, /*!*/false); Task.all(/*!*/new <int>[1]);" + tail,
+			{ UNRELATED("Vector.<int>", "String"), UNRELATED("int", "String"), UNRELATED("Boolean", "int"),
+					"Task.all requires a Vector of tasks" });
+	expect(head + "Task.run(/*!*/function(n:int):int { return n; }, 1);" + tail,
+			{ "Task.run requires a named synchronous static method or package function" });
+}
+
 static void test_workers() {
 	const std::string head = "package { import kumikae.concurrent.Worker; public class Main { "
 			"function reply(id:uint, value:String):void {} function fail(id:uint, trace:String):void {} "
@@ -640,6 +654,7 @@ int main() {
 	test_conversions_accepted();
 	test_fixed_arrays();
 	test_sequences();
+	test_task_groups();
 	test_async_functions();
 	test_workers();
 	test_callback_signatures();

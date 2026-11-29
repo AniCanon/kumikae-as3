@@ -50,7 +50,7 @@ void Typer::loop_statement(Stmt *p_statement) {
 void Typer::for_in(ForIn *p_loop) {
 	expression(p_loop->target);
 	const Type *collection = expression(p_loop->collection);
-	if (collection && p_loop->awaited && collection->kind != Type::Stream && collection->kind != Type::Unknown) {
+	if (collection && p_loop->awaited && !is_signal(collection) && collection->kind != Type::Stream && collection->kind != Type::Unknown) {
 		error(p_loop->collection->offset, "'for each await' requires a Stream or a Godot signal");
 	}
 	if (collection && collection->kind == Type::Stream && !p_loop->awaited) {
@@ -170,7 +170,7 @@ void Typer::returned(Return *p_return) {
 	bool constructor = class_ && class_->klass->constructor && class_->klass->constructor->node == current_;
 	TypeRef *declared = current_->return_type;
 	if (current_->is_generator) {
-		error(p_return->value->offset, "a sequence generator ends with a bare 'return'");
+		error(p_return->value->offset, current_->is_async ? "a stream generator ends with a bare 'return'" : "a sequence generator ends with a bare 'return'");
 	} else if (constructor) {
 		error(p_return->value->offset, "a constructor can't return a value");
 	} else if (declared && declared->form == TypeRef::Void) {
