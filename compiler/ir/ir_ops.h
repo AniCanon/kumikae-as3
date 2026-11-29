@@ -213,7 +213,8 @@ inline bool is_held(Kind p_kind) {
 	X(TaskSignal, "RR-") X(TaskOwn, "RR-") \
 	/* Join a typed vector of tasks, preserving either input order or first completion. */ \
 	X(TaskAll, "RR-") X(TaskAny, "RR-") \
-	X(TaskRun, "RFA")
+	X(TaskRun, "RFA") \
+	X(ParallelEach, "RR-") X(AtomicNew, "RCR") X(AtomicLoad, "RR-") X(AtomicStore, "RR-") X(AtomicAdd, "RRR") X(AtomicCompare, "RRA")
 
 enum class Op : uint8_t {
 #define X(name, shape) name,
@@ -233,6 +234,7 @@ inline bool first_is_read(Op p_op) {
 		case Op::WorkerOpen: case Op::WorkerClose: case Op::WorkerDrain:
 		case Op::TaskComplete: case Op::TaskFail: case Op::TaskDelay: case Op::TaskCancel:
 		case Op::TaskSignal: case Op::TaskOwn: case Op::TaskAll: case Op::TaskAny: case Op::TaskRun:
+		case Op::ParallelEach: case Op::AtomicStore:
 		case Op::VecSet:
 		case Op::VecSetLength:
 		case Op::VecSetFixed:
