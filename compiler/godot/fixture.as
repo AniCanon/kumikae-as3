@@ -36,6 +36,8 @@ package godot {
 		public native function Signal(object:* = null, signal:String = null);
 		public native function emit(...rest):void;
 		public native function getObjectID():Int64;
+		/** Collects emissions until iteration ends. A positive capacity keeps that many recent values. */
+		public native function stream(capacity:int = 0):Stream.<*>;
 		/** Registers a listener. Set deferred to true to call it at the end of the frame. */
 		public native function add(listener:Function, deferred:Boolean = false):void;
 		/** Registers a listener that is removed after its first call. */

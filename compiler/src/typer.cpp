@@ -65,7 +65,10 @@ void Typer::for_in(ForIn *p_loop) {
 		const Type *variable = p_loop->declaration && p_loop->declaration->declarators.count == 1
 				? compilation_.type_of(p_loop->declaration->declarators[0].type)
 				: p_loop->target ? p_loop->target->type : nullptr;
-		if (collection->kind == Type::Sequence || (p_loop->awaited && collection->kind == Type::Stream) || (collection->vector_or_fixed_array() &&
+		if (p_loop->awaited && is_signal(collection)) {
+			const Type *value = signal_result(p_loop->collection);
+			p_loop->element = value->kind == Type::Void ? any_ : value;
+		} else if (collection->kind == Type::Sequence || (p_loop->awaited && collection->kind == Type::Stream) || (collection->vector_or_fixed_array() &&
 				(collection->contains_fixed_array_or_sequence() || (variable && variable->contains_fixed_array_or_sequence())))) {
 			p_loop->element = collection->element;
 		} else if (rules && rules->element && !rules->keyed && rules->element->kind != Type::Any) {

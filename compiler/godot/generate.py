@@ -81,6 +81,8 @@ OBJECT_EXTRAS = [
 #   numListeners      the connections removeAll() would take away
 # A signal whose name is known only at run time is reached as any AS3 property is: `timer[name].add(f)`.
 SIGNAL_EXTRAS = [
+    ("stream", "Collects emissions until iteration ends. A positive capacity keeps that many recent values.",
+     "public native function stream(capacity:int = 0):Stream.<*>;"),
     ("add", "Registers a listener. Set deferred to true to call it at the end of the frame.",
      "public native function add(listener:Function, deferred:Boolean = false):void;"),
     ("addOnce", "Registers a listener that is removed after its first call.",

@@ -2449,6 +2449,8 @@ package godot {
 		public native function getName():String;
 		/** Emits this signal. All Functions connected to this signal will be triggered. This method supports a variable number of arguments, so parameters can be passed as a comma separated list. */
 		public native function emit(...rest):void;
+		/** Collects emissions until iteration ends. A positive capacity keeps that many recent values. */
+		public native function stream(capacity:int = 0):Stream.<*>;
 		/** Registers a listener. Set deferred to true to call it at the end of the frame. */
 		public native function add(listener:Function, deferred:Boolean = false):void;
 		/** Registers a listener that is removed after its first call. */

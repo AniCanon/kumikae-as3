@@ -603,6 +603,11 @@ static void test_places_take_no_null() {
 
 // What Godot's declarations say about creating and overriding.
 static void test_godot_classes() {
+	expect_godot("package { import godot.*; public class Main extends Node { public async function f():void { "
+			"var s:Stream.<Node> = childEnteredTree.stream(1); "
+			"for each await (var body:String in /*!*/childEnteredTree) {} "
+			"var bad:Stream.<int> = /*!*/childEnteredTree.stream(); } } }",
+			{ UNRELATED("Node", "String"), UNRELATED("Stream.<Node>", "Stream.<int>") });
 	expect_godot("package { import godot.*; public class Main extends Node { public async function f(n:Node):void { "
 			"var word:String = /*!*/await childEnteredTree; var count:int = /*!*/await Input.joyConnectionChanged; "
 			"var child:Node = await n.childEnteredTree; await n.treeEntered; } } }",

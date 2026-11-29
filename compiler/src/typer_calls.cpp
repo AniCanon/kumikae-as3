@@ -131,6 +131,13 @@ const Type *Typer::call(Call *p_call) {
 						  symbol->kind == SymbolKind::LocalFunction)) {
 		FunctionDecl *function = static_cast<FunctionDecl *>(symbol->node);
 		arguments(function, symbol->name, p_call->arguments, name_offset(callee), element);
+		if (symbol->name == "stream" && callee->kind == NodeKind::Member) {
+			auto *receiver = static_cast<Member *>(callee)->object;
+			if (is_signal(receiver->type) && symbol->owner == receiver->type->symbol) {
+				const Type *value = signal_result(receiver);
+				return compilation_.stream_type(value->kind == Type::Void ? any_ : value);
+			}
+		}
 		if (symbol->owner && symbol->owner == compilation_.builtin("Task") && symbol->is_static()) {
 			return task_call(symbol, p_call);
 		}
