@@ -13,7 +13,7 @@ class Tasks {
 	uint32_t await_start(Call *p_call, Symbol *p_symbol, uint32_t p_start, const Type *p_result, uint32_t p_position);
 	bool scalar_leaf(FunctionDecl *p_decl) const;
 	bool can_start(FunctionDecl *p_decl, Symbol *p_symbol) const;
-	static bool is_statically_bound(const Call *p_call, const Symbol *p_symbol);
+	void prepare_ready(Unit &p_unit, class AwaitDispatch &p_dispatch);
 
 public:
 	explicit Tasks(Lowerer &p_lowerer) : l_(p_lowerer) {}
@@ -23,7 +23,7 @@ public:
 	std::optional<uint32_t> call(Call *p_call);
 	uint32_t wait(uint32_t p_child, const Type *p_result, uint32_t p_position, bool p_scoped = false);
 	uint32_t await(Expr *p_operand, const Type *p_result, uint32_t p_position);
-	void prepare_ready(Unit &p_unit);
+	void prepare_ready(const std::vector<Unit *> &p_units);
 	void finish(FunctionDecl *p_decl);
 };
 

@@ -295,7 +295,7 @@ bool Lowerer::run(LowerMode p_mode) {
 		}
 		declare_package_level(unit, unit->tree->definitions);
 	}
-	for (Unit *unit : units) Tasks(*this).prepare_ready(*unit);
+	Tasks(*this).prepare_ready(units);
 	// Static fields get their values a class at a time, a base class before its subclasses.
 	for (const ClassInUnit &entry : classes) {
 		Bodies(*this).lower_statics(*entry.first, entry.second);

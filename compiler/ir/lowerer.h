@@ -54,6 +54,7 @@ class Lowerer {
 	std::unordered_map<const Type *, uint32_t> task_classes_;
 	std::unordered_map<const Type *, uint32_t> sequence_classes_;
 	std::unordered_map<const Type *, uint32_t> vector_classes_; // The class made for each Vector.<T> met.
+	std::unordered_map<const Call *, FunctionDecl *> awaited_targets_;
 	std::unordered_map<const FunctionDecl *, uint32_t> ready_bodies_;
 	std::unordered_map<const FunctionDecl *, uint32_t> start_bodies_;
 	std::unordered_map<const FunctionDecl *, uint32_t> functions_; // Every function of the program, by declaration.
@@ -257,6 +258,7 @@ class Lowerer {
 	friend class EngineValues; // Godot's methods and functions as values: lower_engine_values.h
 	friend class LibraryValues; // The library's own functions as values: lower_library_values.h
 	friend class Streams;
+	friend class AwaitDispatch;
 	friend class Tasks;
 	friend class Sequences;
 	friend class Statements; // Statements and where control goes: lower_statements.h

@@ -22,7 +22,8 @@ import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 COMPILER = os.path.dirname(os.path.dirname(HERE))
-PROGRAMS = ("loop.as", "vectors.as", "values.as", "objects.as", "string_append.as", "string_join.as", "FrameReuse.as", "StackFirst.as", "MaterializedTasks.as")
+PROGRAMS = ("loop.as", "vectors.as", "values.as", "objects.as", "string_append.as", "string_join.as",
+            "FrameReuse.as", "StackFirst.as", "MaterializedTasks.as", "AwaitDispatch.as")
 FLAGS = ["-std=c++17", "-O2", "-fno-exceptions", "-fno-rtti", "-ffp-contract=off", "-fno-unroll-loops"]
 
 
@@ -104,4 +105,5 @@ def main():
                 compare(name, [os.path.join(build, "kas3c"), "run", program], [native(build, program, folder)], ("interpreter", "native"), runs)
 
 
-main()
+if __name__ == "__main__":
+    main()

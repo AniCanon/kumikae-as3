@@ -1,4 +1,5 @@
 #include "lower_tasks.h"
+#include "lower_await_dispatch.h"
 #include "lower_calls.h"
 
 namespace kas3::ir {
@@ -64,14 +65,12 @@ bool Tasks::can_start(FunctionDecl *p_decl, Symbol *p_symbol) const {
 	return safe;
 }
 
-bool Tasks::is_statically_bound(const Call *p_call, const Symbol *p_symbol) {
-	if (p_symbol->kind != SymbolKind::Method || p_symbol->is_static() ||
-			(p_symbol->modifiers & (Modifiers::Private | Modifiers::Final)) ||
-			(p_symbol->owner && (p_symbol->owner->modifiers & Modifiers::Final))) return true;
-	return p_call->callee->kind == NodeKind::Member && static_cast<Member *>(p_call->callee)->object->kind == NodeKind::SuperExpr;
+void Tasks::prepare_ready(const std::vector<Unit *> &p_units) {
+	AwaitDispatch dispatch(l_);
+	for (Unit *unit : p_units) prepare_ready(*unit, dispatch);
 }
 
-void Tasks::prepare_ready(Unit &p_unit) {
+void Tasks::prepare_ready(Unit &p_unit, AwaitDispatch &p_dispatch) {
 	walk(p_unit.tree, [&](Node *node) {
 		if (node->kind == NodeKind::FunctionDecl && static_cast<FunctionDecl *>(node)->is_async) l_.has_async_functions_ = true;
 		if (node->kind != NodeKind::Await) return;
@@ -79,12 +78,15 @@ void Tasks::prepare_ready(Unit &p_unit) {
 		if (!operand || operand->kind != NodeKind::Call) return;
 		auto *call = static_cast<Call *>(operand);
 		Symbol *symbol = l_.callee_symbol(call->callee);
-		if (!symbol || !symbol->node || symbol->node->kind != NodeKind::FunctionDecl) return;
-		if (!is_statically_bound(call, symbol)) return;
-		auto *decl = static_cast<FunctionDecl *>(symbol->node);
-		if (!l_.functions_.count(decl) || l_.ready_bodies_.count(decl) || l_.start_bodies_.count(decl)) return;
+		auto *decl = p_dispatch.target(call, symbol);
+		if (!decl || !l_.functions_.count(decl)) return;
+		if (l_.ready_bodies_.count(decl) || l_.start_bodies_.count(decl)) {
+			l_.awaited_targets_[call] = decl;
+			return;
+		}
 		const bool leaf = scalar_leaf(decl);
-		if (!leaf && !can_start(decl, symbol)) return;
+		if (!leaf && !can_start(decl, decl->symbol)) return;
+		l_.awaited_targets_[call] = decl;
 		auto &bodies = leaf ? l_.ready_bodies_ : l_.start_bodies_;
 		bodies[decl] = static_cast<uint32_t>(l_.module_.functions.size());
 		l_.module_.functions.emplace_back();
