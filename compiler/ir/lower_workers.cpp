@@ -1,0 +1,47 @@
+#include "lower_calls.h"
+#include "lower_expressions.h"
+
+namespace kas3 {
+namespace ir {
+
+uint32_t Expressions::open_worker(New *p_new) {
+	const uint32_t at = p_new->offset;
+	uint32_t handle_class = NONE, handler_class = NONE;
+	if (p_new->arguments.count != 3 || !l_.class_index(p_new->type->symbol, &handle_class) ||
+			!l_.class_index(l_.named_class(p_new->arguments[0]), &handler_class)) {
+		l_.refuse(at, "opening a worker without a concrete AS3 handler class");
+		return l_.default_value(Kind::Obj, at);
+	}
+	const uint32_t handle = l_.reg(Kind::Obj);
+	l_.emit(Op::New, at, handle, handle_class);
+	std::vector<uint32_t> callbacks;
+	for (uint32_t i = 1; i < p_new->arguments.count; ++i) {
+		const uint32_t callback = l_.expression(p_new->arguments[i], Kind::Obj);
+		callbacks.push_back(l_.settled(callback, Lowerer::writer(p_new->arguments, i + 1), at));
+	}
+	l_.emit(Op::WorkerOpen, at, handle, handler_class, l_.arguments(std::move(callbacks)));
+	return handle;
+}
+
+uint32_t Calls::worker_method(Call *p_call, Member *p_member) {
+	const uint32_t at = p_call->offset;
+	const uint32_t handle = l_.settled(l_.expression(p_member->object, Kind::Obj), Lowerer::writer(p_call->arguments), at);
+	if (p_member->name == "post" && p_call->arguments.count == 1) {
+		Kind input = Kind::Void;
+		if (!l_.kind_of(p_member->object->type->element, &input)) {
+			l_.refuse(at, "sending this worker message type");
+			return l_.default_value(Kind::U32, at);
+		}
+		const uint32_t message = l_.expression(p_call->arguments[0], input);
+		const uint32_t id = l_.reg(Kind::U32);
+		l_.emit(Op::NullCheck, at, handle);
+		l_.emit(Op::WorkerPost, at, id, handle, message);
+		return id;
+	}
+	l_.emit(Op::NullCheck, at, handle);
+	l_.emit(p_member->name == "close" ? Op::WorkerClose : Op::WorkerDrain, at, handle);
+	return 0;
+}
+
+} // namespace ir
+} // namespace kas3

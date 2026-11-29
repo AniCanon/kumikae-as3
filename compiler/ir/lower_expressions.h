@@ -16,6 +16,7 @@ class Expressions {
 	uint32_t name_value(Expr *p_expression);
 	std::optional<uint32_t> class_value(Expr *p_expression);
 	uint32_t member_value(Expr *p_expression);
+	uint32_t open_worker(New *p_new);
 	uint32_t new_value(Expr *p_expression);
 	uint32_t postfix(Expr *p_expression);
 	uint32_t conditional(Expr *p_expression, Kind p_want);

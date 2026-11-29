@@ -293,6 +293,13 @@ uint32_t Calls::script_call(Call *p_call, Symbol *p_symbol, uint32_t p_function)
 
 uint32_t Calls::call(Call *p_call, Kind p_want) {
 	Expr *callee = p_call->callee;
+	if (callee->kind == NodeKind::Member) {
+		auto *member = static_cast<Member *>(callee);
+		if (member->object && member->object->type && member->object->type->kind == Type::Worker &&
+				member->resolved() && member->resolved()->owner == l_.compilation_.worker_class()) {
+			return worker_method(p_call, member);
+		}
+	}
 	if (callee->kind == NodeKind::SuperExpr) {
 		return super_call(p_call);
 	}

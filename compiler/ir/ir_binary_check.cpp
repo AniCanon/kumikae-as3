@@ -60,6 +60,17 @@ bool instruction_valid(const Module &p_module, const Function &p_fn, const Instr
 		return false;
 	}
 	switch (p_in.op) {
+		case Op::WorkerOpen: {
+			const auto &args = p_fn.argument_lists[p_in.c];
+			return p_fn.registers[p_in.a] == Kind::Obj && args.size() == 2 &&
+					args[0] < p_fn.registers.size() && p_fn.registers[args[0]] == Kind::Obj &&
+					args[1] < p_fn.registers.size() && p_fn.registers[args[1]] == Kind::Obj;
+		}
+		case Op::WorkerPost:
+			return p_fn.registers[p_in.a] == Kind::U32 && p_fn.registers[p_in.b] == Kind::Obj &&
+					p_fn.registers[p_in.c] != Kind::Void && p_fn.registers[p_in.c] != Kind::Any && !is_engine(p_fn.registers[p_in.c]);
+		case Op::WorkerClose: case Op::WorkerDrain:
+			return p_fn.registers[p_in.a] == Kind::Obj;
 		case Op::CallObjectCallback: case Op::CallTypedFunction: {
 			const auto scalar = [](Kind p_kind) {
 				return p_kind == Kind::I32 || p_kind == Kind::U32 || p_kind == Kind::I64 || p_kind == Kind::U8 ||

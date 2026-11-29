@@ -12,6 +12,7 @@ namespace ir {
 class Calls {
 	Lowerer &l_;
 
+	uint32_t worker_method(Call *p_call, Member *p_member);
 	uint32_t super_call(Call *p_call);
 	uint32_t cast(Call *p_call, Symbol *p_type, Kind p_want);
 	// Whether Godot has a name for the type, by which a value is checked to be of it.

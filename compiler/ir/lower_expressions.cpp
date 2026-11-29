@@ -160,6 +160,9 @@ uint32_t Expressions::member_value(Expr *p_expression) {
 uint32_t Expressions::new_value(Expr *p_expression) {
 	uint32_t position = p_expression->offset;
 	New *made = static_cast<New *>(p_expression);
+	if (made->type && made->type->kind == Type::Worker) {
+		return open_worker(made);
+	}
 	if (l_.is_vector(made->type)) {
 		return Vectors(l_).vector_new(made->type, made->arguments, made->callee->offset);
 	}

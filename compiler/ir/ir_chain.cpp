@@ -57,6 +57,8 @@ constexpr const char *does(Op p_op) {
 		case Op::HostAsClass: case Op::HostDefault: case Op::HostSingleton: case Op::HostConstant: case Op::HostCallStatic:
 		case Op::HostCollection: case Op::OwnerOf: case Op::FunctionToCallable: case Op::HostBindMethod:
 			return "asks Godot";
+		case Op::WorkerOpen: case Op::WorkerPost: case Op::WorkerClose: case Op::WorkerDrain:
+			return "uses a worker";
 		case Op::Random:
 			return "asks for a random number";
 		case Op::DateCall:

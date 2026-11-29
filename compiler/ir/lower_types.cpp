@@ -27,7 +27,7 @@ bool Lowerer::kind_of(const Type *p_type, Kind *r_kind) const {
 		*r_kind = Kind::Obj;
 		return kind_of(p_type->element, &element) && element != Kind::Void;
 	}
-	if (p_type->kind == Type::Callback || p_type->kind == Type::ClassObject) {
+	if (p_type->kind == Type::Callback || p_type->kind == Type::Worker || p_type->kind == Type::ClassObject) {
 		*r_kind = Kind::Obj; // A class itself: a class value.
 		return true;
 	}
@@ -151,6 +151,15 @@ bool Lowerer::class_index(const Symbol *p_class, uint32_t *r_index) {
 	auto found = classes_.find(p_class);
 	if (found != classes_.end()) {
 		*r_index = found->second;
+		return true;
+	}
+	if (p_class && p_class == compilation_.worker_class()) {
+		Class handle;
+		handle.name = class_name(p_class);
+		handle.built_in = true;
+		*r_index = static_cast<uint32_t>(module_.classes.size());
+		module_.classes.push_back(std::move(handle));
+		classes_.emplace(p_class, *r_index);
 		return true;
 	}
 	if (is_dictionary(p_class)) {
