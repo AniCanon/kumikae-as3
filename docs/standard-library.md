@@ -99,8 +99,9 @@ class Counter implements CounterHandler {
 }
 ```
 
-The two replies print `1 4` and `2 7`. `post` returns the request ID after it snapshots the
-input. Callbacks run on the owner during Godot's frame update. `drain()` polls for completed replies
+The two replies print `1 4` and `2 7`. A successful `post(message):uint` snapshots the input
+before returning its request ID. Posting a message a host cannot transfer, or posting after
+`close()`, throws on the caller. Callbacks run on the owner during Godot's frame update. `drain()` polls for completed replies
 when you drive the interpreter yourself. `close()` stops new posts and lets accepted messages finish.
 A thrown error reaches `onFailure` with its request ID and AS3 stack. The next message can still run.
 
@@ -123,23 +124,28 @@ private async function updateScore():void {
 }
 ```
 
-`Task.workers` reports the pool's maximum number of concurrent jobs. The pool reuses up to four
-workers and queues additional jobs. A host with zero worker lanes runs queued jobs on the owner when
-it polls. Call `job.cancel()` to request cancellation. Awaiting a cancelled job raises `Cancelled`.
+`Task.workers` reports the pool's maximum number of concurrent jobs. On native Godot, jobs run on
+the engine's `WorkerThreadPool`. The AS3 pool uses up to four lanes, limited by Godot's `threading/worker_pool/max_threads` setting. In the independent Web
+export, the lanes are browser workers with private Wasm memories. A host with zero lanes runs
+queued jobs on the owner when it polls. Call `job.cancel()` to request cancellation. Awaiting a cancelled job
+raises `Cancelled`.
 Workers have private AS3 state and can read plain static constants. Scene nodes stay on the main
-thread. The desktop Godot calls available to workers are listed below.
+thread. In a game compiled to native code, a job whose entire call chain passes the native
+worker checks runs as generated code in its own context. Other jobs and persistent message
+handlers execute in the isolated interpreter. The desktop Godot calls available to workers are
+listed below.
 
 On a same-memory native target, a job can take the storage of a large numeric vector at its last
 use. The caller must own every reference to that vector and have no later access. Keeping a
 reference in a field or using the vector after submission preserves a separate caller copy.
 A job can also return its exclusively owned AS3 object graph directly to the caller, preserving
-references between its objects. Independent browser workers serialize the snapshot across Wasm
-memories. These transfers are automatic.
+references between its objects. A graph with other owners is copied. Independent browser workers
+serialize snapshots across Wasm memories. These transfers are automatic.
 
 ### Share work across indices
 
 `Parallel.each(count, body)` runs each index from zero through `count - 1` and returns when all
-iterations finish. On native desktop the runtime distributes indices across a thread team. A Web
+iterations finish. On native Godot, eligible ranges run on the engine worker pool. A Web
 export with independent Wasm memories executes the loop serially. In either case the caller waits.
 
 ```actionscript
@@ -165,22 +171,30 @@ the previous value equals `expected`.
 ### Choose a worker payload
 
 Use `Task.supportsWorkerType(name)` to check a built-in capability, for example
-`Task.supportsWorkerType("Image")`. The query accepts the short type names in the table.
-The checker determines which user-declared message classes and typed vectors can cross the boundary.
+`Task.supportsWorkerType("Image")`. Pass a short built-in type name such as `"int"`, `"PackedByteArray"` or `"AtomicInt"`.
+Unknown names return `false`. The compiler checks a user-declared message class or a
+`Vector.<T>` from its field or element types. The host checks values inside an `Array` or
+`Object` at the point of transfer.
 
-| Payload | Desktop Godot | Godot Web with independent workers |
+| Payload | Native Godot | Godot Web with independent workers |
 |---|---|---|
-| `Boolean`, `byte`, `int`, `uint`, `Int64`, `float`, `Number`, `String` | Copied | Copied |
-| `Array`, `Object`, typed AS3 message classes and vectors of supported elements | Copied, preserving AS3 object aliases and cycles | Same |
-| `AtomicInt` sent to a worker or job | Shares its atomic counter | Rejected in both directions |
-| `Vector2`, `Vector3`, `Color`, Godot packed arrays | Copied by value | Unavailable |
-| `Image`, `AStar2D` | A job can return its own resource. Persistent workers can also exchange RGBA8 image snapshots without mipmaps. | Unavailable |
+| `Boolean`, `byte`, `int`, `uint`, `Int64`, `float`, `Number`, `String` | Passed by value | Passed by value |
+| `Array`, `Object`, sealed AS3 message classes and vectors of supported elements | Isolated snapshots preserve AS3 object aliases and cycles. Jobs can move eligible inputs and results. | Serialized snapshots preserve AS3 object aliases and cycles |
+| `AtomicInt` in a message or job | Both contexts share the counter | Sending the counter across worker memories is rejected |
+| `Vector2`, `Vector3`, `Color` and Godot packed arrays | Copied by value | Unavailable in the worker |
+| `Image` | `Task.run` can return a job-created, exclusively owned image. `Worker.post` and its replies can carry RGBA8 image snapshots without mipmaps. | Unavailable in the worker |
+| `AStar2D` | `Task.run` can return a job-created, exclusively owned pathfinding graph. | Unavailable in the worker |
 
+Godot's supported packed values are `PackedByteArray`, `PackedInt32Array`, `PackedInt64Array`,
+`PackedFloat32Array`, `PackedFloat64Array`, `PackedStringArray`, `PackedVector2Array`,
+`PackedVector3Array`, `PackedVector4Array` and `PackedColorArray`. AS3 code imports their
+classes from `godot`.
 A desktop worker can construct vectors and colors, access their components, and call `length()` on
 `Vector2` and `Vector3`. Packed arrays can be constructed, read and updated in a worker. A job can
 build a private `AStar2D` graph with `addPoint` and `connectPoints` and return `getIDPath` or
-`getPointPath` as a packed array. Job arguments must contain data. Passing a Godot reference object
-such as an `Image`, even inside an AS3 collection, raises an error.
+`getPointPath` as a packed array. A `Task.run` parameter declared as a Godot reference object, including `Image` or `AStar2D`,
+fails the type check. A reference hidden inside an `Array` or `Object` raises an error when
+the caller submits the job.
 
 Desktop jobs can use these engine services.
 
@@ -192,7 +206,8 @@ Desktop jobs can use these engine services.
 | `ResourceLoader`, `FileAccess`, `DirAccess` | `hasCached`, `fileExists`, `dirExistsAbsolute`, respectively |
 
 For CPU image generation, use `Image.createEmpty(w, h, false, Image.FORMAT_RGBA8)`,
-`fill`, `setPixel`, `getPixel`, `getWidth` and `getHeight`. The caller receives the same worker-created Godot
-`Image` and can create a texture for the scene. A result can refer to the same resource more than once. On Web, a job can instead return pixel bytes in a
-`Vector.<byte>` for the owner to pass to Godot. The Web worker needs neither shared memory nor a
-`SharedArrayBuffer`.
+`fill`, `setPixel`, `getPixel`, `getWidth` and `getHeight`. On a successful job, the caller receives the original
+worker-created Godot `Image` and can create a texture for the scene. A result can refer to the same
+resource more than once. On Web, return pixel bytes in a `Vector.<byte>` for the owner to pass
+to Godot. Independent browser workers use transferable byte buffers and run without cross-origin
+isolation.

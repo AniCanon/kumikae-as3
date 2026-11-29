@@ -158,7 +158,7 @@ starts detached work. Godot cancels an attached script’s waiting tasks when it
 
 | Operation | Result |
 | --- | --- |
-| `Task.run(work, ...args)` | A task for a synchronous named static or package function. The runtime copies the arguments into an isolated worker. |
+| `Task.run(work, ...args)` | A task for a synchronous named static or package function. The job receives an isolated snapshot of its arguments. |
 | `Task.all(tasks)` | Results in input order. The first observed failure cancels remaining work. |
 | `Task.any(tasks)` | The index of the first task to finish, including tasks that finished before the call. Other tasks keep running. |
 | `Task.results(tasks)` | A stream of results in completion order. Leaving the loop early cancels its outstanding inputs. |
@@ -213,9 +213,10 @@ callback with that ID and the AS3 stack. The next request can still use the same
 `close()` rejects new posts and lets accepted requests finish. Godot delivers callbacks on the
 owner thread during the game frame. A standalone host can call `drain()` to deliver ready replies.
 
-The editor and `kas3c check` point to a mutable global, Godot node or engine singleton accessed by
-a job or a handler, including inside a helper it calls. Calls made through an untyped value are
-checked when they run in the worker.
+The editor and `kas3c check` diagnose access to mutable globals, scene nodes and unsupported
+Godot operations in a handler or job, including through statically known helper calls. A desktop
+worker can call the listed CPU services, such as `Time.getTicksUsec()`. The isolated host checks
+calls made through dynamically typed values at runtime.
 
 The desktop extension hosts the worker on a native thread. A Web export with GDExtension support
 and thread support turned off uses a dedicated browser Worker with its own Wasm instance. The
@@ -223,6 +224,26 @@ exporter packs the matching `bin/web/kas3_worker.js` when the game's compiled pr
 This path runs without cross-origin isolation. The package also supplies `Parallel.each` for
 indexed loops and `AtomicInt` for shared native counters. Execution modes, transferable values
 and the supported Godot image operations are listed in the [standard library](standard-library.md).
+
+### Inspect waiting tasks and failures
+
+In Godot's **Debugger → Monitors**, `Kumikae/Waiting Tasks` counts suspended frames,
+`Kumikae/Timers` counts scheduled delays, and `Kumikae/Running Jobs` counts dispatched jobs.
+To print where a waiting task suspended, call `dump_waiting_tasks()` on the AS3 language from
+GDScript. The output includes its AS3 function, file, line and dependency.
+
+```gdscript
+for index in Engine.get_script_language_count():
+    var language := Engine.get_script_language(index)
+    if language is AS3Language:
+        language.dump_waiting_tasks()
+```
+
+A failed job throws when you await it. In a `catch (error:Error)` block,
+`error.getStackTrace()` includes the originating AS3 frames and the awaits that propagated
+the error. A persistent worker passes its handler's failure stack directly to
+`onFailure(id, stack)`. Godot reports an unobserved task failure at its originating AS3
+source location.
 
 ### Fixed-length typed arrays
 
