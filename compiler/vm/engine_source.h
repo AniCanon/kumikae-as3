@@ -20,6 +20,7 @@ struct EngineSource {
 	// connection on cancellation or disconnect, before it can call back into a destroyed interpreter.
 	[[nodiscard]] virtual bool await_signal(Interpreter &, Object *, void *) { return false; }
 	virtual void drop_signal_wait(Object *) {}
+	virtual void move_signal_wait(Object *, Interpreter &, Object *) {}
 	// A new value of one of Godot's value types, or (with no arguments) a new object of one of its classes.
 	[[nodiscard]] virtual void *construct(std::string_view p_type, const Argument *p_arguments, size_t p_count, std::string *r_error) = 0;
 	// `new` of a script class that extends one of Godot's classes: a new object of that Godot class, with the
