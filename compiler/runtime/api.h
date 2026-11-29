@@ -50,8 +50,8 @@ enum class Kind : uint8_t;
 	X(throw_value, void, (Context *c, Slot p_any), (c, p_any)) \
 	X(rethrow, void, (Context *c, Slot p_any, uint32_t p_register, bool *r_traced), (c, p_any, p_register, r_traced)) \
 	X(catches, bool, (Context *c, uint32_t p_type), (c, p_type)) \
-	X(caught, Slot, (Context *c, uint32_t p_function, uint32_t p_line, uint32_t p_register, bool p_rethrows, bool *r_traced), \
-			(c, p_function, p_line, p_register, p_rethrows, r_traced)) \
+	X(caught, Slot, (Context *c, uint32_t p_function, uint32_t p_line, uint32_t p_register, uint8_t p_mode, bool *r_traced), \
+			(c, p_function, p_line, p_register, p_mode, r_traced)) \
 	X(leave_failed, void, (Context *c, uint32_t p_function, uint32_t p_line, bool p_traced), (c, p_function, p_line, p_traced)) \
 	X(error_stack, Str *, (Context *c, Object *p_error), (c, p_error)) \
 	X(forget_kept, void, (Context *c), (c)) \

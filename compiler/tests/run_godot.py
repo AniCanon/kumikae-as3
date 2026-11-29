@@ -351,6 +351,11 @@ run = subprocess.run([godot, "--headless", "--path", project, "--max-fps", "120"
 output = run.stdout + run.stderr
 check("a worker returns a private CPU image to the scene", run.returncode == 0 and "ERROR:" not in output and
       "WORKER_IMAGE ok" in output, output[-1800:])
+    failed = subprocess.run([godot, "--headless", "--path", fixture, "--max-fps", "120", "--quit-after", "10", "--", "--unobserved"],
+                            capture_output=True, text=True, timeout=30)
+    output = failed.stdout + failed.stderr
+    check("an unobserved task opens its AS3 error location in Godot", "unobserved async test failure" in output and
+          "AwaitSignal/debugFailure() (res://AwaitSignal.as:61)" in output, output[-1800:])
 
 # A persistent worker delivers replies in the language frame, including after an earlier message threw.
 run = subprocess.run([godot, "--headless", "--path", project, "--max-fps", "120", "res://worker_mailbox.tscn"],

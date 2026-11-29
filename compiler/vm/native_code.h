@@ -5,6 +5,7 @@
 #pragma once
 
 #include "runtime.h"
+#include "async_failure.h"
 
 #include <cstdint>
 #include <string>
@@ -59,6 +60,7 @@ struct NativeCode {
 	virtual uint32_t async_line(uint32_t) const { return 0; }
 	virtual Object *async_context() const { return nullptr; }
 	virtual void append_debug_stack(std::string &) const {}
+	virtual AsyncFailure take_async_failure(Slot) { return {}; }
 	// The static fields and package variables native code keeps are emptied: Interpreter::clear_globals().
 	virtual void clear_globals() = 0;
 	// Where native code keeps a static field or package variable (by its number in the module): what the

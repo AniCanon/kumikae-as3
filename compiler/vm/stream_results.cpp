@@ -81,7 +81,9 @@ void StreamBuffers::receive(Object *p_stream, Object *p_child) {
 	if (own_field(p_stream, ENDED).b) return;
 	scheduler_.observed(p_child);
 	if (own_field(p_child, task::STATUS).i == task::FAILED) {
-		fail(p_stream, own_field(p_child, task::ERROR), false);
+		const Slot error = own_field(p_child, task::ERROR);
+		scheduler_.inherit_failure(p_stream, p_child, error);
+		fail(p_stream, error, false);
 		return;
 	}
 	publish(p_stream, own_field(p_child, task::RESULT));

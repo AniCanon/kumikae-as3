@@ -87,6 +87,7 @@ void TaskGroups::receive(Object *p_task, uint32_t p_index) {
 	} else if (failed) {
 		scheduler_.observed(child);
 		result = own_field(child, ERROR);
+		scheduler_.inherit_failure(p_task, child, result);
 		for (Object *other : group.children) scheduler_.cancel(other);
 	} else {
 		if (group.values && !write_element(vm_.library_, group.values, p_index, own_field(child, RESULT))) return;

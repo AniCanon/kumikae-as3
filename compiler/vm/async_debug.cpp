@@ -43,9 +43,10 @@ void AsyncDebug::propagate(Object *p_parent, Object *p_child, Slot p_error) {
 	if (!failures) failures = std::make_unique<TaskFailures>(vm_.host_.output);
 	const auto *inherited = failures->trace(p_child, error);
 	auto *original = static_cast<Str *>(own_field(error, ir::ERROR_STACK).p);
-	std::string trace = inherited ? *inherited : original ? std::string(original->view()) : vm_.error_heading(error);
-	trace += "\n\tawaited at " + site(p_parent, line());
-	failures->record(p_parent, error, std::move(trace));
+	AsyncFailure report = inherited ? *inherited : AsyncFailure{};
+	if (!inherited) report.trace = original ? std::string(original->view()) : vm_.error_heading(error);
+	report.trace += "\n\tawaited at " + site(p_parent, line());
+	failures->record(p_parent, error, std::move(report));
 }
 
 Str *AsyncDebug::stack(Object *p_error) const {
@@ -61,7 +62,7 @@ Str *AsyncDebug::stack(Object *p_error) const {
 		return nullptr;
 	}
 	if (auto &failures = vm_.heap_.task_failures) {
-		if (auto *trace = failures->trace(context(), p_error)) return new_string(*trace);
+		if (auto *trace = failures->trace(context(), p_error)) return new_string(trace->trace);
 	}
 	auto *original = static_cast<Str *>(own_field(p_error, ir::ERROR_STACK).p);
 	retain(original);

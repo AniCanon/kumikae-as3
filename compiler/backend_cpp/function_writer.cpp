@@ -443,8 +443,9 @@ std::string FunctionWriter::handlers() const {
 		for (uint32_t each : chains_[i]) {
 			const ir::Handler &handler = function_.handlers[each];
 			const Kind held = kind(handler.reg);
+			const bool failed_task = handler.target < function_.code.size() && function_.code[handler.target].op == Op::TaskFail;
 			const std::string error = "caught(c, " + std::to_string(index_) + ", line, " + std::to_string(handler.reg) + ", " +
-					(handler.rethrows ? "true" : "false") + ", &traced)";
+					(handler.rethrows ? "1" : failed_task ? "2" : "0") + ", &traced)";
 			const std::string target = again + (again.empty() ? "" : " ") + "goto L" + std::to_string(handler.target) + ";";
 			out += "\tif (catches(c, " + number(handler.type) + ")) {";
 			if (held == Kind::Obj || held == Kind::Any) {

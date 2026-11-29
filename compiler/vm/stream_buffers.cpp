@@ -29,6 +29,7 @@ void StreamBuffers::answer(Object *p_stream, bool p_value) {
 	Slot result{};
 	result.b = p_value;
 	const bool failed = !p_value && own_field(p_stream, FAILED).b;
+	if (failed) scheduler_.inherit_failure(task, p_stream, own_field(p_stream, ERROR));
 	scheduler_.settle(task, failed, failed ? own_field(p_stream, ERROR) : result);
 	vm_.release_object(task);
 }

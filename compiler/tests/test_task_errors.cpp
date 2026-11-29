@@ -6,6 +6,13 @@ using namespace kas3;
 
 struct Log final : vm::Output {
 	std::vector<std::string> errors;
+	std::string source;
+	int32_t line = 0;
+	void error_at(std::string_view text, std::string_view, std::string_view file, int32_t at) override {
+		source = file;
+		line = at;
+		error(text);
+	}
 	void print(std::string_view) override {}
 	void error(std::string_view p_text) override { errors.emplace_back(p_text); }
 };
@@ -34,6 +41,8 @@ int main() {
 		vm.finish_standalone_tasks();
 	}
 	CHECK_EQ(log.errors.size(), size_t(1));
+	CHECK_EQ(log.source, std::string("Trap.as"));
+	CHECK_EQ(log.line, 5);
 	if (!log.errors.empty()) {
 		CHECK(log.errors[0].find("unobserved failure") != std::string::npos);
 		CHECK(log.errors[0].find("Trap/fail()") != std::string::npos);

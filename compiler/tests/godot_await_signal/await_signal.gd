@@ -14,6 +14,11 @@ var initially_deferred := false
 var saved_connections: Array
 
 func _ready() -> void:
+	if "--unobserved" in OS.get_cmdline_user_args():
+		emitter.free()
+		set_process(false)
+		probe.debugFailure()
+		return
 	probe.watch("inline", emitter.one)
 	probe.watchTimer()
 	var waiting := int(Performance.get_custom_monitor("Kumikae/Waiting Tasks"))

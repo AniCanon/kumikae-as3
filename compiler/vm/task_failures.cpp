@@ -2,21 +2,25 @@
 
 namespace kas3::vm {
 
-const std::string *TaskFailures::trace(Object *p_task, Object *p_error) const {
+const AsyncFailure *TaskFailures::trace(Object *p_task, Object *p_error) const {
 	auto reader = traces.find(p_task);
 	if (reader == traces.end()) return nullptr;
 	auto found = reader->second.find(p_error);
 	return found == reader->second.end() ? nullptr : &found->second;
 }
 
-void TaskFailures::record(Object *p_task, Object *p_error, std::string p_text) {
-	traces[p_task][p_error] = std::move(p_text);
+void TaskFailures::record(Object *p_task, Object *p_error, AsyncFailure p_report) {
+	traces[p_task][p_error] = std::move(p_report);
 	readers[p_error].insert(p_task);
 }
 
 void TaskFailures::released(Object *p_object) {
 	auto failed = pending.extract(p_object);
-	if (failed) output.error(failed.mapped());
+	if (failed) {
+		const auto &report = failed.mapped();
+		if (report.line > 0) output.error_at(report.trace, report.function, report.file, report.line);
+		else output.error(report.trace);
+	}
 	auto owned = traces.extract(p_object);
 	if (owned) {
 		for (const auto &entry : owned.mapped()) {

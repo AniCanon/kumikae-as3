@@ -3,6 +3,7 @@
 
 #include "runtime.h"
 #include "task_groups.h"
+#include "async_failure.h"
 #include "stream_buffers.h"
 
 #include <deque>
@@ -57,6 +58,8 @@ public:
 	uint64_t order(Object *p_task) const;
 	void settle(Object *p_task, bool p_failed, Slot p_value);
 	void observed(Object *p_task);
+	void inherit_failure(Object *p_target, Object *p_child, Slot p_error);
+	AsyncFailure caught_failure; // Filled by the async frame catch immediately before TaskFail.
 	void remember_failure(Object *p_task, Slot p_value);
 	void delay(Object *p_task, double p_seconds);
 	void own(Object *p_frame, Object *p_owner);

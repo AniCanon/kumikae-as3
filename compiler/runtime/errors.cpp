@@ -182,9 +182,9 @@ bool catches(Context *c, uint32_t p_type) {
 	return is;
 }
 
-Slot caught(Context *c, uint32_t p_function, uint32_t p_line, uint32_t p_register, bool p_rethrows, bool *r_traced) {
+Slot caught(Context *c, uint32_t p_function, uint32_t p_line, uint32_t p_register, uint8_t p_mode, bool *r_traced) {
 	Host &host = *c->host;
-	if (p_rethrows) {
+	if (p_mode == 1) {
 		KeptTrace kept{ c->depth, p_register, host.trace, host.trace_lines };
 		if (!*r_traced) {
 			traced(host, p_function, p_line, &kept.trace, &kept.lines);
@@ -199,6 +199,19 @@ Slot caught(Context *c, uint32_t p_function, uint32_t p_line, uint32_t p_registe
 		}
 		if (!replaced) {
 			host.kept.push_back(std::move(kept));
+		}
+	}
+	if (p_mode == 2) {
+		const Slot thrown = c->pending;
+		const bool cancelled = vm::any::tag(thrown) == vm::AnyTag::Object &&
+				host.module.classes[static_cast<Object *>(vm::any::pointer(thrown))->klass].name == "Cancelled";
+		if (!cancelled) {
+			const uint32_t origin = host.trace_lines && host.thrown_function != NONE ? host.thrown_function : p_function;
+			const uint32_t line = origin == p_function ? p_line : host.thrown_line;
+			const auto &fn = host.module.functions[origin];
+			host.caught_async = { host.trace, std::string(ir::source_function(fn.name)) + "()", fn.file < host.module.files.size() ? host.module.files[fn.file] : "?", static_cast<int32_t>(line) };
+			if (!*r_traced) host.caught_async.trace += site_line(host, p_function, p_line) + "\n";
+			host.caught_value = thrown;
 		}
 	}
 	*r_traced = false;
@@ -225,6 +238,12 @@ void forget_kept(Context *c) {
 	while (!kept.empty() && kept.back().depth > c->depth) {
 		kept.pop_back();
 	}
+}
+
+vm::AsyncFailure Host::take_async_failure(Slot p_error) {
+	if (caught_value.bits != p_error.bits) return {};
+	caught_value = {};
+	return std::exchange(caught_async, {});
 }
 
 void Host::append_debug_stack(std::string &r_text) const {

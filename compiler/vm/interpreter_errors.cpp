@@ -1,4 +1,5 @@
 #include "source_function.h"
+#include "task_scheduler.h"
 #include "interpreter_internal.h"
 
 #include <cstdlib>
@@ -133,14 +134,18 @@ bool Interpreter::catch_error(size_t p_depth) {
 			// Caught: the error goes to the catch's variable, as its kind holds it, and is no longer on
 			// its way out. A finally's catch keeps the trace, this frame's line included, for when it
 			// throws the error again.
-			if (handler.rethrows) {
+			const bool task_failure = handler.target < function.code.size() && function.code[handler.target].op == ir::Op::TaskFail;
+			const bool cancelled = task_failure && any::tag(pending_) == AnyTag::Object &&
+					module_.classes[static_cast<Object *>(any::pointer(pending_))->klass].name == "Cancelled";
+			if (handler.rethrows || (task_failure && !cancelled)) {
 				std::string trace = trace_;
 				size_t lines = trace_lines_;
 				Site thrown = thrown_at_;
 				if (!frame.traced) {
 					traced_frame(frame, &trace, &lines, &thrown);
 				}
-				keep_trace(Kept{ frames_.size(), handler.reg, std::move(trace), lines, std::move(thrown) });
+				if (handler.rethrows) keep_trace(Kept{ frames_.size(), handler.reg, std::move(trace), lines, std::move(thrown) });
+				else task_scheduler().caught_failure = { std::move(trace), std::move(thrown.function), std::move(thrown.file), thrown.line };
 			}
 			frame.traced = false;
 			const Kind kind = function.registers[handler.reg];

@@ -27,6 +27,14 @@ package {
 				trace("outer", e === original, traceText.indexOf("awaited at async_trace/first()") >= 0,
 					traceText.indexOf("awaited at async_trace/run()") >= 0, traceText.indexOf("async_trace.as:24") >= 0);
 			}
+			await cancelledSite();
+		}
+		private async function cancelledSite():void {
+			var timeout:Task = Task.delay(1);
+			timeout.cancel();
+			try { await timeout; } catch (c:Cancelled) {
+				trace("cancel trace", c.getStackTrace().indexOf("at async_trace/cancelledSite()") >= 0);
+			}
 		}
 		public function async_trace() { run(); }
 	}

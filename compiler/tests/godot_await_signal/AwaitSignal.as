@@ -56,5 +56,9 @@ package {
 			var child:Node = await childEnteredTree;
 			childName = child.name;
 		}
+		public async function debugFailure():void {
+			await Task.delay(0);
+			throw new Error("unobserved async test failure");
+		}
 	}
 }
