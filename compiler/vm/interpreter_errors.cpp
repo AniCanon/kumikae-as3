@@ -1,3 +1,4 @@
+#include "source_function.h"
 #include "interpreter_internal.h"
 
 #include <cstdlib>
@@ -28,7 +29,7 @@ void Interpreter::traced_frame(const Frame &p_frame, std::string *r_trace, size_
 	}
 	if (*r_lines == 0) {
 		const Function &function = module_.functions[p_frame.function];
-		r_site->function = function.name + "()";
+		r_site->function = std::string(ir::source_function(function.name)) + "()";
 		r_site->file = function.file < module_.files.size() ? module_.files[function.file] : "?";
 		r_site->line = (int32_t)line_at((size_t)(&p_frame - frames_.data()));
 	}
@@ -42,7 +43,7 @@ std::string Interpreter::site(const Frame &p_frame) const {
 	const Function &function = module_.functions[p_frame.function];
 	size_t index = (size_t)(&p_frame - frames_.data());
 	std::string file = function.file < module_.files.size() ? module_.files[function.file] : "?";
-	return "\tat " + function.name + "()[" + file + ":" + std::to_string(line_at(index)) + "]";
+	return "\tat " + std::string(ir::source_function(function.name)) + "()[" + file + ":" + std::to_string(line_at(index)) + "]";
 }
 
 // Starts an error on its way out: an object of the class with the message.

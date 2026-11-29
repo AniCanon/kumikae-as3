@@ -1,3 +1,4 @@
+#include "source_function.h"
 // Errors in generated code: raising, catching, the stack trace, and the report of one nothing caught.
 // Each follows what the interpreter does (vm/interpreter_errors.cpp), so that both say the same.
 #include "native_host.h"
@@ -16,7 +17,7 @@ std::string site_line(const Host &p_host, uint32_t p_function, uint32_t p_line) 
 	// The module's names for the files: the embedder's, where it compiled the program itself.
 	const ir::Function &function = p_host.module.functions[p_function];
 	const std::string file = function.file < p_host.module.files.size() ? p_host.module.files[function.file] : "?";
-	return "\tat " + function.name + "()[" + file + ":" + std::to_string(p_line) + "]";
+	return "\tat " + std::string(ir::source_function(function.name)) + "()[" + file + ":" + std::to_string(p_line) + "]";
 }
 
 // A function that an error leaves, added to its trace: a runaway recursion has thousands, and the first

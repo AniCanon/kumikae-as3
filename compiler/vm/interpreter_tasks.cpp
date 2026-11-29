@@ -49,6 +49,10 @@ void Interpreter::finish_standalone_tasks() {
 	}
 }
 
+void Interpreter::resume_tasks() {
+	if (tasks_) tasks_->resume();
+}
+
 void Interpreter::drain_tasks(double p_time_scale) {
 	if (!tasks_) return;
 	const double now = host_.clock.elapsed();
@@ -89,6 +93,7 @@ void Interpreter::task_op(const ir::Function &p_function, const ir::Instruction 
 				pending_ = cancelled_value();
 				failing_ = true;
 			} else if (own_field(child, STATUS).i == FAILED) {
+				tasks_->observed(child);
 				pending_ = share(Kind::Any, own_field(child, ERROR));
 				failing_ = true;
 			} else if (own_field(child, STATUS).i != FULFILLED) {

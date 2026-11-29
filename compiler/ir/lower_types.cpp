@@ -59,7 +59,7 @@ bool Lowerer::kind_of(const Type *p_type, Kind *r_kind) const {
 		*r_kind = Kind::Str;
 	} else if (symbol == object_) {
 		*r_kind = Kind::Any; // An Object may hold any value, numbers too.
-	} else if (classes_.count(symbol) || is_error(symbol) || is_dictionary(symbol) || (symbol == function_ && function_) || (symbol == array_ && array_) ||
+	} else if (classes_.count(symbol) || (symbol && symbol->unit && symbol->unit->is_builtin && symbol->name == "Cancelled") || is_error(symbol) || is_dictionary(symbol) || (symbol == function_ && function_) || (symbol == array_ && array_) ||
 			Library::holds(symbol)) {
 		*r_kind = Kind::Obj;
 	} else if (is_godot(symbol) && symbol->kind == SymbolKind::Class) {

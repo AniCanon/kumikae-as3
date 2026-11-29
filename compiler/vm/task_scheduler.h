@@ -47,6 +47,8 @@ public:
 	~TaskScheduler();
 	bool wait(Object *p_parent, Object *p_child);
 	void settle(Object *p_task, bool p_failed, Slot p_value);
+	void observed(Object *p_task);
+	void remember_failure(Object *p_task, Slot p_value);
 	void delay(Object *p_task, double p_seconds);
 	void own(Object *p_frame, Object *p_owner);
 	void owner_freed(Object *p_owner);
@@ -56,6 +58,7 @@ public:
 	bool cancellation_requested(Object *p_task) const { return cancelled_.count(p_task) != 0; }
 	bool take_cancellation(Object *p_task) { return cancelled_.erase(p_task) != 0; }
 	void drain(double p_seconds);
+	void resume();
 	double next_delay() const;
 };
 

@@ -13,6 +13,9 @@
 #include "fields.h"
 #include "ir.h"
 #include "runtime.h"
+#include "task_failures.h"
+
+#include <memory>
 
 #include <string>
 #include <string_view>
@@ -40,6 +43,7 @@ public:
 	// Told of each object of a program's class that is freed, where what objects were constructed with is
 	// remembered; null where it is not.
 	Constructions *constructions = nullptr;
+	std::unique_ptr<TaskFailures> task_failures;
 	// How many slots an object of a program's class is made with (runtime.h, new_object): its own
 	// (fields.h), and where what it was constructed with is remembered, the room that is kept in. Every
 	// object of such a class is made with this many, so that the room is there for each one.

@@ -121,9 +121,7 @@ private:
 	bool started_ = false; // The package-level initializers have run.
 	std::vector<uint8_t> class_used_; // Per class: its static fields have been (or are being) given values.
 	int entries_ = 0; // Calls from outside in progress.
-	// A call from outside may be made while another is in progress (the engine calls a script, which calls
-	// the engine; a sort calls its comparison) for as long as the thread's stack lasts: with it nearly
-	// used up one more is Error #1023 (vm/stack.h).
+	// A nested entry from the engine or a comparator raises #1023 near the thread's stack floor.
 	__attribute__((always_inline)) static bool stack_used_up() { return stack_below(vm::stack_floor()); }
 	StatementHook hook_ = nullptr;
 	NativeCode *native_ = nullptr;
@@ -369,12 +367,8 @@ public:
 	// Who carries out the Native instructions of a module whose functions are native code. Without one,
 	// such an instruction raises an error.
 	void set_native(NativeCode *p_native) { native_ = p_native; }
-	// From here on, what each object of the program's own classes is constructed with is remembered
-	// (vm/constructions.h), so that a reload can update the objects alive in place (Reload::update_in_place).
-	// For a host whose program can be reloaded; asked before the program makes anything. Asked once an
-	// object has been made, nothing is remembered; nor of a program with native code, unless that code
-	// tells what its objects are made with (p_native_tells), through constructing(): the constructor, by
-	// its number, and the arguments it was called with, the object first.
+	// Remember constructor arguments for in-place reloads. Enable before creating objects. A native
+	// host sets p_native_tells when it reports constructions with constructing().
 	void remember_constructions(bool p_native_tells = false);
 	bool remembers() const { return constructions_ != nullptr; }
 	size_t remembered() const { return constructions_ ? constructions_->size() : 0; } // How many objects are.
@@ -407,6 +401,7 @@ public:
 	double next_task_delay() const;
 	void finish_standalone_tasks();
 	void settle_task(Object *p_task, bool p_failed, Slot p_value);
+	void resume_tasks();
 	void set_worker_module(const ir::Module *p_module) { worker_module_ = p_module; }
 	const ir::Module &worker_module() const { return worker_module_ ? *worker_module_ : module_; }
 	// A new object of the class, its constructor run with no arguments. One reference, the caller's: give

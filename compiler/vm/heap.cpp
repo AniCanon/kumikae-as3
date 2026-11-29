@@ -179,6 +179,7 @@ void Heap::drop_object(Object *p_object) {
 		if (klass.counted && handles.keep(object)) {
 			continue; // The engine still holds its Godot object, and keeps it.
 		}
+		if (task_failures && !task_failures->pending.empty()) task_failures->released(object);
 		std::vector<Entry> taken = take_entries(klass, object);
 		each_held(klass, object, [this](Kind p_kind, Slot &p_slot) { let_go(p_kind, p_slot); });
 		for (Entry &entry : taken) {

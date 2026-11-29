@@ -48,6 +48,7 @@ void TaskScheduler::settle(Object *p_task, bool p_failed, Slot p_value) {
 	const auto kind = vm_.module().classes[p_task->klass].fields[slot].kind;
 	vm_.set_field(p_task, slot, vm_.heap().share(kind, p_value));
 	own_field(p_task, STATUS).i = p_failed ? FAILED : FULFILLED;
+	if (p_failed) remember_failure(p_task, p_value);
 	cancelled_.erase(p_task);
 	forget_owner(p_task);
 	if (signals_.erase(p_task)) vm_.release_object(p_task);
@@ -117,6 +118,13 @@ void TaskScheduler::drain(double p_seconds) {
 		settle(task, false, {});
 		remove_timer(task);
 	}
+	resume_ready();
+	draining_ = false;
+}
+
+void TaskScheduler::resume() {
+	if (draining_) return;
+	draining_ = true;
 	resume_ready();
 	draining_ = false;
 }

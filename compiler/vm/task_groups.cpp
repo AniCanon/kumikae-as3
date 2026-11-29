@@ -78,6 +78,7 @@ void TaskGroups::receive(Object *p_task, uint32_t p_index) {
 	if (group.first) {
 		result.i = static_cast<int32_t>(p_index);
 	} else if (failed) {
+		scheduler_.observed(child);
 		result = own_field(child, ERROR);
 		for (Object *other : group.children) scheduler_.cancel(other);
 	} else {
