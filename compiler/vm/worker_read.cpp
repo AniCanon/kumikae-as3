@@ -200,11 +200,23 @@ bool read_worker_value(Heap &p_heap, ir::Kind p_kind, const WorkerBytes &p_bytes
 }
 
 bool take_job_result(Heap &heap, ir::Kind kind, WorkerReply &reply, Slot &value, uint32_t klass, std::string_view engine) {
+	if (reply.value.scalar.kind != ir::Kind::Void) {
+		if (!worker_scalar(kind) || reply.value.scalar.kind != kind || (kind == ir::Kind::Bool && reply.value.scalar.value.bits > 1)) return false;
+		value = reply.value.scalar.value;
+		return true;
+	}
 	if (reply.owned) return kind == ir::Kind::Obj && reply.owned->adopt(heap, klass, value);
 	return reply.value.empty() ? kind == ir::Kind::Any : read_worker_value(heap, kind, reply.value, value, klass, engine);
 }
 
 bool read_job_arguments(Heap &p_heap, const WorkerBytes &p_bytes, uint32_t &r_function, std::vector<Slot> &r_arguments) {
+	if (p_bytes.scalar.job != ir::NONE) {
+		if (!valid_job_scalar(p_heap.module, p_bytes.scalar)) return false;
+		r_function = p_bytes.scalar.job;
+		r_arguments.clear();
+		if (p_bytes.scalar.kind != ir::Kind::Void) r_arguments.push_back(p_bytes.scalar.value);
+		return true;
+	}
 	Reader reader{ p_heap, p_bytes, 0, {}, true };
 	uint32_t count;
 	if (!reader.word(r_function) || r_function >= p_heap.module.functions.size() || !reader.word(count)) return false;

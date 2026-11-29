@@ -180,6 +180,7 @@ struct Writer {
 
 bool write_worker_value(const ir::Module &p_module, ir::Kind p_kind, Slot p_value, WorkerBytes &r_bytes, EngineHandles *p_handles, bool p_job_result) {
 	r_bytes.clear();
+	r_bytes.scalar = {};
 	r_bytes.atomics.clear();
 	r_bytes.input.reset();
 	r_bytes.resources.clear();
@@ -187,20 +188,31 @@ bool write_worker_value(const ir::Module &p_module, ir::Kind p_kind, Slot p_valu
 	return writer.value(p_kind, p_value, 0) && (!writer.resources || writer.resources->finish(*p_handles, r_bytes));
 }
 
-bool write_job_arguments(const ir::Module &p_module, uint32_t p_function, const Slot *p_values, size_t p_count, WorkerBytes &r_bytes, EngineHandles *p_handles, Vector *p_last_use) {
+bool write_job_arguments(const ir::Module &p_module, uint32_t p_function, const Slot *p_values, size_t p_count, WorkerBytes &r_bytes, EngineHandles *p_handles, Vector *p_last_use, const uint32_t *p_order) {
 	if (p_function >= p_module.functions.size()) return false;
 	const auto &job = p_module.functions[p_function];
-	if (!job.is_static || job.rest || p_count < job.required || p_count > job.parameters) return false;
+	if (!job.is_static || job.rest || p_count < job.required || p_count > job.parameters || p_count > job.registers.size()) return false;
 	r_bytes.clear();
 	r_bytes.atomics.clear();
 	r_bytes.resources.clear();
 	r_bytes.input.reset();
+	r_bytes.scalar = {};
+	if (r_bytes.result != WorkerBytes::Result::Copy && p_count <= 1 && (!p_count || worker_scalar(job.registers[0]))) {
+		r_bytes.scalar.job = p_function;
+		if (p_count) {
+			r_bytes.scalar.kind = job.registers[0];
+			r_bytes.scalar.value.bits = 0;
+			std::memcpy(&r_bytes.scalar.value, &p_values[p_order ? p_order[0] : 0], worker_scalar_size(job.registers[0]));
+		}
+		return true;
+	}
+	r_bytes.reserve(2 * sizeof(uint32_t) + p_count * sizeof(Slot));
 	Writer writer{ p_module, r_bytes, p_handles, {}, Writer::Use::JobInput };
 	writer.last_use = p_last_use;
 	writer.word(p_function);
 	writer.word(static_cast<uint32_t>(p_count));
 	for (size_t i = 0; i < p_count; ++i) {
-		if (!writer.value(job.registers[i], p_values[i], 0)) return false;
+		if (!writer.value(job.registers[i], p_values[p_order ? p_order[i] : i], 0)) return false;
 	}
 	if (writer.moved_id) r_bytes.input = std::make_unique<JobVector>(p_last_use, writer.moved_id);
 	return true;

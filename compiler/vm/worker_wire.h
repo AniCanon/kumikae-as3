@@ -31,6 +31,15 @@ inline bool worker_scalar(ir::Kind p_kind) {
 	return p_kind != ir::Kind::Void && !ir::is_held(p_kind);
 }
 
+inline bool valid_job_scalar(const ir::Module &p_module, const WorkerBytes::Scalar &p_scalar) {
+	if (p_scalar.job >= p_module.functions.size()) return false;
+	const auto &fn = p_module.functions[p_scalar.job];
+	if (!fn.is_static || fn.rest) return false;
+	if (p_scalar.kind == ir::Kind::Void) return fn.required == 0;
+	return fn.required <= 1 && fn.parameters && !fn.registers.empty() && worker_scalar(p_scalar.kind) &&
+			fn.registers[0] == p_scalar.kind && (p_scalar.kind != ir::Kind::Bool || p_scalar.value.bits <= 1);
+}
+
 inline size_t worker_scalar_size(ir::Kind p_kind) {
 	if (p_kind == ir::Kind::U8 || p_kind == ir::Kind::Bool) return 1;
 	if (p_kind == ir::Kind::I32 || p_kind == ir::Kind::U32) return 4;

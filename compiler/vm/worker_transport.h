@@ -16,6 +16,8 @@ struct WorkerBytes : std::vector<uint8_t> {
 	using std::vector<uint8_t>::vector;
 	WorkerBytes() = default;
 	WorkerBytes(std::vector<uint8_t> p_bytes) : std::vector<uint8_t>(std::move(p_bytes)) {}
+	// Same-memory jobs can carry zero or one unboxed scalar without allocating a byte buffer.
+	struct Scalar { uint32_t job = ir::NONE; ir::Kind kind = ir::Kind::Void; Slot value{}; } scalar;
 	enum class Result { Copy, Containers, Plain };
 	Result result = Result::Copy;
 	std::vector<std::shared_ptr<void>> resources; // Native, exclusively owned Godot results.

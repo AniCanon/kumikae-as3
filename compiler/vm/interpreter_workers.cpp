@@ -86,22 +86,19 @@ void Interpreter::run_job(const ir::Function &p_function, const ir::Instruction 
 		raise(module_.type_error_class, "Task.run requires a task result.");
 		return;
 	}
-	std::vector<Slot> values;
 	const auto &args = p_function.argument_lists[p_in.c];
-	values.reserve(args.size());
-	for (auto reg : args) values.push_back(regs[reg]);
 	WorkerBytes bytes;
 	Vector *last_use = nullptr;
 #if !defined(__EMSCRIPTEN__) || defined(__EMSCRIPTEN_PTHREADS__)
+	bytes.result = heap_.constructions ? WorkerBytes::Result::Containers : WorkerBytes::Result::Plain;
 	if (!hook_) last_use = last_vector_input(worker_module(), p_function, frames_.back().pc - 1, regs, native_ != nullptr);
 #endif
-	if (!write_job_arguments(module_, p_in.b, values.data(), values.size(), bytes, &heap_.handles, last_use)) {
+	if (!write_job_arguments(module_, p_in.b, regs, args.size(), bytes, &heap_.handles, last_use, args.data())) {
 		raise(module_.type_error_class, "Cannot copy the arguments to Task.run.");
 		return;
 	}
 #if !defined(__EMSCRIPTEN__) || defined(__EMSCRIPTEN_PTHREADS__)
 	if (native_) bytes.code = native_->worker_code(p_in.b);
-	bytes.result = heap_.constructions ? WorkerBytes::Result::Containers : WorkerBytes::Result::Plain;
 #endif
 	if (!jobs_) jobs_ = std::make_unique<Jobs>(*this);
 	jobs_->post(task, std::move(bytes));

@@ -1,8 +1,10 @@
 #include "worker_session.h"
 
 #include "interpreter.h"
-#include "worker_values.h"
+#include "worker_wire.h"
 #include "worker_engine.h"
+
+#include <cstring>
 
 namespace kas3 {
 namespace vm {
@@ -20,6 +22,7 @@ struct WorkerSession::State final : Output {
 	bool jobs = false;
 	bool ready = false;
 	std::string error_text;
+	std::vector<Slot> arguments; // One non-reentrant job executes on this worker at a time.
 
 	State(const ir::Module &p_module, uint32_t p_timeout, const std::atomic<bool> *p_shutdown) :
 			module(p_module), timeout(p_timeout ? p_timeout : Interpreter::FLASH_TIME_LIMIT), shutdown(p_shutdown),
@@ -72,20 +75,29 @@ WorkerReply WorkerSession::execute(uint32_t p_id, const WorkerBytes &p_value) {
 			reply.error = state.error_text.empty() ? "Could not start the isolated job." : state.error_text;
 			return reply;
 		}
-		uint32_t job;
-		std::vector<Slot> arguments;
-		if (!read_job_arguments(machine->heap(), p_value, job, arguments)) {
+		auto &arguments = state.arguments;
+		const auto &scalar = p_value.scalar;
+		uint32_t job = scalar.job;
+		const bool compact = job != ir::NONE;
+		const auto &module = machine->module();
+		if (!(compact ? valid_job_scalar(module, scalar) : read_job_arguments(machine->heap(), p_value, job, arguments))) {
 			reply.error = "The worker could not read the arguments of the job.";
 			return reply;
 		}
-		const auto &callee = machine->module().functions[job];
+		const size_t count = compact ? static_cast<size_t>(scalar.kind != ir::Kind::Void) : arguments.size();
+		const auto &callee = module.functions[job];
 		state.error_text.clear();
 		Slot result;
 		result.bits = 0;
-		const bool called = machine->call_function(job, arguments.data(), arguments.size(), &result);
+		const bool called = machine->call_function(job, compact ? &scalar.value : arguments.data(), count, &result);
 		for (size_t i = 0; i < arguments.size(); ++i) machine->discard(callee.registers[i], arguments[i]);
+		arguments.clear();
 		if (!called) {
 			reply.error = state.error_text.empty() ? "The worker job failed." : state.error_text;
+		} else if (p_value.result != WorkerBytes::Result::Copy && worker_scalar(callee.result)) {
+			reply.value.scalar.kind = callee.result;
+			reply.value.scalar.value.bits = 0;
+			std::memcpy(&reply.value.scalar.value, &result, worker_scalar_size(callee.result));
 		} else if (callee.result != ir::Kind::Void) {
 			if (callee.result == ir::Kind::Obj && p_value.result != WorkerBytes::Result::Copy) {
 				reply.owned = WorkerGraph::take(machine->heap(), static_cast<Object *>(result.p), p_value.result == WorkerBytes::Result::Plain);
