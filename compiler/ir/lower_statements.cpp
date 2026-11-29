@@ -3,6 +3,7 @@
 #include "lower_functions.h"
 #include "lower_operators.h"
 #include "lower_statements.h"
+#include "lower_sequences.h"
 #include "lower_vectors.h"
 
 #include <algorithm>
@@ -362,6 +363,9 @@ void Statements::by_kind(Stmt *p_statement) {
 		case NodeKind::Break:
 		case NodeKind::Continue:
 			break_or_continue(p_statement);
+			break;
+		case NodeKind::Yield:
+			Sequences(l_).yield_value(static_cast<Yield *>(p_statement));
 			break;
 		case NodeKind::Return:
 			return_statement(p_statement);

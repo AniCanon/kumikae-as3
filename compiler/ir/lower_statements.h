@@ -9,6 +9,7 @@ namespace kas3 {
 namespace ir {
 
 class Statements {
+	friend class Sequences; // Closing a suspended yield returns through its enclosing finally blocks.
 	Lowerer &l_;
 
 	void by_kind(Stmt *p_statement);

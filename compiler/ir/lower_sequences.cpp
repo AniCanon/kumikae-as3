@@ -1,5 +1,6 @@
 #include "lower_sequences.h"
 #include "lower_statements.h"
+#include "lower_sequence_frames.h"
 
 namespace kas3 {
 namespace ir {
@@ -53,6 +54,23 @@ uint32_t Sequences::base(const Type *p_sequence) {
 	l_.module_.functions[close].code = { { Op::ReturnVoid } };
 	l_.module_.classes[index].methods = { advance, close };
 	return index;
+}
+
+void Sequences::yield_value(Yield *p_yield) {
+	const Type *element = l_.result_type_->element;
+	Kind kind = Kind::Any;
+	l_.kind_of(element, &kind);
+	const uint32_t value = l_.typed(p_yield->value, element, kind);
+	const uint32_t pc = l_.emit(Op::Return, p_yield->offset, value);
+	// Close resumes immediately after this marker. An ordinary advance skips the cleanup branch.
+	Statements(l_).leave_return(p_yield->offset, NONE);
+	l_.yields_.emplace_back(pc, l_.here());
+}
+
+void Sequences::finish(FunctionDecl *p_decl) {
+	const uint32_t klass = base(l_.result_type_);
+	const std::string_view source = l_.unit_->source.text();
+	make_sequence_frame(l_.module_, l_.function_index_, klass, l_.yields_, source.substr(p_decl->offset, p_decl->end - p_decl->offset));
 }
 
 } // namespace ir

@@ -3,6 +3,7 @@
 #include "lower_engine.h"
 #include "lower_functions.h"
 #include "lower_statements.h"
+#include "lower_sequences.h"
 
 namespace kas3 {
 namespace ir {
@@ -12,6 +13,8 @@ void Bodies::begin(uint32_t p_function, Unit &p_unit, Symbol *p_class) {
 	l_.unit_ = &p_unit;
 	l_.class_ = p_class;
 	l_.constructor_ = false;
+	l_.generator_ = nullptr;
+	l_.yields_.clear();
 	l_.result_type_ = nullptr;
 	l_.locals_.clear();
 	l_.arguments_reg_ = NONE;
@@ -99,6 +102,9 @@ void Bodies::parameters(FunctionDecl *p_function) {
 void Bodies::end(uint32_t p_position) {
 	if (l_.fn().result == Kind::Void) {
 		l_.emit(Op::ReturnVoid, p_position);
+		if (l_.generator_) {
+			Sequences(l_).finish(l_.generator_);
+		}
 	} else {
 		// Falling off the end gives the type's default value.
 		l_.emit(Op::Return, p_position, l_.fn().result == Kind::Any ? l_.empty_untyped(l_.result_type_, p_position) : l_.default_value(l_.fn().result, p_position, l_.result_type_));
@@ -106,14 +112,15 @@ void Bodies::end(uint32_t p_position) {
 }
 
 bool Bodies::signature(FunctionDecl *p_function) {
-	if (p_function->is_generator) {
-		l_.error(p_function->return_type->offset, "sequence generators require resumable frames");
-		return false;
-	}
 	TypeRef *result = p_function->return_type;
 	l_.result_type_ = result ? l_.compilation_.type_of(result) : l_.compilation_.any_type();
 	parameters(p_function);
-	l_.fn().result = result ? l_.written_kind(result, result->offset, Kind::Void) : Kind::Any;
+	if (p_function->is_generator) {
+		l_.generator_ = p_function;
+		l_.fn().result = Kind::Void; // The running body exits without a value. Its factory returns a frame.
+	} else {
+		l_.fn().result = result ? l_.written_kind(result, result->offset, Kind::Void) : Kind::Any;
+	}
 	return true;
 }
 
