@@ -328,6 +328,20 @@ check("statics.gd: a call from a worker thread is refused and says so",
 check("statics.gd: no AS3 error", "Error #" not in output and "does not run" not in output and "Godot has no" not in output,
       output[-900:])
 
+with tempfile.TemporaryDirectory() as scratch:
+    fixture = os.path.join(scratch, "await_signal")
+    shutil.copytree(os.path.join(tests, "godot_await_signal"), fixture)
+    shutil.copy(os.path.join(project, "kas3.gdextension"), fixture)
+    shutil.copytree(os.path.join(project, "bin"), os.path.join(fixture, "bin"))
+    os.makedirs(os.path.join(fixture, ".godot"))
+    shutil.copy(listed, os.path.join(fixture, ".godot"))
+    run = subprocess.run([godot, "--headless", "--path", fixture, "--max-fps", "120", "--quit-after", "135"],
+                         capture_output=True, text=True, timeout=30)
+    output = run.stdout + run.stderr
+    check("signal awaits resume with their Godot payloads", run.returncode == 0 and "ERROR:" not in output and
+          "AWAIT_SIGNAL ok=true inline=true deferred=true empty=true array=true cancelled=true typed=true" in output,
+          output[-1800:])
+
 # A persistent worker delivers replies in the language frame, including after an earlier message threw.
 run = subprocess.run([godot, "--headless", "--path", project, "--max-fps", "120", "res://worker_mailbox.tscn"],
                      capture_output=True, text=True, timeout=30)

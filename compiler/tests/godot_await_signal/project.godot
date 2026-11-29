@@ -1,0 +1,7 @@
+config_version=5
+[application]
+config/name="AS3 awaited signal fixture"
+config/features=PackedStringArray("4.7")
+run/main_scene="res://await_signal.tscn"
+[rendering]
+renderer/rendering_method="gl_compatibility"
