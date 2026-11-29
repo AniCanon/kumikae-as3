@@ -24,6 +24,13 @@ Jobs::~Jobs() {
 	for (auto &request : pending_) owner_.release_object(request.task);
 }
 
+void Jobs::cancel_all() {
+	for (const auto &lane : lanes_) {
+		if (lane.task) owner_.cancel_task(lane.task);
+	}
+	for (const auto &request : pending_) owner_.cancel_task(request.task);
+}
+
 bool Jobs::busy() const {
 	return !pending_.empty() || std::any_of(lanes_.begin(), lanes_.end(), [](const auto &lane) { return lane.task; });
 }

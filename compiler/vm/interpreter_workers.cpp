@@ -26,8 +26,14 @@ void Interpreter::stop_workers() {
 	workers_.reset();
 }
 
-bool Interpreter::has_workers() const {
-	return has_jobs() || (workers_ && !workers_->empty());
+bool Interpreter::has_open_mailboxes() const {
+	return workers_ && !workers_->empty();
+}
+
+void Interpreter::cancel_jobs_for_reload() {
+	if (!has_jobs()) return;
+	jobs_->cancel_all();
+	jobs_.reset(); // Interrupt and join executors before swapping code. Deliver cancellations in the new VM.
 }
 
 void Interpreter::drain_workers() {

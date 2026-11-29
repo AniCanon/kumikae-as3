@@ -398,7 +398,7 @@ bool Project::reload_with_errors(std::string *r_errors) {
 		}
 		return false;
 	}
-	if (program && program->valid_ && program->interpreter().has_workers()) {
+	if (program && program->valid_ && program->interpreter().has_open_mailboxes()) {
 		if (r_errors) *r_errors = "close active workers and deliver their replies before hot reload";
 		return false;
 	}
@@ -427,6 +427,7 @@ bool Project::reload_with_errors(std::string *r_errors) {
 		}
 		return false;
 	}
+	program->interpreter().cancel_jobs_for_reload();
 	free_instances_freed_elsewhere(); // Before the instances are looked through: their objects are gone.
 	Moved moved;
 	std::unique_ptr<vm::Interpreter> fresh;

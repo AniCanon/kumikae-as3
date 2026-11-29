@@ -78,6 +78,16 @@ void Reload::commit_task_waits() {
 		from_.release_object(signal);
 	}
 	old.signals_.clear();
+	if (auto &failures = from_.heap_.task_failures) {
+		for (auto it = failures->pending.begin(); it != failures->pending.end();) {
+			auto moved = moved_.find(it->first);
+			if (moved == moved_.end()) { ++it; continue; }
+			auto &target = to_.heap_.task_failures;
+			if (!target) target = std::make_unique<TaskFailures>(to_.host_.output);
+			target->pending.emplace(moved->second, std::move(it->second));
+			it = failures->pending.erase(it);
+		}
+	}
 	for (const auto &name : changed_tasks_) {
 		to_.host_.output.print("Cancelled a waiting async function after its code changed: " + name);
 	}

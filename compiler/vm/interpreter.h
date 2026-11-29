@@ -390,7 +390,8 @@ public:
 	bool start();
 	bool start_isolated(const std::atomic<bool> *p_shutdown);
 	void stop_workers();
-	bool has_workers() const;
+	bool has_open_mailboxes() const;
+	void cancel_jobs_for_reload();
 	bool has_jobs() const;
 	bool wants_job_result(Object *p_task) const;
 	void drain_workers();

@@ -26,6 +26,7 @@ public:
 	void post(Object *p_task, WorkerBytes p_value);
 	void drain();
 	bool busy() const;
+	void cancel_all();
 };
 
 } // namespace vm
