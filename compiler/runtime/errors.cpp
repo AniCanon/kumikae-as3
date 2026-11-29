@@ -24,7 +24,10 @@ std::string site_line(const Host &p_host, uint32_t p_function, uint32_t p_line) 
 
 // A function that an error leaves, added to its trace: a runaway recursion has thousands, and the first
 // few and a count say as much.
-void traced(Host &r_host, uint32_t p_function, uint32_t p_line, std::string *r_trace, size_t *r_lines) {
+void traced(Host &r_host, uint32_t p_function, uint32_t p_line, std::string *r_trace, size_t *r_lines, uint32_t *r_last) {
+	const uint32_t previous = std::exchange(*r_last, p_function);
+	if (*r_lines && previous < r_host.module.functions.size() && !ir::SourceStack::shows_above(
+			r_host.module.functions[previous].name, r_host.module.functions[p_function].name)) return;
 	if (*r_lines < vm::Interpreter::MAX_TRACE) {
 		*r_trace += site_line(r_host, p_function, p_line) + "\n";
 	}
@@ -126,6 +129,7 @@ bool call_failed(Context *c) {
 	c->failing = true;
 	host.trace = std::move(carried.trace);
 	host.trace_lines = carried.lines;
+	host.last_frame = carried.last_frame;
 	host.thrown_function = NONE;
 	for (uint32_t i = 0; i < host.program.function_count && !carried.function.empty(); i++) {
 		if (host.module.functions[i].name + "()" == carried.function) {
@@ -158,6 +162,7 @@ void rethrow(Context *c, Slot p_any, uint32_t p_register, bool *r_traced) {
 			host.trace_lines = host.kept[i].lines;
 			host.thrown_function = host.kept[i].origin;
 			host.thrown_line = host.kept[i].line;
+			host.last_frame = host.kept[i].last_frame;
 			host.await_site = std::move(host.kept[i].await_site);
 			host.kept.erase(host.kept.begin() + static_cast<std::ptrdiff_t>(i));
 			*r_traced = true; // The function's line, where the error was thrown, is in.
@@ -195,9 +200,9 @@ Slot caught(Context *c, uint32_t p_function, uint32_t p_line, uint32_t p_registe
 	const uint32_t origin = known ? host.thrown_function : p_function;
 	const uint32_t line = known ? host.thrown_line : p_line;
 	if (p_mode == 1) {
-		KeptTrace kept{ c->depth, p_register, host.trace, host.trace_lines, origin, line, std::move(awaited) };
+		KeptTrace kept{ c->depth, p_register, host.trace, host.trace_lines, origin, line, host.last_frame, std::move(awaited) };
 		if (!traced_here) {
-			traced(host, p_function, p_line, &kept.trace, &kept.lines);
+			traced(host, p_function, p_line, &kept.trace, &kept.lines, &kept.last_frame);
 		}
 		// A finally that catches again replaces what it kept: one left behind is never taken by another.
 		bool replaced = false;
@@ -219,7 +224,7 @@ Slot caught(Context *c, uint32_t p_function, uint32_t p_line, uint32_t p_registe
 			const auto &fn = host.module.functions[origin];
 			if (awaited) host.caught_async = { host.trace, std::move(awaited->function), std::move(awaited->file), awaited->line };
 			else host.caught_async = { host.trace, std::string(ir::source_function(fn.name)) + "()", fn.file < host.module.files.size() ? host.module.files[fn.file] : "?", static_cast<int32_t>(line) };
-			if (!traced_here) host.caught_async.trace += site_line(host, p_function, p_line) + "\n";
+			if (!traced_here) traced(host, p_function, p_line, &host.caught_async.trace, &host.trace_lines, &host.last_frame);
 			host.caught_value = thrown;
 		}
 	}
@@ -238,7 +243,7 @@ void leave_failed(Context *c, uint32_t p_function, uint32_t p_line, bool p_trace
 		c->host->thrown_line = p_line;
 	}
 	if (!p_traced) {
-		traced(*c->host, p_function, p_line, &c->host->trace, &c->host->trace_lines);
+		traced(*c->host, p_function, p_line, &c->host->trace, &c->host->trace_lines, &c->host->last_frame);
 	}
 }
 
@@ -251,6 +256,7 @@ void forget_kept(Context *c) {
 
 void Host::await_failure(vm::AsyncFailure p_report) {
 	trace = std::move(p_report.trace);
+	last_frame = context.frames ? context.frames->function : NONE;
 	trace_lines = static_cast<size_t>(std::count(trace.begin(), trace.end(), '\n'));
 	await_site = vm::Site{ std::move(p_report.function), std::move(p_report.file), p_report.line };
 }

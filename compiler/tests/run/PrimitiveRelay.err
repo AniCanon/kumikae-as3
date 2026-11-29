@@ -1,5 +1,14 @@
+7
+	at PrimitiveRelay/rec()[PrimitiveRelay.as:25]
+	at PrimitiveRelay/rec()[PrimitiveRelay.as:26]
+	at PrimitiveRelay/rec()[PrimitiveRelay.as:26]
+	at PrimitiveRelay/recursive()[PrimitiveRelay.as:28]
 same
 	at PrimitiveRelay/fail()[PrimitiveRelay.as:11]
 	awaited at PrimitiveRelay/relay()[PrimitiveRelay.as:17]
 same
 	at PrimitiveRelay/replace()[PrimitiveRelay.as:22]
+deep
+	at PrimitiveRelay/deep()[PrimitiveRelay.as:30]
+	awaited at PrimitiveRelay/deep()[PrimitiveRelay.as:31]
+	awaited at PrimitiveRelay/deep()[PrimitiveRelay.as:31]

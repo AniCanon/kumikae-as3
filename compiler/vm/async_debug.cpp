@@ -49,7 +49,7 @@ void AsyncDebug::propagate(Object *p_parent, Object *p_child, Slot p_error) {
 			if (vm_.native_) {
 				vm_.native_->await_failure(std::move(report));
 			} else {
-				vm_.thrown_at_ = { std::move(report.function), std::move(report.file), report.line };
+				vm_.thrown_at_ = { std::move(report.function), std::move(report.file), report.line, vm_.frames_.back().function };
 				vm_.trace_ = std::move(report.trace);
 				vm_.trace_lines_ = static_cast<size_t>(std::count(vm_.trace_.begin(), vm_.trace_.end(), '\n'));
 				vm_.frames_.back().traced = true;

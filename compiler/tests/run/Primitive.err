@@ -1,4 +1,3 @@
 failed during yield
 	at Primitive/values()[Primitive.as:6]
-	at Primitive/values()[Primitive.as:4]
 	awaited at Primitive/consume()[Primitive.as:9]

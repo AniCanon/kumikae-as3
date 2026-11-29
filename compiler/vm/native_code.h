@@ -18,6 +18,7 @@ namespace vm {
 // native code built as its functions were left, and where it was thrown.
 struct NativeError {
 	Slot error;
+	uint32_t last_frame = ir::NONE;
 	std::string trace;
 	size_t lines = 0;
 	std::string function;

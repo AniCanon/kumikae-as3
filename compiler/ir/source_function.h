@@ -28,15 +28,18 @@ class SourceStack {
 	std::string_view inner_;
 
 public:
-	bool shows(std::string_view p_name) {
-		const auto inner = inner_;
-		inner_ = p_name;
-		const auto source = source_function(inner);
-		if (source == inner || source != source_function(p_name)) return true;
+	static bool shows_above(std::string_view p_inner, std::string_view p_name) {
+		const auto source = source_function(p_inner);
+		if (source == p_inner || source != source_function(p_name)) return true;
 		if (p_name == source) return false; // The factory that invoked its resume body.
 		const auto slash = p_name.rfind('/');
 		const auto suffix = p_name.substr(slash + 1);
 		return suffix != "advance" && suffix != "close" && suffix != "step";
+	}
+	bool shows(std::string_view p_name) {
+		const bool visible = shows_above(inner_, p_name);
+		inner_ = p_name;
+		return visible;
 	}
 };
 

@@ -69,6 +69,7 @@ struct KeptTrace {
 	size_t lines;
 	uint32_t origin;
 	uint32_t line;
+	uint32_t last_frame;
 	std::optional<vm::Site> await_site;
 };
 
@@ -105,6 +106,7 @@ struct Host final : vm::NativeCode {
 	size_t trace_lines = 0;
 	uint32_t thrown_function = NONE; // Where the error on its way out was thrown: the trace's first line.
 	uint32_t thrown_line = 0;
+	uint32_t last_frame = NONE; // Last physical frame visited while unwinding the trace.
 	std::optional<vm::Site> await_site; // A propagated value's original source may precede a hot reload.
 	// An error on its way out, set aside while a function is called from outside all the same (Godot going
 	// on to a signal's next listener after one failed), to be on its way again when that call is over.
@@ -114,6 +116,7 @@ struct Host final : vm::NativeCode {
 		size_t lines;
 		uint32_t thrown_function;
 		uint32_t thrown_line;
+		uint32_t last_frame;
 		std::optional<vm::Site> await_site;
 	};
 	std::vector<Waiting> waiting;

@@ -130,7 +130,7 @@ bool Host::run_native(uint32_t p_function, uint32_t p_what, uint32_t p_register,
 // script, through the interpreter): the error is the interpreter's to carry out and report there. Inside
 // a thunk it stays the context's, which the thunk's caller is waiting to find.
 void Host::set_aside() {
-	waiting.push_back(Waiting{ context.pending, std::move(trace), trace_lines, thrown_function, thrown_line, std::exchange(await_site, {}) });
+	waiting.push_back(Waiting{ context.pending, std::move(trace), trace_lines, thrown_function, thrown_line, last_frame, std::exchange(await_site, {}) });
 	context.pending = empty();
 	context.failing = false;
 	trace.clear();
@@ -146,6 +146,7 @@ void Host::restore() {
 	trace_lines = last.lines;
 	thrown_function = last.thrown_function;
 	thrown_line = last.thrown_line;
+	last_frame = last.last_frame;
 	await_site = std::move(last.await_site);
 	waiting.pop_back();
 }
@@ -159,6 +160,7 @@ bool Host::hand_over(vm::NativeError *r_error) {
 	r_error->error = context.pending;
 	r_error->trace = std::move(trace);
 	r_error->lines = trace_lines;
+	r_error->last_frame = last_frame;
 	if (await_site) {
 		r_error->function = await_site->function;
 		r_error->file = await_site->file;

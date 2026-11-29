@@ -67,6 +67,7 @@ static void awaited_stream_throw_site() {
 	CHECK_EQ(log.line, 6);
 	if (!log.errors.empty()) {
 		CHECK(log.errors[0].find("at Primitive/values()[Primitive.as:6]") != std::string::npos);
+		CHECK(log.errors[0].find("Primitive.as:4]") == std::string::npos);
 		CHECK(log.errors[0].find("awaited at Primitive/consume()[Primitive.as:9]") != std::string::npos);
 	}
 }

@@ -32,6 +32,9 @@ void Interpreter::traced_frame(const Frame &p_frame, std::string *r_trace, size_
 	if (p_frame.function == module_.library_function) {
 		return; // The library's own frame, which is no place in the program.
 	}
+	const auto previous = std::exchange(r_site->last_frame, p_frame.function);
+	if (*r_lines && previous < module_.functions.size() &&
+			!ir::SourceStack::shows_above(module_.functions[previous].name, module_.functions[p_frame.function].name)) return;
 	if (*r_lines == 0) {
 		const Function &function = module_.functions[p_frame.function];
 		r_site->function = std::string(ir::source_function(function.name)) + "()";
@@ -213,6 +216,7 @@ bool Interpreter::take_carried(NativeError *r_error) {
 		r_error->function = std::move(thrown_at_.function);
 		r_error->file = std::move(thrown_at_.file);
 		r_error->line = thrown_at_.line;
+		r_error->last_frame = thrown_at_.last_frame;
 		pending_.bits = 0;
 		failing_ = false;
 		trace_.clear();
@@ -228,6 +232,7 @@ bool Interpreter::take_carried(NativeError *r_error) {
 	r_error->function = std::move(carried_.at.function);
 	r_error->file = std::move(carried_.at.file);
 	r_error->line = carried_.at.line;
+	r_error->last_frame = carried_.at.last_frame;
 	carried_ = Carried();
 	stopped_ = false; // Set so that the instruction beneath would end and raise it: there is none.
 	return true;
@@ -238,7 +243,7 @@ void Interpreter::report_native(NativeError p_error) {
 	failing_ = true;
 	trace_ = std::move(p_error.trace);
 	trace_lines_ = p_error.lines;
-	thrown_at_ = Site{ std::move(p_error.function), std::move(p_error.file), p_error.line };
+	thrown_at_ = Site{ std::move(p_error.function), std::move(p_error.file), p_error.line, p_error.last_frame };
 	report();
 }
 

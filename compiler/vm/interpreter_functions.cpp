@@ -82,7 +82,7 @@ void Interpreter::native_op(const Instruction &p_in) {
 		failing_ = true;
 		trace_ = std::move(error.trace);
 		trace_lines_ = error.lines;
-		thrown_at_ = Site{ std::move(error.function), std::move(error.file), error.line };
+		thrown_at_ = Site{ std::move(error.function), std::move(error.file), error.line, error.last_frame };
 		frames_[index].traced = true;
 		return;
 	}

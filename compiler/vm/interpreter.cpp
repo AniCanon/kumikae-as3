@@ -321,6 +321,8 @@ bool Interpreter::call(uint32_t p_function, const Slot *p_arguments, size_t p_co
 	const bool outer_failing = failing_;
 	std::string outer_trace = std::move(trace_);
 	size_t outer_lines = trace_lines_;
+	std::optional<Site> outer_site;
+	if (outer_lines) outer_site = std::move(thrown_at_);
 	bool outer_stopped = stopped_;
 	bool outer_halted = halted_;
 	pending_.bits = 0;
@@ -374,6 +376,7 @@ bool Interpreter::call(uint32_t p_function, const Slot *p_arguments, size_t p_co
 	failing_ = outer_failing;
 	trace_ = std::move(outer_trace);
 	trace_lines_ = outer_lines;
+	if (outer_site) thrown_at_ = std::move(*outer_site);
 	// Stopped, the instruction that made the engine's call ends as soon as it can: run() raises the error
 	// there (raise_carried()). Nothing on the path that succeeds looks for it.
 	stopped_ = outer_stopped || carry;

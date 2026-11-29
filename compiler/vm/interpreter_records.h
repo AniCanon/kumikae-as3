@@ -42,6 +42,7 @@ struct Site {
 	std::string function;
 	std::string file;
 	int32_t line = 0;
+	uint32_t last_frame = ir::NONE; // Last physical frame visited while unwinding this trace.
 };
 
 // An error carried back from a call the engine made, kept until the instruction that made the call ends
