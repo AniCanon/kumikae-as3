@@ -2,7 +2,7 @@
 #pragma once
 
 #include "runtime.h"
-#include "worker_transport.h"
+#include "worker_session.h"
 
 #include <deque>
 
@@ -12,11 +12,12 @@ namespace vm {
 class Interpreter;
 class Jobs {
 	struct Request { Object *task; WorkerBytes bytes; };
-	struct Lane { std::unique_ptr<WorkerTransport> transport; Object *task = nullptr; };
+	struct Lane { std::unique_ptr<WorkerTransport> transport; Object *task = nullptr; bool retiring = false; };
 	Interpreter &owner_;
 	std::deque<Request> pending_;
 	std::vector<Lane> lanes_;
 	size_t limit_;
+	std::unique_ptr<WorkerSession> fallback_;
 	void send();
 	void finish(Object *p_task, WorkerReply &p_reply);
 

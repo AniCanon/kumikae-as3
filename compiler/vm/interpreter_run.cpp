@@ -1,4 +1,5 @@
 #include "interpreter_internal.h"
+#include "worker_transport.h"
 #include "numeric_dispatch.h"
 
 #include <algorithm>
@@ -546,6 +547,9 @@ bool Interpreter::run(size_t p_depth, Slot *r_result) {
 				break;
 			case Op::ParallelEach:
 				parallel_each(r[in.a].i, static_cast<Object *>(r[in.b].p));
+				break;
+			case Op::TaskWorkers:
+				r[in.a].i = isolated_ ? 0 : static_cast<int32_t>(worker_capacity());
 				break;
 			case Op::TaskRun:
 				run_job(function, in);

@@ -122,6 +122,8 @@ package {
 
 	/** Represents the eventual result of an async call. */
 	public final native class Task {
+		/** Maximum number of isolated jobs that can execute simultaneously on this host. */
+		public static native function get workers():int;
 		public static native function delay(seconds:Number):Task;
 		public static native function all(tasks:*):*;
 		public static native function any(tasks:*):*;

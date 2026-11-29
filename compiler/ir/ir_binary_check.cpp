@@ -68,6 +68,7 @@ bool job_instruction_valid(const Module &p_module, const Function &p_fn, const I
 			return args.size() == 2 && args[0] < p_fn.registers.size() && args[1] < p_fn.registers.size() &&
 					p_fn.registers[args[0]] == Kind::I32 && p_fn.registers[args[1]] == Kind::I32;
 		}
+		case Op::TaskWorkers: return p_fn.registers[p_in.a] == Kind::I32;
 		case Op::TaskRun: {
 			const auto &fn = p_module.functions[p_in.b];
 			const auto &args = p_fn.argument_lists[p_in.c];
@@ -112,7 +113,7 @@ bool instruction_valid(const Module &p_module, const Function &p_fn, const Instr
 		case Op::TaskComplete: case Op::TaskCancel:
 			return p_fn.registers[p_in.a] == Kind::Obj;
 		case Op::ParallelEach: case Op::AtomicNew: case Op::AtomicStore: case Op::AtomicLoad: case Op::AtomicAdd: case Op::AtomicCompare:
-		case Op::TaskRun:
+		case Op::TaskRun: case Op::TaskWorkers:
 			return job_instruction_valid(p_module, p_fn, p_in);
 		case Op::WorkerOpen: {
 			const auto &args = p_fn.argument_lists[p_in.c];

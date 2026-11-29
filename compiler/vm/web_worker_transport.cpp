@@ -11,6 +11,10 @@ namespace {
 WebWorkerSource read_source = nullptr;
 
 // The port table belongs to this Wasm instance. Only copied buffers leave its heap.
+EM_JS(int, browser_cores, (), {
+	return typeof Worker === 'function' ? (globalThis.navigator?.hardwareConcurrency || 2) : -1;
+});
+
 EM_JS(int, open_port, (const uint8_t *source, size_t length, const uint8_t *program, size_t size, uint32_t handler, uint32_t timeout), {
 	const state = Module['kas3WorkerPorts'] || (Module['kas3WorkerPorts'] = {next: 0, ports: new Map()});
 	let url;
@@ -118,11 +122,15 @@ class BrowserWorker final : public WorkerTransport {
 	int port_;
 public:
 	explicit BrowserWorker(int p_port) : port_(p_port) {}
-	~BrowserWorker() override { release_port(port_); }
+	~BrowserWorker() override { interrupt(); }
+	void interrupt() override {
+		if (port_) release_port(port_);
+		port_ = 0;
+	}
 	bool post(uint32_t p_id, WorkerBytes p_input) override { return send_port(port_, p_id, p_input.data(), p_input.size()); }
 	bool poll(WorkerReply &r_reply) override {
 		uint32_t info[3];
-		if (!peek_port(port_, info)) {
+		if (!port_ || !peek_port(port_, info)) {
 			return false;
 		}
 		r_reply.id = info[0];
@@ -132,13 +140,18 @@ public:
 		return true;
 	}
 	void close() override { close_port(port_); }
-	bool finished() override { return port_finished(port_); }
+	bool finished() override { return !port_ || port_finished(port_); }
 };
 
 } // namespace
 
 void set_web_worker_source(WebWorkerSource p_source) {
 	read_source = p_source;
+}
+
+unsigned worker_capacity() {
+	const int cores = read_source ? browser_cores() : -1;
+	return cores < 0 ? 0u : job_capacity(static_cast<unsigned>(cores));
 }
 
 std::unique_ptr<WorkerTransport> open_worker_transport(const ir::Module &p_module, uint32_t p_handler, uint32_t p_timeout_ms) {

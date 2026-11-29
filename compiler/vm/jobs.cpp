@@ -5,16 +5,12 @@
 #include "worker_values.h"
 
 #include <algorithm>
-#include <thread>
+
 
 namespace kas3 {
 namespace vm {
 
-Jobs::Jobs(Interpreter &p_owner) : owner_(p_owner) {
-	// Leave room for the game thread. A browser may withhold the hardware count.
-	const unsigned cores = std::thread::hardware_concurrency();
-	limit_ = cores == 0 ? 2 : std::min(4u, std::max(1u, cores - 1));
-}
+Jobs::Jobs(Interpreter &p_owner) : owner_(p_owner), limit_(worker_capacity()) {}
 
 Jobs::~Jobs() {
 	for (auto &lane : lanes_) {
@@ -38,7 +34,7 @@ bool Jobs::busy() const {
 void Jobs::post(Object *p_task, WorkerBytes p_value) {
 	retain(p_task);
 	pending_.push_back({ p_task, std::move(p_value) });
-	send();
+	if (limit_) send();
 }
 
 void Jobs::send() {
@@ -49,7 +45,7 @@ void Jobs::send() {
 			pending_.pop_front();
 			continue;
 		}
-		auto lane = std::find_if(lanes_.begin(), lanes_.end(), [](const auto &each) { return !each.task; });
+		auto lane = std::find_if(lanes_.begin(), lanes_.end(), [](const auto &each) { return !each.retiring && !each.task; });
 		if (lane == lanes_.end()) {
 			if (lanes_.size() >= limit_) return;
 			lanes_.push_back({ open_worker_transport(owner_.worker_module(), ir::NONE, owner_.time_limit()), nullptr });
@@ -90,13 +86,35 @@ void Jobs::finish(Object *p_task, WorkerReply &p_reply) {
 }
 
 void Jobs::drain() {
+	if (!limit_) {
+		if (pending_.empty()) return;
+		Request request = std::move(pending_.front());
+		pending_.pop_front();
+		if (!owner_.wants_job_result(request.task)) {
+			owner_.release_object(request.task);
+			return;
+		}
+		if (!fallback_) fallback_ = std::make_unique<WorkerSession>(owner_.worker_module(), ir::NONE, owner_.time_limit());
+		WorkerReply reply = fallback_->execute(1, request.bytes);
+		finish(request.task, reply);
+		return;
+	}
 	for (auto &lane : lanes_) {
+		if (lane.task && !owner_.wants_job_result(lane.task)) {
+			lane.transport->interrupt();
+			lane.retiring = true;
+			owner_.release_object(lane.task);
+			lane.task = nullptr;
+		}
 		WorkerReply reply;
 		if (lane.task && lane.transport->poll(reply)) {
 			finish(lane.task, reply);
 			lane.task = nullptr;
 		}
 	}
+	lanes_.erase(std::remove_if(lanes_.begin(), lanes_.end(), [](const auto &lane) {
+		return lane.retiring && lane.transport->finished();
+	}), lanes_.end());
 	send();
 }
 

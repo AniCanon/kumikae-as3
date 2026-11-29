@@ -6,6 +6,7 @@
 #include <condition_variable>
 #include <deque>
 #include <mutex>
+#include <thread>
 
 
 namespace kas3 {
@@ -50,7 +51,7 @@ class WorkerThread final : public WorkerTransport {
 			}
 			WorkerReply reply = session.execute(request.id, request.value);
 			std::lock_guard<std::mutex> lock(mutex_);
-			replies_.push_back(std::move(reply));
+			if (!shutdown_.load(std::memory_order_relaxed)) replies_.push_back(std::move(reply));
 		}
 	}
 
@@ -59,14 +60,18 @@ public:
 			module_(p_module), handler_(p_handler), timeout_(p_timeout_ms) {}
 	bool start() { return thread_.start(enter, this); }
 	~WorkerThread() override {
+		interrupt();
+		thread_.join();
+	}
+	void interrupt() override {
 		{
 			std::lock_guard<std::mutex> lock(mutex_);
 			closed_ = true;
 			shutdown_.store(true, std::memory_order_relaxed);
 			queued_.clear();
+			replies_.clear();
 		}
 		available_.notify_one();
-		thread_.join();
 	}
 	bool post(uint32_t p_id, WorkerBytes p_value) override {
 		{
@@ -98,6 +103,8 @@ public:
 };
 
 } // namespace
+
+unsigned worker_capacity() { return job_capacity(std::thread::hardware_concurrency()); }
 
 std::unique_ptr<WorkerTransport> open_worker_transport(const ir::Module &p_module, uint32_t p_handler, uint32_t p_timeout_ms) {
 	auto worker = std::make_unique<WorkerThread>(p_module, p_handler, p_timeout_ms);

@@ -114,6 +114,11 @@ uint32_t Expressions::member_value(Expr *p_expression) {
 	uint32_t position = p_expression->offset;
 	Member *member = static_cast<Member *>(p_expression);
 	Symbol *symbol = member->resolved();
+	if (symbol && symbol->owner == l_.compilation_.builtin("Task") && member->name == "workers") {
+		const uint32_t out = l_.reg(Kind::I32);
+		l_.emit(Op::TaskWorkers, position, out);
+		return out;
+	}
 	if (const std::optional<uint32_t> klass = class_value(p_expression)) {
 		return *klass; // `flash.utils.Dictionary`, written with its package.
 	}
