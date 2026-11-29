@@ -6,7 +6,7 @@ tree that `src/` gives.
 
 Calling a `Sequence.<T>` generator creates a script object. Its first advance starts the body. Each yield stores the typed result and the registers needed by the next advance or close. A close takes the return path through active finally blocks. The interpreter and generated C++ execute the same frame methods. The frame's class identity includes its lowered body and register layout so hot reload can recognize a changed suspension point.
 
-An async function starts in the caller’s ordinary registers. A direct `await` can consume the result
+An async function with an immediate path starts in the caller’s ordinary registers. A direct `await` can consume the result
 there when the call completes immediately. An ordinary call returns a distinct Task, even when it
 completes synchronously. Storing that Task, passing it to a group or awaiting it twice preserves its
 identity, result and completion order. Optional and rest arguments use the original call’s argument
@@ -15,7 +15,9 @@ count. Inside the function, `arguments.callee` names the public AS3 function.
 A path that suspends allocates a frame, stores the registers live at that point and resumes at the
 same instruction. A pending scoped child also needs a frame so that the parent can cancel it. Godot
 instance methods register ownership before an operation that could invoke game code and free the
-owning node. A `finally` that can suspend during exception cleanup needs the frame on entry to its
+owning node. If every returning path of a Godot-owned method needs a frame, callers use its
+typed Task factory directly, including recursive calls. This avoids wrapping each link of a
+suspended chain in an untyped value. A `finally` that can suspend during exception cleanup needs the frame on entry to its
 protected region so the original AS3 error trace survives. Other paths through `try` can return or
 catch an error in the original invocation. An uncaught error becomes a failed Task and is raised at
 the caller’s `await`.
