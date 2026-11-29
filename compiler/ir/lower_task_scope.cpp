@@ -40,6 +40,7 @@ void Tasks::scope(FunctionDecl *p_function) {
 // emits its own spills and restores without visiting this path, so suspension keeps local tasks owned.
 void Tasks::escapes(Op p_op, uint32_t p_at, uint32_t p_a, uint32_t p_b, uint32_t p_c) {
 	const auto escape = [&](uint32_t reg) {
+		if (!l_.fn().is_static && reg == 0) return; // The AS3 receiver cannot be a Task.
 		const Kind kind = l_.kind_at(reg);
 		if (kind == Kind::Obj || kind == Kind::Any) l_.fn().code.push_back({ Op::TaskEscape, reg, 0, 0, p_at });
 	};
