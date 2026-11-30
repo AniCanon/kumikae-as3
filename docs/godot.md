@@ -456,8 +456,8 @@ breakpoint before launch so the device can stop during scene startup. Android ca
 Godot's ADB port forwarding. An iOS device needs a reachable Godot debugger endpoint. A tagged
 debug export can also run disconnected. A release export follows the preset's normal execution mode.
 
-The Android ARM64 emulator probe exercises the remote source stack, suspended sibling inspection
-and Step Over across `await`. [Build the optional libraries](../compiler/tests/README.md#mobile-source-debugger).
+On a physical Pixel 9, an Android ARM64 emulator and an iPhone 17 Pro simulator, the remote
+debugger showed both invocations’ locals and stepped across `await` in the selected one. [Build the optional libraries](../compiler/tests/README.md#mobile-source-debugger).
 
 ## Tests in a project
 

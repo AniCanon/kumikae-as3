@@ -120,7 +120,7 @@ difference is a failing test. Read more in [How it works](docs/how-it-works.md).
 | Native code when you press Play | Built; on by default on macOS |
 | iOS | Native AS3 runs in the Simulator and on a physical iPhone. [iOS export and signing](docs/godot.md#ios) |
 | Rider plugin and VS Code client | Syntax highlighting and completion |
-| Debugger | Desktop AS3 breakpoints, locals and stepping across `await` and `yield`. [Setup](docs/godot.md#debug-as3-on-desktop) |
+| Debugger | Desktop AS3 breakpoints and stepping across `await` and `yield`. Mobile debug exports support source inspection and stepping. [Setup](docs/godot.md#debug-as3-on-desktop) |
 | Android ARM64 | Debug and native release games run on an ARM64 emulator |
 | Windows, Linux | Planned |
 | Consoles | Planned, in a separate repository |
