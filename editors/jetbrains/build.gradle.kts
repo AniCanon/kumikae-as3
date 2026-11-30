@@ -281,6 +281,11 @@ tasks.withType<PrepareSandboxTask>().configureEach {
     from(rootDir.resolve("tools")) {
         include(
             "ios-device.py",
+            "ios_simulator_debug.py",
+            "desktop_debug_launch.py",
+            "mobile_debug_*.py",
+            "mobile_debug_*.gd",
+            "mobile_launch.py",
             "android_run.py",
             "game_export.py",
             "web_game.py",

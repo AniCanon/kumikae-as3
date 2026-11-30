@@ -6,8 +6,8 @@ import java.util.concurrent.TimeUnit
 internal object UiProbeDispatch {
     internal fun edt(action: () -> Unit) = ApplicationManager.getApplication().invokeAndWait(action)
 
-    internal fun await(name: String, state: () -> String = { "" }, condition: () -> Boolean) {
-        val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(30)
+    internal fun await(name: String, state: () -> String = { "" }, seconds: Long = 30, condition: () -> Boolean) {
+        val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(seconds)
         while (System.nanoTime() < deadline) {
             var ready = false
             edt { ready = condition() }

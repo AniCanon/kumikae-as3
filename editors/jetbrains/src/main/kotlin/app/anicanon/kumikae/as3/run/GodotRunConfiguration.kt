@@ -80,7 +80,8 @@ class GodotRunConfiguration(project: Project, factory: ConfigurationFactory, nam
     fun debugCommandLine(): GeneralCommandLine {
         val root = folder() ?: throw ExecutionException("The Godot project folder is missing.")
         val engine = godot() ?: throw ExecutionException("Install Godot to debug the game.")
-        val native = PluginFiles.native() ?: throw ExecutionException("The Kumikae debugger is missing from the plugin.")
+        val native =
+            PluginFiles.native() ?: throw ExecutionException("The Kumikae debugger is missing from the plugin.")
         val tools = native.resolve("tools")
         val scene = GodotLaunch.debugArguments(root, options.scene).getValue("scene").toString()
         return GeneralCommandLine(

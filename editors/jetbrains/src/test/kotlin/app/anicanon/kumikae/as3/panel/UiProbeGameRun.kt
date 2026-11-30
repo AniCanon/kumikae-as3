@@ -41,7 +41,9 @@ internal object UiProbeGameRun {
             try {
                 val root = checkNotNull(LocalFileSystem.getInstance().refreshAndFindFileByNioFile(folder))
                 val debugPort = System.getenv("KUMIKAE_DEBUG_PROBE_PORT")
-                if (debugPort != null || System.getenv("KUMIKAE_WEB_DEBUG_PROBE") == "1") {
+                if (debugPort != null || System.getenv("KUMIKAE_WEB_DEBUG_PROBE") == "1" ||
+                    System.getenv("KUMIKAE_MOBILE_DEBUG_PROBE") != null
+                ) {
                     UiProbeDebugger.run(project, root, debugPort.orEmpty(), report)
                     return
                 }
