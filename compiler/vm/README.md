@@ -103,7 +103,9 @@ Each interpreter owns the state of `Math.random()`. Generated C++ draws from its
   256 KiB cap across all classes. Reuse starts
   a new lifetime on the collector's young list and initializes every field to its AS3 default.
 - Untyped values use three low address bits for pointer kinds. On 64-bit targets one more bit records
-  a tag in the top byte. On wasm32 that fourth bit belongs to the address.
+  a tag in the top byte. On wasm32 that fourth bit belongs to the address. On 64-bit desktop Linux
+  a slot preserves a 48-bit address by moving its highest address bit to bit 63, a pattern unused by
+  canonical numbers. Worker threads can therefore use their ordinary high heap addresses without boxing.
 - **A `Vector.<byte>` stores one byte per element.** The int, uint and float vectors use four bytes
   per element. Other vectors use an eight-byte slot. Use `place()`, `set_place()`, `move_places()`
   and `clear_places()` in `runtime.h` to access any layout. Scalar bytes use the slot's unsigned

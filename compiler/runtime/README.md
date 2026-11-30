@@ -57,8 +57,9 @@ says the library must be built again and runs the scripts on the interpreter. A 
 exits with status 2.
 
 `RUNTIME_LAYOUT` is one number in `layout.h`. Raise it by hand with every change that would make a library
-built earlier be misread. The sizes of the shared structs are asserted beside it, so a struct that changes
-size without the number moving doesn't build.
+built earlier be misread. The number also identifies the 48-bit pointer encoding on 64-bit desktop
+Linux. A Linux host rejects a program library built with the earlier untyped-value decoder. Static
+assertions check the sizes of the shared structs.
 
 ### Recycled objects
 

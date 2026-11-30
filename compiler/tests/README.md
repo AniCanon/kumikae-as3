@@ -355,6 +355,9 @@ scene runs once with debugging disabled. The `godot_extension` CTest runs this c
 
 ### Worker reload
 
+`test_any_address` checks untyped pointer round trips and numeric tag boundaries. On 64-bit desktop
+Linux it exercises aligned upper-half heap addresses for all five pointer kinds, including a tagged address.
+
 `test_worker_reload` covers owner rollback, multiple queued edits, handler recovery and request IDs.
 `test_worker_reload_values` keeps an old handler executing while the owner reloads, then verifies cyclic
 DTOs, moved fields and the shared atomic cell. The Godot runner edits a temporary copy of

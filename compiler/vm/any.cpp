@@ -33,8 +33,8 @@ Slot tagged(const void *p_pointer, any::PointerTag p_tag) {
 	const uint64_t address = static_cast<uint64_t>(reinterpret_cast<uintptr_t>(p_pointer));
 	const uint8_t top = static_cast<uint8_t>(address >> 56);
 	const uint64_t rest = address & ((uint64_t(1) << 56) - 1);
-	if ((rest >> 47) != 0) {
-		unholdable("it is above 2^47");
+	if (rest >= any::ADDRESS_LIMIT) {
+		unholdable(any::HIGH_POINTER ? "it is at or above 2^48" : "it is at or above 2^47");
 	}
 	if (rest & HEAP_TAGGED) {
 		unholdable("it is not 16-aligned");
@@ -46,7 +46,11 @@ Slot tagged(const void *p_pointer, any::PointerTag p_tag) {
 			unholdable("the platform tags each allocation differently (memory tagging)");
 		}
 	}
-	return any::of_bits(rest | (top != 0 ? HEAP_TAGGED : 0) | static_cast<uint64_t>(p_tag));
+	uint64_t payload = rest;
+	if constexpr (any::HIGH_POINTER != 0) {
+		payload = (rest & (any::INT_FLAG - 1)) | ((rest & any::INT_FLAG) << 16);
+	}
+	return any::of_bits(payload | (top != 0 ? HEAP_TAGGED : 0) | static_cast<uint64_t>(p_tag));
 }
 
 } // namespace
@@ -96,7 +100,7 @@ Slot wide(Wide *p_wide) {
 }
 
 void *tagged_pointer(Slot p_value) {
-	const uint64_t address = p_value.bits & ~(TAG_MASK | HEAP_TAGGED);
+	const uint64_t address = pointer_address(p_value);
 	return reinterpret_cast<void *>(static_cast<uintptr_t>(address | (static_cast<uint64_t>(heap_tag.load(std::memory_order_relaxed)) << 56)));
 }
 Counted *counted(Slot p_value) {
