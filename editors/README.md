@@ -104,6 +104,6 @@ declarations, which the server writes to the system's temporary folder.
 
 - Rename and code actions.
 - Godot's documentation in hover.
-- On-device AS3 stepping. Desktop source breakpoints and stepping are available in [Rider](jetbrains/README.md#debug-a-desktop-game).
+- A one-click mobile debug launch from Rider. Use the [Godot remote debugger](../docs/godot.md#debug-a-mobile-export) for opt-in Android and iOS debug exports. The [Rider desktop debugger](jetbrains/README.md#debug-a-desktop-game) launches the selected game scene.
 - Windows and Linux. The server and the plugin are written to run there, and neither has been built or
   run on them.

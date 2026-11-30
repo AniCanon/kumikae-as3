@@ -59,7 +59,7 @@ state of the project changes.
   background job, shared counter and AS3 error trace checks. The interpreter also runs on both. Rider can
   sign, install and run a game on a paired iPhone or iPad.
 - **Android:** Rider runs the interpreter on an ARM64 emulator. A debug APK and a native release APK
-  passed the worker checks on Android 17 (API 37). A native worker preserved its state across an app
+  passed the worker checks on Android 17 (API 37). On a physical Pixel 9 running Android 14, signed interpreter and native builds passed the persistent mailbox, cancellation and 160,000 indexed updates. Both demonstrated two simultaneous background jobs on the default pool and three with a tuned pool. A native worker preserved its state across an app
   pause and answered another message when the same process returned to the foreground.
 - **Web (WebAssembly):** `libkas3_godot.wasm` builds with Emscripten (`-Oz` + `wasm-opt -Oz`) as a slim
   runtime-only GDExtension (~628 KiB raw / ~194 KiB Brotli) that loads the precompiled `res://.kas3/program.kas3`
@@ -76,7 +76,7 @@ state of the project changes.
   objects linked into Xcode for iOS and the Simulator; `libkas3_program.so` compiled with the Android NDK for
   `arm64-v8a`; a universal `libkas3_program.dylib` in a macOS app's `Contents/Frameworks`). Debug exports
   default to the interpreter. Exported macOS apps are tested headless on Apple silicon, and the iOS Simulator
-  runs the native integration suite. Testing on physical Android hardware remains open.
+  runs the native integration suite.
 - **Every test program gives the same output** on the interpreter and as native code.
 - **Level with or ahead of Godot C#** on all ten macOS frame benchmarks. See [Performance](performance.md).
 - **Native code when you press Play,** on by default on macOS. The extension builds the program library
@@ -101,7 +101,7 @@ state of the project changes.
 
 ## Next
 
-1. **Run a signed native build on Android hardware and extend native export to Windows and Linux.**
+1. **Extend native Godot export to Windows and Linux.**
 2. **Hot reload for native code.**
 3. **Godot's larger values inline:** `Vector3`, `Color` and the rest in vectors, fields and parameters.
 4. **Concurrency performance.** Reduce the cost of tiny jobs and memory per waiting task. Measure cold worker startup and frame gaps under contention on more
