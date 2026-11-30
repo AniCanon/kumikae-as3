@@ -297,6 +297,9 @@ tasks.withType<PrepareSandboxTask>().configureEach {
         )
         into("${intellijPlatform.projectName.get()}/native/tools")
     }
+    from(rootDir.resolve("src/main/resources/projectIcon.svg")) {
+        into("${intellijPlatform.projectName.get()}/native/tools")
+    }
     val androidRuntime = "compiler/build-android-arm64/out/libkas3_godot.so"
     from(
         listOf(rootDir.resolve("../.."), root).map { it.resolve(androidRuntime) }.firstOrNull { it.isFile }
