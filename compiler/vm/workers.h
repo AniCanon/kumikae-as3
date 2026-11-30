@@ -3,6 +3,7 @@
 
 #include "heap.h"
 #include "worker_transport.h"
+#include "worker_submissions.h"
 
 #include <deque>
 #include <list>
@@ -41,6 +42,7 @@ private:
 		bool closed = false;
 		std::deque<Schema> previous; // Only generations with undelivered replies.
 		std::unique_ptr<WorkerTransport> transport;
+		WorkerSubmissions<uint32_t> submissions;
 	};
 	Interpreter &owner_;
 	std::list<Entry> entries_;

@@ -434,6 +434,10 @@ AS3 call, its file and line, its dependency, and the locals saved at that suspen
 Godot’s terminal debugger offers `bt`, `lv`, `mv`, `gv`, `n` and `c` for these operations.
 Use `p name` or `p this.field` to read a value. AS3 object values show their class name.
 
+If a worker throws, read its failure callback’s stack or call `getStackTrace()` on the error caught
+from `await Task.run(...)`. The `at` frame identifies the AS3 code inside the worker.
+The `submitted at` frame identifies the owner’s call to `Worker.post` or `Task.run` for that request.
+
 Source debugging runs the main-thread interpreter from the desktop project folder. It keeps
 named locals available even when the program no longer reads them. Ordinary Play and exports use
 their usual optimizations. Mobile debug exports can use the same interpreter and debugger transport.

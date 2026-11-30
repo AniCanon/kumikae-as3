@@ -1,4 +1,5 @@
 #include "interpreter_internal.h"
+#include "source_line.h"
 #include "workers.h"
 #include "jobs.h"
 #include "parallel_loop.h"
@@ -155,11 +156,7 @@ int Interpreter::line_at(size_t p_frame) const {
 		pc--;
 	}
 	uint32_t position = function.code.empty() ? function.position : function.code[pc].position;
-	if (function.file >= module_.lines.size()) {
-		return 0;
-	}
-	const std::vector<uint32_t> &lines = module_.lines[function.file];
-	return (int)(std::upper_bound(lines.begin(), lines.end(), position) - lines.begin());
+	return static_cast<int>(ir::source_line(module_, function.file, position));
 }
 
 bool Interpreter::push(uint32_t p_function, const Slot *p_arguments, size_t p_count, uint32_t p_result) {

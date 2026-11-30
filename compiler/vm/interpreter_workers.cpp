@@ -126,6 +126,7 @@ void Interpreter::run_job(const ir::Function &p_function, const ir::Instruction 
 	if (native_) bytes.code = native_->worker_code(p_in.b);
 #endif
 	if (!jobs_) jobs_ = std::make_unique<Jobs>(*this);
+	if (hook_) jobs_->record_submission(task, frames_.back().function, p_in.position);
 	jobs_->post(task, std::move(bytes));
 }
 

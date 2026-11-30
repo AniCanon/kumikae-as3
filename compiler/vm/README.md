@@ -183,6 +183,8 @@ A signal stream grows its typed queue as emissions arrive. A positive capacity e
 
 Stream and sequence traces show one entry per AS3 activation. An unobserved stream failure reports the original AS3 throw site, including when a producer throws a primitive value. An Error crossing an await keeps its AS3 identity. While the awaiting function or a synchronous helper handles it, `getStackTrace()` includes the original stack followed by the `awaited at` lines on that path. Two functions awaiting the same failed task see their own paths. Reading the Error outside those contexts returns its original stack. `Cancelled.getStackTrace()` formats the current observation site on request.
 
+While the interpreter has a source debugger attached, the owner records the function and source position of each accepted `Worker.post` and `Task.run` by request ID or task identity. A failed reply formats that site as `submitted at` after the worker's stack. A mailbox keeps the submitting module alive through hot reload until it receives the reply. Normal execution allocates no submission records.
+
 An async method on a Godot object stores its position in that owner's task list in one frame slot. Finishing a task removes it in constant time. Deleting the owner detaches the complete list before running cancellation handlers. Hot reload registers migrated frames with their new owner.
 
 The runtime records a suspended frame's line in its scheduler wait record. Generated code supplies that AS3 line through the await thunk. The frames and their wait reasons are formatted when a debugger requests the inventory.

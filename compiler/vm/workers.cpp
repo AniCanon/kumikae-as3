@@ -68,7 +68,7 @@ bool Workers::open(Object *p_handle, uint32_t p_handler, Object *p_reply, Object
 	const auto code = p_native ? p_native->handler_code(source, p_handler, index) : WorkerCode{};
 	auto transport = open_worker_transport(source, p_handler, owner_.time_limit(), code, generation);
 	if (!transport) return false;
-	entries_.push_back({ p_handle, p_reply, p_error, method.registers[1], method.result, p_handler, 0, 0, false, {}, std::move(transport) });
+	entries_.push_back({ p_handle, p_reply, p_error, method.registers[1], method.result, p_handler, 0, 0, false, {}, std::move(transport), {} });
 	retain(p_handle);
 	retain(p_reply);
 	retain(p_error);
@@ -81,7 +81,13 @@ uint32_t Workers::post(Object *p_handle, ir::Kind p_kind, Slot p_value) {
 	WorkerBytes bytes;
 	if (!write_worker_value(owner_.module(), p_kind, p_value, bytes, &owner_.heap().handles) ||
 			!entry->transport->post(entry->serial + 1, std::move(bytes))) return 0;
-	return ++entry->serial;
+	const auto id = ++entry->serial;
+	if (owner_.hook_) {
+		const auto &frame = owner_.frames_.back();
+		const auto &fn = owner_.module().functions[frame.function];
+		entry->submissions.record(id, frame.function, fn.code[frame.pc - 1].position, image().module);
+	}
+	return id;
 }
 
 void Workers::close(Object *p_handle) {
@@ -106,6 +112,7 @@ void Workers::deliver(Entry &p_entry, WorkerReply &p_reply) {
 			p_reply.error = "The worker reply did not match the callback's declared type.";
 		}
 	}
+	p_entry.submissions.finish(p_reply.id, owner_.module(), &p_reply.error);
 	if (!p_reply.error.empty()) {
 		target = p_entry.error;
 		kind = ir::Kind::Str;

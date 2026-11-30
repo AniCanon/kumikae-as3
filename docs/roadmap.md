@@ -110,7 +110,7 @@ state of the project changes.
 5. **A restart action in the IDE,** to go with hot reload.
 6. **Debugger.** Desktop AS3 breakpoints, locals, suspended-task inspection and stepping across
    `await` and `yield` are available in Godot. Android and iOS support opted-in interpreter
-   debug exports. Extend device coverage and show the site that submitted a failed worker request. [Source debugger](godot.md#debug-as3-on-desktop).
+   debug exports. Worker failure stacks identify the owner’s submission site. Extend device coverage. [Source debugger](godot.md#debug-as3-on-desktop).
 7. **Windows and Linux Godot builds.** The standalone compiler, interpreter and generated native
    programs have run on ARM64 Linux with glibc, including persistent workers, job dispatch and async
    interface calls. The Linux Godot build and Windows runtime still need verification.

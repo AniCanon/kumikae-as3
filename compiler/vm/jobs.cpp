@@ -33,6 +33,7 @@ bool Jobs::parallel(Object *p_task, Object *p_body, uint32_t p_count) {
 }
 
 void Jobs::cancel(Object *p_task) {
+	submissions_.finish(p_task, owner_.module());
 	if (ranges_) ranges_->cancel(p_task);
 	if (pooled_) pooled_->cancel(p_task);
 }
@@ -117,6 +118,7 @@ void Jobs::settle(Object *p_task, WorkerReply &p_reply, bool p_result) {
 		if (p_result && p_reply.error.empty() && !take_job_result(owner_.heap(), kind, p_reply, value, field.klass, field.engine_type)) {
 			p_reply.error = "The job returned a value that does not match its Task.";
 		}
+		submissions_.finish(p_task, owner_.module(), &p_reply.error);
 		if (!p_reply.error.empty()) {
 			kind = ir::Kind::Any;
 			auto first = p_reply.error.substr(0, p_reply.error.find('\n'));

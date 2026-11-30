@@ -71,7 +71,7 @@ bool Reload::prepare_workers() {
 		}
 		auto *handle = object(entry.handle), *reply = object(entry.reply), *error = object(entry.error);
 		auto &next = to_.workers_->entries_.emplace_back(Workers::Entry{ handle, reply, error, entry.input, entry.output, klass,
-				entry.serial, entry.delivered, entry.closed, entry.previous, {} });
+				entry.serial, entry.delivered, entry.closed, entry.previous, {}, {} });
 		const auto prior = Workers::callback(before, entry.reply, entry.output);
 		const auto target = Workers::callback(after, reply, entry.output);
 		if (!handle || !prior || !target || !Workers::callback(after, error, ir::Kind::Str) ||
@@ -101,6 +101,7 @@ void Reload::commit_workers() {
 	for (auto &entry : old.entries_) {
 		while (next->transport) ++next; // Static initialization may also have opened a new mailbox.
 		next->transport = std::move(entry.transport);
+		next->submissions = std::move(entry.submissions);
 		if (!next->closed) next->transport->reload(image, next->handler);
 		else if (!entry.closed) next->transport->close();
 		old.release(entry);

@@ -14,7 +14,7 @@ struct Output : vm::Output {
 	void error(std::string_view line) override { errors.emplace_back(line); }
 };
 
-ir::Module program(int factor, bool rename_reply = false, bool remove_state = false) {
+ir::Module program(int factor, bool rename_reply = false, bool remove_state = false, size_t p_line_offset = 0) {
 	Compilation compilation;
 	const std::string code = R"(package {
 		import kumikae.concurrent.Worker;
@@ -46,7 +46,7 @@ ir::Module program(int factor, bool rename_reply = false, bool remove_state = fa
 	if (rename_reply) {
 		for (size_t at; (at = source.find("reply")) != std::string::npos;) source.replace(at, 5, "changed");
 	}
-	compilation.add("Game.as", source);
+	compilation.add("Game.as", std::string(p_line_offset, '\n') + source);
 	compilation.check();
 	CHECK_EQ(compilation.format_diagnostics(false), std::string());
 	ir::Module module;
@@ -73,9 +73,10 @@ void finish(vm::Interpreter &vm, vm::Object *game) {
 }
 
 void edit_running_worker() {
-	auto first = program(1), second = program(2);
+	auto first = program(1), second = program(2, false, false, 4);
 	Output output;
 	vm::Interpreter old(first, output), fresh(second, output);
+	old.set_statement_hook([](vm::Interpreter &, void *) { return true; }, nullptr);
 	auto *game = old.construct(first.entry_class);
 	CHECK(old.call_method(game, "open", nullptr, 0, nullptr));
 	post(old, game, 2, 1);
@@ -91,6 +92,7 @@ void edit_running_worker() {
 		if (output.replies.size() == 3) {
 			CHECK_EQ(output.replies[0], std::string("v 2 1 12"));
 			CHECK(output.replies[1].find("error 2 Error: negative") == 0);
+			CHECK(output.replies[1].find("submitted at Game/post()[Game.as:6]") != std::string::npos);
 			CHECK_EQ(output.replies[2], std::string("v 2 3 18"));
 		}
 	}
