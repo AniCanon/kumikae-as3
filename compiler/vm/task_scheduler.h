@@ -54,7 +54,6 @@ class TaskScheduler {
 	void add_frame_signal(Object *p_frame, uint32_t p_field, uint32_t p_line);
 	FrameSignal remove_frame_signal(Object *p_frame);
 	std::deque<Object *> cancellations_;
-	std::unordered_set<Object *> cancelled_;
 	bool draining_ = false;
 	double time_ = 0;
 
@@ -70,11 +69,11 @@ public:
 	~TaskScheduler();
 	bool wait(Object *p_parent, Object *p_child, uint32_t p_line = 0, bool p_scoped = false);
 	uint64_t order(Object *p_task) const;
-	void settle(Object *p_task, bool p_failed, Slot p_value);
+	void settle(Object *p_task, bool p_failed, Slot p_value, AsyncFailure *p_origin = nullptr);
 	void observed(Object *p_task);
 	void inherit_failure(Object *p_target, Object *p_child, Slot p_error);
 	AsyncFailure caught_failure; // Filled by the async frame catch immediately before TaskFail.
-	void remember_failure(Object *p_task, Slot p_value);
+	void remember_failure(Object *p_task, Slot p_value, AsyncFailure *p_origin);
 	void delay(Object *p_task, double p_seconds);
 	void own(Object *p_frame, Object *p_owner);
 	void owner_freed(Object *p_owner);
@@ -87,7 +86,7 @@ public:
 	StreamBuffers &streams() { return streams_; }
 	TaskGroups &groups() { return groups_; }
 	void cancel(Object *p_task);
-	bool cancellation_requested(Object *p_task) const { return cancelled_.count(p_task) != 0; }
+	bool cancellation_requested(Object *p_task) const;
 	bool take_cancellation(Object *p_task);
 	void drain(double p_seconds);
 	void resume();

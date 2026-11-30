@@ -81,6 +81,41 @@ void cancel_owners(const ir::Module &p_module) {
 	for (auto *object : { a, b, c, d, e, first, second }) vm.release_object(object);
 }
 
+void timed_out_resume(const ir::Module &p_module) {
+	struct Clock : vm::NoEngine, vm::Output, vm::Clock {
+		double at = 0;
+		double now() override { return 0; }
+		double local_offset(double) override { return 0; }
+		double elapsed() override { return at += 10; }
+		std::vector<std::string> errors;
+		void print(std::string_view) override {}
+		void error(std::string_view message) override { errors.emplace_back(message); }
+	} host;
+	vm::Interpreter vm(p_module, host);
+	vm.set_time_limit(100);
+	auto *owner = vm.construct(p_module.entry_class, &host);
+	vm::Slot run{}, bad{}, observer{};
+	run.b = true;
+	CHECK(vm.call_method(owner, "limited", &run, 1, &bad));
+	CHECK(vm.call_method(owner, "observe", &bad, 1, &observer));
+	vm.drain_tasks();
+	CHECK_EQ(vm::own_field(static_cast<vm::Object *>(bad.p), ir::async_protocol::STATUS).i, ir::async_protocol::FAILED);
+	CHECK_EQ(vm::own_field(static_cast<vm::Object *>(observer.p), ir::async_protocol::RESULT).b, true);
+	vm.cancel_owned_tasks(owner);
+	vm.discard(ir::Kind::Obj, bad);
+	vm.discard(ir::Kind::Obj, observer);
+	vm.release_object(owner);
+	auto *next_owner = vm.construct(p_module.entry_class, &host);
+	run.b = false;
+	vm::Slot clean{};
+	CHECK(vm.call_method(next_owner, "limited", &run, 1, &clean));
+	vm.drain_tasks();
+	CHECK_EQ(vm::own_field(static_cast<vm::Object *>(clean.p), ir::async_protocol::RESULT).i, 11);
+	vm.discard(ir::Kind::Obj, clean);
+	vm.release_object(next_owner);
+	CHECK(host.errors.empty());
+}
+
 void reentrant_delete(const ir::Module &p_module) {
 	Output output;
 	vm::Interpreter vm(p_module, output);
@@ -123,6 +158,15 @@ int main() {
 	Compilation source;
 	source.add(GODOT_DECLARATIONS_PATH, godot_declarations(), true);
 	source.add("Owner.as", R"(package { import godot.Node; public class Owner extends Node {
+		public async function limited(spin:Boolean):int {
+			await Task.delay(0);
+			while (spin) {}
+			return 11;
+		}
+		public async function observe(task:Task.<int>):Boolean {
+			try { await task; } catch (e:Error) { return e.message.indexOf("1502") >= 0; }
+			return false;
+		}
 		public final async function chain(depth:int):int {
 			if (depth == 1) { await Task.delay(0); return 1; }
 			return 1 + await chain(depth - 1);
@@ -142,6 +186,7 @@ int main() {
 	ir::Module module;
 	CHECK(ir::lower(source, &module));
 	const auto live = vm::live_objects();
+	timed_out_resume(module);
 	suspended_chain(module);
 	reentrant_delete(module);
 	cancel_owners(module);

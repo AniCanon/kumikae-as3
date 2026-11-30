@@ -353,6 +353,11 @@ with tempfile.TemporaryDirectory() as scratch:
     output = worker.stdout + worker.stderr
     check("an open worker keeps queued results and handler state across a Godot script edit", worker.returncode == 0 and
           "WORKER_RELOAD ids=[1, 2, 3] replies=v2/1/12 error/2 v2/3/21" in output, output[-1500:])
+    job = subprocess.run([godot, "--headless", "--path", fixture, "job_reload.tscn", "--max-fps", "120", "--quit-after", "1800"],
+                         capture_output=True, text=True, timeout=30, env=dict(os.environ, KAS3_NATIVE_PLAY="0"))
+    output = job.stdout + job.stderr
+    check("a refused edit preserves active jobs and an accepted edit cancels them", job.returncode == 0 and
+          "JOB_RELOAD after rejection=17 after acceptance=-1 version=2" in output, output[-1800:])
 
 with tempfile.TemporaryDirectory() as scratch:
     fixture = os.path.join(scratch, "await_signal")
