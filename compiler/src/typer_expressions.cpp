@@ -180,6 +180,9 @@ const Type *Typer::applied_type(TypeApply *p_apply) {
 		error(p_apply->second_argument->offset, "only Worker takes two type arguments");
 		return unknown_;
 	}
+	if (base->kind == Type::ClassObject && base->element->kind == Type::Task) {
+		return compilation_.class_object_type(compilation_.task_type(compilation_.type_of(p_apply->argument)));
+	}
 	if (base->kind == Type::ClassObject && base->element->kind == Type::Vector) {
 		return compilation_.class_object_type(compilation_.vector_type(compilation_.type_of(p_apply->argument)));
 	}

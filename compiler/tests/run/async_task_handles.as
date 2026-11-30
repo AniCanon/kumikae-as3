@@ -14,6 +14,8 @@ package {
 			var any:* = original;
 			var erased:Task = any;
 			trace("erased", erased === original);
+			trace("tests", any is Task, original is Task, any is Task.<int>, any is Task.<String>);
+			trace("casts", (any as Task) === original, (original as Task) === original, (any as Task.<String>) == null);
 			for each (var item:Task in [original, Task.delay(0)]) await item;
 			var f:Function = take;
 			trace("callback", f(original) === original);
