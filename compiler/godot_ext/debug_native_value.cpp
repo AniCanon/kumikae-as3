@@ -26,22 +26,46 @@ String inspect_native_type(const Variant &p_value) {
 	return Variant::get_type_name(p_value.get_type());
 }
 
+namespace {
+std::optional<Dictionary> classes;
+
+Dictionary native_properties(const StringName &p_class) {
+	if (!classes) classes.emplace();
+	if (classes->has(p_class)) return (*classes)[p_class];
+	Dictionary result;
+	auto *db = ClassDBSingleton::get_singleton();
+	const auto properties = db->class_get_property_list(p_class);
+	for (int64_t i = 0; i < properties.size(); ++i) {
+		const Dictionary property = properties[i];
+		const int64_t usage = property["usage"];
+		if (usage & (PROPERTY_USAGE_CATEGORY | PROPERTY_USAGE_GROUP | PROPERTY_USAGE_SUBGROUP | PROPERTY_USAGE_INTERNAL)) continue;
+		const StringName name = property["name"];
+		const auto getter = db->class_get_property_getter(p_class, name);
+		// Indexed accessors dispatch through Object.callp in Godot, including user overrides.
+		if (getter.is_empty() || db->class_get_method_argument_count(p_class, getter) != 0) continue;
+		result[name] = property;
+	}
+	(*classes)[p_class] = result;
+	return result;
+}
+
+bool compatible_object(const Variant &p_value, const StringName &p_class) {
+	if (p_class.is_empty() || p_value.get_type() == Variant::NIL) return true;
+	const auto *object = p_value.get_validated_object();
+	return object && object->is_class(p_class);
+}
+} // namespace
+
+void clear_inspect_properties() { classes.reset(); }
+
 Array inspect_native_keys(const Variant &p_value) {
 	Array keys;
 	if (p_value.get_type() == Variant::DICTIONARY) return Dictionary(p_value).keys();
 	if (p_value.get_type() == Variant::OBJECT) {
 		auto *obj = p_value.get_validated_object();
 		if (!obj) return keys;
-		auto *db = ClassDBSingleton::get_singleton();
-		const auto properties = db->class_get_property_list(obj->get_class());
-		for (int64_t i = 0; i < properties.size(); ++i) {
-			const Dictionary property = properties[i];
-			const int64_t usage = property["usage"];
-			if (usage & (PROPERTY_USAGE_CATEGORY | PROPERTY_USAGE_GROUP | PROPERTY_USAGE_SUBGROUP | PROPERTY_USAGE_INTERNAL)) continue;
-			const String name = property["name"];
-			if (db->class_get_property_getter(obj->get_class(), name).is_empty()) continue;
-			keys.push_back(name.to_camel_case());
-		}
+		const Array properties = native_properties(obj->get_class()).keys();
+		for (int64_t i = 0; i < properties.size(); ++i) keys.push_back(String(properties[i]).to_camel_case());
 	} else if (p_value.get_type() >= Variant::VECTOR2 && p_value.get_type() <= Variant::COLOR) {
 		// Godot exposes has_member for builtins to extensions. List their value components without calling methods.
 		for (const char *key : { "x", "y", "z", "w", "r", "g", "b", "a", "position", "size", "end", "origin", "basis", "normal", "d" }) {
@@ -64,12 +88,14 @@ static std::optional<InspectValue> native_property(Object *p_object, const Strin
 	auto *db = ClassDBSingleton::get_singleton();
 	const StringName klass = p_object->get_class();
 	const StringName key = p_key.to_snake_case();
-	if (db->class_get_property_getter(klass, key).is_empty()) return {};
+	const auto properties = native_properties(klass);
+	if (!properties.has(key)) return {};
+	const Dictionary property = properties[key];
 	Variant value = db->class_get_property(p_object, key);
 	InspectValue result{ nullptr, value, inspect_native_type(value), {} };
-	if (!db->class_get_property_setter(klass, key).is_empty()) {
-		result.write = [db, p_object, key, type = value.get_type()](const Variant &v) {
-			return assignable(type, v) && db->class_set_property(p_object, key, v) == OK;
+	if (!(static_cast<int64_t>(property["usage"]) & PROPERTY_USAGE_READ_ONLY) && !db->class_get_property_setter(klass, key).is_empty()) {
+		result.write = [db, p_object, key, type = static_cast<Variant::Type>(static_cast<int64_t>(property["type"])), klass = StringName(property["class_name"])](const Variant &v) {
+			return assignable(type, v) && (type != Variant::OBJECT || compatible_object(v, klass)) && db->class_set_property(p_object, key, v) == OK;
 		};
 	}
 	return result;
@@ -97,9 +123,22 @@ std::optional<InspectValue> inspect_native_child(const InspectValue &p_parent, c
 	}
 	if (!valid) return {};
 	InspectValue result{ nullptr, value, inspect_native_type(value), {} };
-	if (p_parent.write || type == Variant::ARRAY || type == Variant::DICTIONARY) {
+	const bool array = type == Variant::ARRAY, dictionary = type == Variant::DICTIONARY;
+	if ((array && Array(holder).is_read_only()) || (dictionary && Dictionary(holder).is_read_only())) return result;
+	if (p_parent.write || array || dictionary) {
 		result.write = [holder, type, p_key, actual = value.get_type(), commit = p_parent.write](const Variant &v) mutable {
-			if (type != Variant::ARRAY && type != Variant::DICTIONARY && !assignable(actual, v)) return false;
+			auto declared = actual;
+			StringName klass;
+			if (type == Variant::ARRAY) {
+				const Array arr = holder;
+				declared = static_cast<Variant::Type>(arr.get_typed_builtin());
+				klass = arr.get_typed_class_name();
+			} else if (type == Variant::DICTIONARY) {
+				const Dictionary dict = holder;
+				declared = static_cast<Variant::Type>(dict.get_typed_value_builtin());
+				klass = dict.get_typed_value_class_name();
+			}
+			if (!assignable(declared, v) || (declared == Variant::OBJECT && !compatible_object(v, klass))) return false;
 			bool changed = false;
 			holder.set(p_key, v, &changed);
 			if (!changed) return false;

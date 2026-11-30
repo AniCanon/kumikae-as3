@@ -1,5 +1,6 @@
 #if !defined(__EMSCRIPTEN__) && (defined(KAS3_MOBILE_SOURCE_DEBUGGER) || (!defined(IOS_ENABLED) && !defined(__ANDROID__) && !defined(KAS3_RUNTIME_ONLY)))
 #include "debug_native_value.h"
+#include <cmath>
 #include <godot_cpp/classes/canvas_item.hpp>
 #include <godot_cpp/classes/node3d.hpp>
 
@@ -28,7 +29,11 @@ std::optional<Variant> query(Object *p_object, const String &p_name, const Array
 	}
 	if (p_name == "getChild" && (count == 1 || (count == 2 && p_args[1].get_type() == Variant::BOOL))) {
 		const auto index = inspect_input(p_args[0]);
-		if (!index || index->get_type() != Variant::INT) return {};
+		if (!index || (index->get_type() != Variant::INT && index->get_type() != Variant::FLOAT)) return {};
+		if (index->get_type() == Variant::FLOAT) {
+			const double number = *index;
+			if (!std::isfinite(number) || number < INT32_MIN || number > INT32_MAX || std::trunc(number) != number) return {};
+		}
 		const int64_t i = *index;
 		const bool internal = count == 2 && static_cast<bool>(p_args[1]);
 		const auto length = node->get_child_count(internal);

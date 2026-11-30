@@ -26,6 +26,7 @@ TypedArray<Dictionary> AS3Language::_debug_get_current_stack_info() { return {};
 #include "sources.h"
 #include "worker_inspector.h"
 #include "debug_inspect.h"
+#include "debug_native_value.h"
 #include <godot_cpp/variant/callable_method_pointer.hpp>
 
 #include "async_debug.h"
@@ -290,6 +291,7 @@ void begin_inspection() {
 }
 
 void end_inspection() {
+	clear_inspect_properties();
 	EngineDebugger::get_singleton()->unregister_message_capture("kas3_inspect");
 }
 
