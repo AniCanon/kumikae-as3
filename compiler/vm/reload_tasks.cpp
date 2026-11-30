@@ -172,7 +172,7 @@ void Reload::commit_task_waits() {
 		for (const auto &[frame, saved] : failures->cleanups) {
 			auto moved = moved_.find(frame);
 			if (moved != moved_.end() && own_field(moved->second, STATUS).i == PENDING) {
-				to_.failure_records().cleanups.emplace(moved->second, saved);
+				to_.heap_.failure_records(to_.host_.output).cleanups.emplace(moved->second, saved);
 			}
 		}
 		for (const auto &[frame, cause] : failures->causes) {

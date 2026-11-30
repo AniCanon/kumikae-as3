@@ -141,6 +141,10 @@ place the executable beside `project.godot` and start it there. The fixtures use
 `kas3_godot_counts` extension to verify generated code ran. Godot’s terminal debugger also stopped and stepped
 inside a mailbox handler’s `onMessage` method and a function submitted to `Task.run`.
 
+The worker reload fixtures exercise queued mailbox replies and a gated `Task.run` job.
+The job finishes on the old program after an edit removes a class still held in a static field.
+A compatible edit cancels the next job and installs the new script.
+
 ### The first editor scan
 
 The first time Godot's editor scans a project that has an extension, and is told to quit at once
