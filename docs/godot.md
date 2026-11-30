@@ -534,7 +534,7 @@ Godot 4.7's Web export runs ActionScript 3 games in the browser via a WebAssembl
 
 - Build the slim runtime-only Web extension once with Emscripten (`emcmake` / `emcc`):
   `compiler/tests/build_web.sh <path to godot-cpp>`. This builds with `-Oz` + `wasm-opt -Oz` and writes
-  `bin/web/libkas3_godot.wasm` (~841 KiB raw / ~266 KiB Brotli), omitting the AS3 front end and Godot
+  `bin/web/libkas3_godot.wasm` (~844 KiB raw / ~267 KiB Brotli), omitting the AS3 front end and Godot
   declaration tables. Pass `--compiler` if you need in-browser compilation and `kas3_web_reload` hot reload
   and set `web.wasm32 = "res://bin/web/libkas3_godot_compiler.wasm"` in `kas3.gdextension`.
 - Configure a Godot **Web** export preset with **Extensions Support** enabled (`variant/extensions_support=true`)
