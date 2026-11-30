@@ -2,13 +2,22 @@
 from collections import deque
 from dataclasses import dataclass
 import json
-import math
+import struct
 import re
 
 
 
 PAGE_SIZE = 512
 IDENTIFIER = re.compile(r"(?:[^\W\d]|\$)[\w$]*\Z")
+
+
+def wire_scalar(value):
+    # Godot's JSON parser converts numbers through decimal text. Send the exact IEEE bits.
+    if isinstance(value, float):
+        return {"double": struct.pack("<d", value).hex()}
+    if type(value) is int:
+        return {"integer": str(value)}
+    return value
 
 
 def evaluate_name(path):
@@ -136,10 +145,9 @@ class LiveInspection:
         if "raw" not in item:
             raise ValueError("Choose a scalar value for this AS3 assignment.")
         value = item["raw"]
-        if type(value) is int:
-            value = {"integer": str(value)}
-        if isinstance(value, float) and not math.isfinite(value):
-            raise ValueError("A debugger assignment requires a finite number.")
+        if item["type"] in ("float", "Number") and isinstance(value, str):
+            value = float(value)
+        value = wire_scalar(value)
         result = yield {"op": "write", "path": path, "value": value}
         body = self.display(frame, path, result["variable"])
         body.pop("presentationHint", None)

@@ -17,8 +17,13 @@ func _initialize() -> void:
 		quit(1)
 
 func send(message: Array) -> void:
-	if control.put_data((JSON.stringify(message) + "\n").to_utf8_buffer()) != OK:
+	if control.put_data((JSON.stringify(message, "", false, true) + "\n").to_utf8_buffer()) != OK:
 		quit(1)
+
+func scalar(value: Variant) -> Variant:
+	if value is Dictionary and value.has("double"):
+		return String(value.double).hex_decode().decode_double(0)
+	return value
 
 func receive_commands() -> void:
 	var available := control.get_available_bytes()
@@ -44,6 +49,8 @@ func receive_commands() -> void:
 			for key in ["id", "frame", "stop", "start", "count"]:
 				if request.has(key):
 					request[key] = int(request[key])
+			if request.has("value"):
+				request.value = scalar(request.value)
 			for i in request.path.size():
 				if request.path[i] is float:
 					request.path[i] = int(request.path[i])

@@ -70,9 +70,9 @@ class Client:
             if packet.get("event") == "terminated":
                 raise AssertionError(str(self.transcript))
 
-    def request(self, name, **args):
+    def request(self, command, **args):
         self.seq += 1
-        data = json.dumps(dict(type="request", seq=self.seq, command=name, arguments=args)).encode()
+        data = json.dumps(dict(type="request", seq=self.seq, command=command, arguments=args)).encode()
         self.proc.stdin.write(f"Content-Length: {len(data)}\r\n\r\n".encode() + data)
         self.proc.stdin.flush()
         return self.expect(lambda p: p.get("request_seq") == self.seq)
@@ -199,6 +199,8 @@ class MobileAdapterIntegration(unittest.TestCase):
         self.client.request("setVariable", variablesReference=self_object["variablesReference"], name="marker", value="11")
         self.assertEqual(watch("saved")["result"], "37")
         self.assertIn("After", watch("widget.name")["result"])
+        self.client.request("setExpression", frameId=frame, expression="delay", value="0.012345678901234567")
+        self.assertEqual(watch("delay == 0.012345678901234567")["result"], "true")
         self.client.request("next", threadId=thread)
         self.client.event("stopped")
         frame = self.frame_at(thread, self.line("await Task"))
