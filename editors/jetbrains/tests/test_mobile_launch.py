@@ -3,6 +3,8 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import struct
+import plistlib
 import sys
 import tempfile
 import unittest
@@ -32,6 +34,7 @@ class MobileLaunchTest(unittest.TestCase):
             kit = root / "kit"
             project = root / "project"
             project.mkdir()
+            (project / "project.godot").write_text('config_version=5\n[application]\nconfig/name="Desktop"\n')
             descriptor = '[libraries]\nmacos.debug="res://old.dylib"\nandroid.arm64="res://old.so"\n'
             (project / "kas3.gdextension").write_text(descriptor)
             cfg = ('[preset.0]\nname="Phone"\nplatform="Android"\ncustom_features="game"\n'
@@ -62,6 +65,12 @@ class MobileLaunchTest(unittest.TestCase):
             self.assertEqual(presets["preset.0.options"]["command_line/extra_args"],
                              "--remote-debug tcp://127.0.0.1:34567 --verbose -- level")
             self.assertIn("permissions/internet=true", (stage / "export_presets.cfg").read_text())
+            staged_game = (stage / "project.godot").read_text()
+            self.assertIn("textures/vram_compression/import_etc2_astc=true", staged_game)
+            icon, = stage.glob("kumikae-debug-icon-*.svg")
+            self.assertIn(f'config/icon="res://{icon.name}"', staged_game)
+            self.assertIn("<svg", icon.read_text())
+            self.assertNotIn("config/icon", (project / "project.godot").read_text())
             self.assertEqual((project / "export_presets.cfg").read_text(), cfg)
             self.assertEqual((project / "kas3.gdextension").read_text(), descriptor)
 
@@ -80,3 +89,44 @@ class MobileLaunchTest(unittest.TestCase):
                 with mobile_launch.android_reverse(adc):
                     self.fail("entered despite collision")
             self.assertEqual(run.call_count, 1)
+
+    def test_unreachable_iphone_reports_how_to_reconnect(self):
+        with patch.object(subprocess, "run", side_effect=subprocess.TimeoutExpired("devicectl", 12)):
+            with self.assertRaisesRegex(ValueError, r"selected iPhone.+unlock.+Wi-Fi"):
+                mobile_launch.ios_debug_host("selected")
+
+    def test_coredevice_tunnel_precedes_other_network_interfaces(self):
+        def details(command, **kwargs):
+            Path(command[command.index("--json-output") + 1]).write_text(json.dumps(
+                {"result": {"connectionProperties": {"tunnelIPAddress": "fd4d::1", "potentialHostnames": ["phone.local"]}}}))
+        with patch.object(subprocess, "run", side_effect=details), patch.object(mobile_launch, "source_address", return_value="fd4d::2") as route:
+            self.assertEqual(mobile_launch.ios_debug_host("selected"), "fd4d::2")
+            route.assert_called_once_with("fd4d::1", mobile_launch.socket.AF_INET6)
+        with patch.dict(os.environ, {"KAS3_MOBILE_DEBUG_PORT": "43123", "KAS3_MOBILE_BREAKPOINTS": "[]"}):
+            self.assertEqual(mobile_launch.debug_args("fd4d::2"), ["--remote-debug", "tcp://fd4d::2:43123"])
+
+    def test_ios_debug_pack_checks_the_directory_instead_of_game_assets(self):
+        with tempfile.TemporaryDirectory() as folder:
+            app = Path(folder) / "Game.app"
+            app.mkdir()
+            (app / "Info.plist").write_bytes(plistlib.dumps({"CFBundleIdentifier": "org.example.game"}))
+            pack = app / "Game.pck"
+            header = struct.pack("<4s5I2Q", b"GDPC", 4, 4, 7, 0, 2, 104, 1024)
+            data = (header + b"some asset mentions .kas3/debug.kas3").ljust(1024, b"\0")
+            pack.write_bytes(data + b"ordinary file")
+            with self.assertRaisesRegex(ValueError, "source debug information"):
+                mobile_launch.check_ios_app(app, "org.example.game", debug=True)
+            pack.write_bytes(data + b".kas3/debug.kas3\0")
+            mobile_launch.check_ios_app(app, "org.example.game", debug=True)
+
+    def test_staging_keeps_custom_icon_and_rendering_settings(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            stage = Path(temporary)
+            cfg = stage / "project.godot"
+            cfg.write_text('[application]\nconfig/icon="res://assets/custom.svg"\n[rendering]\n'
+                           'textures/vram_compression/import_etc2_astc=false\nrenderer/rendering_method="gl_compatibility"\n')
+            game_export.mobile_project_settings(stage)
+            self.assertIn('config/icon="res://assets/custom.svg"', cfg.read_text())
+            self.assertIn('renderer/rendering_method="gl_compatibility"', cfg.read_text())
+            self.assertIn('textures/vram_compression/import_etc2_astc=true', cfg.read_text())
+            self.assertEqual(list(stage.glob("kumikae-debug-icon-*.svg")), [])

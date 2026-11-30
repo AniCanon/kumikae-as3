@@ -59,7 +59,12 @@ def update_preset_options(text, section, options, require_preset=False):
     lines = text.splitlines(keepends=True)
     if require_preset and not any(line.strip() == f"[{section}]" for line in lines):
         raise ValueError("The selected export preset is missing.")
-    header = f"[{section}.options]"
+    return update_section(text, section + ".options", options)
+
+
+def update_section(text, section, options):
+    lines = text.splitlines(keepends=True)
+    header = f"[{section}]"
     start = next((i + 1 for i, line in enumerate(lines) if line.strip() == header), None)
     if start is None:
         if lines and not lines[-1].endswith(("\n", "\r")):
@@ -70,7 +75,7 @@ def update_preset_options(text, section, options, require_preset=False):
     kept = [line for line in lines[start:end] if line.partition("=")[0].strip() not in options]
     if kept and not kept[-1].endswith(("\n", "\r")):
         kept[-1] += "\n"
-    lines[start:end] = kept + ["\n"] + [f"{k}={v}\n" for k, v in options.items()]
+    lines[start:end] = kept + [f"{k}={v}\n" for k, v in options.items()]
     return "".join(lines)
 
 
@@ -181,6 +186,25 @@ def preset_sections(stage):
     return sections
 
 
+def mobile_project_settings(stage):
+    config = stage / "project.godot"
+    text = config.read_text()
+    text = update_section(text, "rendering", {"textures/vram_compression/import_etc2_astc": "true"})
+    application = re.search(r"(?ms)^\[application\][ \t]*\n(.*?)(?=^\[|\Z)", text)
+    if not application or not re.search(r'(?m)^[ \t]*config/icon[ \t]*=[ \t]*"[^"]+"', application[1]):
+        name = next((candidate for candidate in ("icon.svg", "icon.png", "assets/icon.svg", "assets/icon.png")
+                     if (stage / candidate).is_file()), None)
+        if not name:
+            stock = Path(__file__).with_name("projectIcon.svg")
+            if not stock.is_file():
+                stock = Path(__file__).resolve().parents[1] / "src/main/resources/projectIcon.svg"
+            with tempfile.NamedTemporaryFile(prefix="kumikae-debug-icon-", suffix=".svg", dir=stage, delete=False) as icon:
+                icon.write(stock.read_bytes())
+                name = Path(icon.name).name
+        text = update_section(text, "application", {"config/icon": json.dumps("res://" + name)})
+    config.write_text(text)
+
+
 def disable_editor_adb(stage, sections):
     # Godot's editor owns and stops the shared ADB server if it sees a runnable Android preset.
     # This private export invokes adb itself; concurrent Rider connections must survive its exit.
@@ -270,6 +294,7 @@ def stage_mobile_debug(stage, kit, platform, preset):
         raise ValueError(f"The {platform} source debugger is missing. Install {relative} in the matching native kit.")
     if session:
         disable_editor_adb(stage, sections)
+        mobile_project_settings(stage)
         stage_debug_host(stage, kit)
         enable_debug_feature(stage, section, fields)
         if platform == "Android":

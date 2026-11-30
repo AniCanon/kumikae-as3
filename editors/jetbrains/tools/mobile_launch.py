@@ -87,9 +87,13 @@ def source_address(peer, family):
 def ios_debug_host(device):
     with tempfile.TemporaryDirectory(prefix="kumikae-device-route-") as folder:
         info = Path(folder) / "device.json"
-        subprocess.run(["/usr/bin/xcrun", "devicectl", "device", "info", "details", "--device", device,
-                        "--quiet", "--json-output", str(info)], check=True, timeout=30)
-        props = json.loads(info.read_text())["result"]["connectionProperties"]
+        try:
+            subprocess.run(["/usr/bin/xcrun", "devicectl", "device", "info", "details", "--device", device,
+                            "--quiet", "--timeout", "12", "--json-output", str(info)], check=True, timeout=15)
+            props = json.loads(info.read_text())["result"]["connectionProperties"]
+        except (subprocess.SubprocessError, OSError, KeyError, ValueError) as failure:
+            raise ValueError("Xcode could not reach the selected iPhone. Please unlock it, trust this Mac, "
+                             "and reconnect by cable or on the same Wi-Fi. Then press Debug again.") from failure
     tunnel = props.get("tunnelIPAddress")
     if tunnel:
         address = source_address(tunnel, socket.AF_INET6)
@@ -102,7 +106,8 @@ def ios_debug_host(device):
             continue
         if address:
             return address
-    raise ValueError("Xcode could not determine the route to the selected iPhone. Reconnect it and press Debug again.")
+    raise ValueError("Xcode could not determine a route to the selected iPhone. Please unlock it, trust this Mac, "
+                     "and reconnect by cable or on the same Wi-Fi. Then press Debug again.")
 
 
 def check_ios_app(app, bundle, debug=False):
@@ -115,6 +120,13 @@ def check_ios_app(app, bundle, debug=False):
         for pack in app.glob("*.pck"):
             if pack.stat().st_size:
                 with pack.open("rb") as stream, mmap.mmap(stream.fileno(), 0, access=mmap.ACCESS_READ) as data:
-                    if data.find(b".kas3/debug.kas3") >= 0:
+                    # Godot 4.7's standalone v3/v4 packs store the index at the offset in the header.
+                    # Looking only at the index avoids scanning game textures or matching an asset's contents.
+                    if len(data) < 40 or data[:4] != b"GDPC" or int.from_bytes(data[4:8], "little") not in (3, 4):
+                        continue
+                    if int.from_bytes(data[20:24], "little") & 1:
+                        return  # Only the game can read an encrypted index; let its debugger connect.
+                    directory = int.from_bytes(data[32:40], "little")
+                    if directory >= 40 and data.find(b".kas3/debug.kas3", directory) >= 0:
                         return
         raise ValueError("This app has no AS3 source debug information. Choose the game's iOS preset to build it with Debug.")
