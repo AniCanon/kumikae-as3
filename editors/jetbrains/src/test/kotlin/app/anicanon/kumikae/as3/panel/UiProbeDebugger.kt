@@ -2,6 +2,7 @@ package app.anicanon.kumikae.as3.panel
 
 import app.anicanon.kumikae.as3.run.GodotRunConfiguration
 import app.anicanon.kumikae.as3.run.KumikaeRunType
+import app.anicanon.kumikae.as3.run.WebRunConfiguration
 import com.intellij.execution.RunManager
 import com.intellij.execution.executors.DefaultDebugExecutor
 import com.intellij.execution.runners.ExecutionEnvironmentBuilder
@@ -19,12 +20,16 @@ internal object UiProbeDebugger {
     private data class Stop(val line: Int, val breakpoint: Boolean = false)
 
     fun run(project: Project, root: VirtualFile, port: String, report: Path) {
-        val source = checkNotNull(root.findChild("DebugProbe.as"))
+        val web = System.getenv("KUMIKAE_WEB_DEBUG_PROBE") == "1"
+        val source = checkNotNull(root.findChild(if (web) "DebugMail.as" else "DebugProbe.as"))
         val lines = Files.readAllLines(source.toNioPath())
         val debugger = XDebuggerManager.getInstance(project)
         fun line(part: String) = lines.indexOfFirst { part in it }.also { check(it >= 0) { "Missing $part" } }
         val worker = System.getenv("KUMIKAE_WORKER_DEBUG_PROBE") == "1"
-        val stops = if (worker) {
+        val stops = if (web) {
+            val first = line("saved = bump(saved);")
+            listOf(Stop(first, breakpoint = true), Stop(first + 1))
+        } else if (worker) {
             listOf("saved += calls;", "saved += value;").flatMap {
                 val first = line(it)
                 listOf(Stop(first, breakpoint = true), Stop(first + 1))
@@ -48,9 +53,13 @@ internal object UiProbeDebugger {
             val manager = RunManager.getInstance(project)
             val settings = manager.createConfiguration(
                 "AS3 debugger probe",
-                KumikaeRunType.factory(KumikaeRunType.Kind.GAME),
+                KumikaeRunType.factory(if (web) KumikaeRunType.Kind.WEB else KumikaeRunType.Kind.GAME),
             )
-            (settings.configuration as GodotRunConfiguration).options.debugPort = port
+            if (web) {
+                (settings.configuration as WebRunConfiguration).options.preset = "Web"
+            } else {
+                (settings.configuration as GodotRunConfiguration).options.debugPort = port
+            }
             val env = ExecutionEnvironmentBuilder.create(
                 DefaultDebugExecutor.getDebugExecutorInstance(),
                 settings,
@@ -69,7 +78,7 @@ internal object UiProbeDebugger {
                 val scopes = UiProbeDebuggerVariables.children(frame)
                 val locals = scopes.entries.firstOrNull { it.key.equals("locals", ignoreCase = true) }
                 val variables = locals?.let { UiProbeDebuggerVariables.children(it.value) } ?: scopes
-                val argument = if (worker) "value" else "id"
+                val argument = if (web || worker) "value" else "id"
                 check("saved" in variables && argument in variables) { "Missing locals in ${variables.keys}" }
                 observed += "${source.name}:${expected.line + 1} locals=${variables.keys}"
                 Files.write(report.resolve("debugger-stops.txt"), observed)

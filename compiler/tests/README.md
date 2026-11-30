@@ -366,6 +366,8 @@ while another invocation of the same method completes. The producer tests step a
 yield, an immediately available stream item and a stream that also awaits a timer. The same
 scene runs once with debugging disabled. The `godot_extension` CTest runs this check with the configured desktop extension.
 
+The same CTest starts a headless Godot editor with a remote peer in `debugger_web_editor.py`. It seeds an AS3 gutter breakpoint, reads locals and members from the **Web Workers** tab, and drives Step Over and Continue. The peer checks the worker and stop IDs and the editor heartbeat.
+
 ### Worker reload
 
 `test_any_address` checks untyped pointer round trips and numeric tag boundaries. On 64-bit desktop

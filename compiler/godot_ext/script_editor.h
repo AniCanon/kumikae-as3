@@ -2,6 +2,7 @@
 #pragma once
 
 #if !defined(IOS_ENABLED) && !defined(__ANDROID__) && !defined(__EMSCRIPTEN__) && !defined(KAS3_RUNTIME_ONLY)
+#include "web_debug_editor.h"
 #include <godot_cpp/classes/editor_plugin.hpp>
 #include <godot_cpp/classes/editor_syntax_highlighter.hpp>
 #include <godot_cpp/classes/resource_format_saver.hpp>
@@ -49,6 +50,7 @@ class AS3ScriptEditor : public godot::EditorPlugin {
 
 	godot::Ref<AS3SyntaxHighlighter> highlighter_;
 	godot::Ref<AS3ScriptSaver> saver_;
+	godot::Ref<AS3WebDebugger> web_debugger_;
 	void files_changed();
 	void files_reloaded(const godot::PackedStringArray &p_paths);
 	void script_changed(const godot::Ref<godot::Script> &p_script);

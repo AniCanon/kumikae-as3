@@ -49,6 +49,8 @@ static void initialize(ModuleInitializationLevel p_level) {
 		EditorPlugins::add_by_type<AS3ExportEditor>();
 		GDREGISTER_INTERNAL_CLASS(AS3SyntaxHighlighter);
 		GDREGISTER_INTERNAL_CLASS(AS3ScriptSaver);
+		GDREGISTER_INTERNAL_CLASS(AS3WebWorkerPanel);
+		GDREGISTER_INTERNAL_CLASS(AS3WebDebugger);
 		GDREGISTER_INTERNAL_CLASS(AS3ScriptEditor);
 		EditorPlugins::add_by_type<AS3ScriptEditor>();
 	}

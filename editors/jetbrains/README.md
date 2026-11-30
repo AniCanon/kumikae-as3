@@ -129,6 +129,8 @@ Install the matching Godot Web export templates and use a plugin kit with the We
 For an existing preset, enable **Extensions Support**, disable **Thread Support**, and include `*.as`.
 Use **Export Game** to create a release build for hosting.
 
+Set a breakpoint on an executable line in a worker’s `onMessage` or a static function passed to `Task.run`, select **Web**, and press **Debug**. The plugin enables `kas3_source_debug` in its temporary copy of the preset. In Rider’s **Debug** window select a worker to inspect its call stack, locals and members. **Pause**, **Step Into**, **Step Over**, **Step Out** and **Resume** apply to that worker while the game and its other workers can run. **Stop** disconnects the debugger and closes the local preview. Install the optional Web source debugger from the same build as the runtime. [Debug Web workers](../../docs/godot.md#debug-web-workers).
+
 To share an `AtomicInt` between browser workers, select **Enable cross-origin isolation** in the Web run configuration. This turns on COOP and COEP headers for the local preview. Leave it unchecked to test an ordinary static host. When publishing an isolated game, configure the production host to send the same headers.
 
 ## Run on iOS or Android

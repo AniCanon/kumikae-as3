@@ -200,6 +200,8 @@ debug adapter port, and `KUMIKAE_WORKER_DEBUG_PROBE=1`. Run `./gradlew --offline
 The sandbox sets breakpoints inside the mailbox handler and job, steps over each addition and checks
 the locals in Rider's Variables view. The observed stops are in `build/reports/ui/debugger-stops.txt`.
 
+For the Web Debug probe, put `DebugMail.as`, `driver.gd` and `debug.tscn` from `compiler/tests/web_source_debug` in a temporary `game/` project. Set its main scene to `debug.tscn`, add a Web preset named `Web` with extension support and the `*.as` include filter, and install the matching desktop exporter, Web runtime and Web source debugger artifacts in the plugin kit. Set `KUMIKAE_GAME_RUN_PROBE` to the parent folder and `KUMIKAE_WEB_DEBUG_PROBE=1`, then run `./gradlew --offline runIde -PuiProbe`. The probe uses the configured browser to stop and step in the mailbox and writes the file, line and local names to `build/reports/ui/debugger-stops.txt`.
+
 To check the iOS Run action end to end, make a private copy of `compiler/tests/godot_project` as
 `game/` in a temporary folder. Enable `debug/file_logging/enable_file_logging` in that copy and write
 the UDID of a new disposable simulator to `owned-device` in the temporary folder. For

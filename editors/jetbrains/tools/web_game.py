@@ -13,9 +13,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import game_export
 
 
-def export_stage(stage, native, godot, preset, output):
-    game_export.validate_web_preset(stage, preset)
+def export_stage(stage, native, godot, preset, output, debug_workers=False):
+    settings = game_export.validate_web_preset(stage, preset)
     libraries = game_export.stage_web_runtime(stage, native)
+    if debug_workers or "kas3_source_debug" in (f.strip() for f in settings.get("custom_features", "").split(",")):
+        game_export.stage_web_debug(stage, native, preset)
+        libraries = {"libkas3_godot_debug.wasm"}
     product = output / "index.html"
     game_export.run_export([godot, "--headless", "--path", str(stage), "--export-debug", preset, str(product)])
     if not product.is_file() or not any((output / name).is_file() for name in libraries):
@@ -23,11 +26,11 @@ def export_stage(stage, native, godot, preset, output):
     return product
 
 
-def export_project(project, native, godot, preset, output):
+def export_project(project, native, godot, preset, output, debug_workers=False):
     with tempfile.TemporaryDirectory(prefix="kumikae-web-") as tmp:
         stage = Path(tmp) / "game"
         game_export.stage_game(project, stage, None)
-        return export_stage(stage, native, godot, preset, output)
+        return export_stage(stage, native, godot, preset, output, debug_workers)
 
 
 def build(project, native, godot, preset):
@@ -92,8 +95,13 @@ if __name__ == "__main__":
     parser.add_argument("godot")
     parser.add_argument("preset")
     parser.add_argument("--isolated", action="store_true", help="Enable cross-origin isolation in the preview.")
+    parser.add_argument("--worker-debug-output", type=Path, help=argparse.SUPPRESS)
     args = parser.parse_args()
     try:
-        run(args.project, args.native, args.godot, args.preset, args.isolated)
+        if args.worker_debug_output:
+            game_export.install_sigterm_handler()
+            export_project(args.project, args.native, args.godot, args.preset, args.worker_debug_output, debug_workers=True)
+        else:
+            run(args.project, args.native, args.godot, args.preset, args.isolated)
     except (ValueError, OSError) as error:
         sys.exit(str(error))

@@ -227,8 +227,47 @@ def validate_web_preset(stage, preset):
             options = sections.get(name + ".options", {})
             if options.get("variant/extensions_support") is not True or options.get("variant/thread_support") is True:
                 raise ValueError(f"Enable GDExtension support and disable threads in Web preset {preset}.")
-            return
+            return fields
     raise ValueError(f"Missing Web preset {preset}.")
+
+
+def stage_web_debug(stage, native, preset):
+    sections = preset_sections(stage)
+    section = next((key for key, fields in sections.items()
+                    if fields.get("platform") == "Web" and fields.get("name") == preset), None)
+    if section is None:
+        raise ValueError(f"Missing Web preset {preset}.")
+    for name in ("kas3_worker_debug_jspi.js", "kas3_worker_debug_asyncify.js", "libkas3_godot_debug.wasm"):
+        destination = stage / "bin/web" / name
+        bundled = native / "web" / name
+        if bundled.is_file():
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            if destination.resolve() != bundled.resolve():
+                shutil.copy2(bundled, destination)
+        elif not destination.is_file():
+            raise ValueError(f"The Web source debugger needs {name} in the matching Web kit.")
+    descriptor = stage / "kas3.gdextension"
+    text = descriptor.read_text()
+    key = "web.debug.kas3_source_debug.wasm32"
+    entry = f'{key} = "res://bin/web/libkas3_godot_debug.wasm"'
+    # Godot picks the first matching library. Normalize existing entries in the private export copy.
+    section_match = re.search(r"(?ms)^\[libraries\][ \t]*\n(.*?)(?=^\[|\Z)", text)
+    if not section_match:
+        raise ValueError("The AS3 extension descriptor needs a libraries section.")
+    kept = [line for line in section_match[1].splitlines(keepends=True)
+            if set(line.partition("=")[0].strip().split(".")) != set(key.split("."))]
+    descriptor.write_text(text[:section_match.start(1)] + entry + "\n" + "".join(kept) + text[section_match.end(1):])
+    features = [f.strip() for f in sections[section].get("custom_features", "").split(",") if f.strip()]
+    if "kas3_source_debug" in features:
+        return
+    features.append("kas3_source_debug")
+    cfg = stage / "export_presets.cfg"
+    lines = cfg.read_text().splitlines(keepends=True)
+    start = next(i + 1 for i, line in enumerate(lines) if line.strip() == f"[{section}]")
+    end = next((i for i in range(start, len(lines)) if lines[i].strip().startswith("[")), len(lines))
+    lines[start:end] = ['custom_features=' + json.dumps(",".join(features)) + '\n'] + [
+        line for line in lines[start:end] if line.partition("=")[0].strip() != "custom_features"]
+    cfg.write_text("".join(lines))
 
 
 def stage_web_runtime(stage, native):
@@ -238,7 +277,8 @@ def stage_web_runtime(stage, native):
     if not libraries:
         raise ValueError("The AS3 extension descriptor needs a libraries section.")
     entries = re.findall(r'(?m)^[ \t]*([\w.-]+)[ \t]*=[ \t]*"([^"]+)"', libraries[1])
-    paths = {value.removeprefix("res://") for tags, value in entries if "web" in tags.split(".")}
+    paths = {value.removeprefix("res://") for tags, value in entries
+             if "web" in tags.split(".") and "kas3_source_debug" not in tags.split(".")}
     additions = []
     standard = "bin/web/libkas3_godot.wasm"
     if not paths:
