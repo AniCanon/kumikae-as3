@@ -1,0 +1,287 @@
+#if !defined(__EMSCRIPTEN__) && (defined(KAS3_MOBILE_SOURCE_DEBUGGER) || (!defined(IOS_ENABLED) && !defined(__ANDROID__) && !defined(KAS3_RUNTIME_ONLY)))
+#include "debug_inspect.h"
+#include "debug_native_value.h"
+#include "godot_host.h"
+#include "godot_calls.h"
+#include "fields.h"
+#include "table.h"
+
+#include <algorithm>
+#include <cmath>
+
+using namespace godot;
+namespace kas3 {
+namespace {
+using Kind = ir::Kind;
+
+std::string bytes(const String &p_text) {
+	const auto chars = p_text.utf8();
+	return { chars.get_data(), static_cast<size_t>(chars.length()) };
+}
+
+String kind_type(Kind p_kind) {
+	switch (p_kind) {
+		case Kind::I32: return "int";
+		case Kind::U32: return "uint";
+		case Kind::I64: return "Int64";
+		case Kind::U8: return "UInt8";
+		case Kind::F32: return "Float32";
+		case Kind::F64: return "Number";
+		case Kind::Bool: return "Boolean";
+		case Kind::Str: return "String";
+		default: return {};
+	}
+}
+
+using Store = std::function<void(vm::Slot)>;
+
+InspectValue slot(vm::Interpreter &p_vm, vm::Slot p_value, Kind p_kind, const Store &p_store = {}, const std::string &p_type = {}) {
+	InspectValue result;
+	if (p_kind == Kind::Obj) result.object = static_cast<vm::Object *>(p_value.p);
+	if (p_kind == Kind::Any && vm::any::tag(p_value) == vm::AnyTag::Object) result.object = static_cast<vm::Object *>(vm::any::pointer(p_value));
+	if (result.object) {
+		result.type = to_godot(p_vm.module().classes[result.object->klass].name);
+	} else {
+		result.native = to_variant(p_kind, p_value);
+		result.type = kind_type(p_kind);
+		if (p_kind == Kind::Any && vm::any::tag(p_value) == vm::AnyTag::Undefined) result.type = "undefined";
+		if (result.type.is_empty()) result.type = result.native.get_type() == Variant::NIL ? "null" : inspect_native_type(result.native);
+	}
+	if (p_store) {
+		const String type = p_type.empty() && p_kind == Kind::Val ? result.type : to_godot(p_type);
+		result.write = [p_store, &p_vm, p_kind, type](const Variant &v) {
+			const auto actual = v.get_type();
+			if (p_kind == Kind::Obj && actual != Variant::NIL) return false;
+			if (p_kind != Kind::Obj && !arrives(p_kind, bytes(type), v)) return false;
+			auto owned = from_variant(p_kind, v);
+			if (!owned) return false;
+			p_store(*owned);
+			p_vm.discard(p_kind, *owned);
+			return true;
+		};
+	}
+	return result;
+}
+
+bool user_name(const std::string &p_name) { return !p_name.empty() && p_name.front() != '$'; }
+
+std::optional<InspectValue> local(vm::Interpreter &p_vm, size_t p_frame, const std::string &p_name) {
+	vm::Slot v{};
+	Kind kind;
+	if (!user_name(p_name) || !p_vm.local_at(p_frame, p_name, &v, &kind)) return {};
+	Store store;
+	if (p_name != "this") {
+		store = [&p_vm, p_frame, p_name, kind](vm::Slot value) { p_vm.set_local_at(p_frame, p_name, kind, value); };
+	}
+	return slot(p_vm, v, kind, store);
+}
+
+std::optional<InspectValue> element(vm::Interpreter &p_vm, vm::Vector *p_vector, const ir::Class &p_type, const Variant &p_key) {
+	if (p_key.get_type() == Variant::STRING && String(p_key) == "length") return InspectValue{ nullptr, p_vector->length, "uint", {} };
+	if (p_key.get_type() != Variant::INT) return {};
+	const int64_t index = p_key;
+	if (index < 0 || index >= p_vector->length) return {};
+	const auto at = static_cast<uint32_t>(index);
+	vm::Slot held = vm::place(p_vector, at);
+	if (p_type.element_bare != ir::Bare::None) {
+		std::string error;
+		void *boxed = p_vm.heap().handles.boxed(p_type.element_bare, held, &error);
+		if (!boxed) return {};
+		held.p = boxed;
+	}
+	auto value = slot(p_vm, held, p_type.element, [&p_vm, &p_type, p_vector, at](vm::Slot v) {
+		if (p_type.element_bare != ir::Bare::None) {
+			vm::Slot bare{};
+			if (p_vm.heap().handles.unboxed(p_type.element_bare, v.p, &bare)) vm::set_place(p_vector, at, bare);
+		} else if (p_vector->narrow) {
+			vm::set_place(p_vector, at, v);
+		} else {
+			p_vm.heap().put(p_type.element, vm::slots_of(p_vector)[at], p_vm.heap().share(p_type.element, v));
+		}
+	}, p_type.element_type);
+	if (p_type.element_bare != ir::Bare::None) p_vm.discard(Kind::Val, held);
+	return value;
+}
+
+std::optional<InspectValue> child(vm::Interpreter &p_vm, const InspectValue &p_parent, const Variant &p_key) {
+	auto *obj = p_parent.object;
+	if (!obj) return inspect_native_child(p_parent, p_key);
+	const auto &type = p_vm.module().classes[obj->klass];
+	if (type.element != Kind::Void) return element(p_vm, static_cast<vm::Vector *>(obj), type, p_key);
+	if (p_key.get_type() != Variant::STRING) return {};
+	const std::string key = bytes(p_key);
+	if (type.table) {
+		auto *table = vm::entries_of(obj);
+		auto at = table->find_text(key);
+		if (!at) return {};
+		return slot(p_vm, table->value_at(*at), Kind::Any, [&p_vm, table, at](vm::Slot v) {
+			p_vm.heap().put(Kind::Any, table->value_at(*at), p_vm.heap().share(Kind::Any, v));
+		});
+	}
+	if (auto at = type.field(key); at && user_name(key)) {
+		const auto &field = type.fields[*at];
+		Store store;
+		if (!field.constant) store = [&p_vm, obj, at, kind = field.kind](vm::Slot v) { p_vm.set_field(obj, *at, p_vm.heap().share(kind, v)); };
+		return slot(p_vm, vm::field(type, obj, *at), field.kind, store, field.engine_type);
+	}
+	if (!type.native_base.empty()) return inspect_native_child(slot(p_vm, vm::owner_field(obj), Kind::Ref), p_key);
+	return {};
+}
+
+Dictionary describe(vm::Interpreter &p_vm, const InspectValue &p_value, const Variant &p_key) {
+	Dictionary result;
+	result["name"] = p_key.get_type() == Variant::INT ? "[" + p_key.stringify() + "]" : String(p_key);
+	result["key"] = p_key;
+	result["type"] = p_value.type;
+	result["writable"] = static_cast<bool>(p_value.write);
+	result["expandable"] = false;
+	if (p_value.object) {
+		const auto &klass = p_vm.module().classes[p_value.object->klass];
+		result["expandable"] = true;
+		result["value"] = "<" + p_value.type + ">";
+		if (klass.element != Kind::Void) {
+			int64_t length = static_cast<vm::Vector *>(p_value.object)->length;
+			result["indexedVariables"] = length;
+			result["value"] = p_value.type + String(" (") + String::num_int64(length) + ")";
+		}
+		return result;
+	}
+	const Variant &v = p_value.native;
+	const auto type = v.get_type();
+	if (type == Variant::OBJECT) {
+		result["expandable"] = v.get_validated_object() != nullptr;
+		result["value"] = "<" + p_value.type + ">";
+	} else if (inspect_indexed(type) || type == Variant::DICTIONARY) {
+		const int64_t count = inspect_size(v);
+		result["value"] = p_value.type + String(" (") + String::num_int64(count) + ")";
+		result["expandable"] = count != 0;
+		result[type == Variant::DICTIONARY ? "namedVariables" : "indexedVariables"] = count;
+	} else {
+		result["expandable"] = !inspect_native_keys(v).is_empty();
+		result["value"] = type == Variant::NIL ? (p_value.type == "undefined" ? "undefined" : "null") : v.stringify();
+		if ((type <= Variant::STRING && (type != Variant::FLOAT || std::isfinite(static_cast<double>(v)))) ||
+				type == Variant::STRING_NAME || type == Variant::NODE_PATH) result["raw"] = v;
+	}
+	return result;
+}
+
+Dictionary error(const String &p_error) {
+	Dictionary result;
+	result["ok"] = false;
+	result["error"] = p_error;
+	return result;
+}
+
+class FrameInspection {
+	vm::Interpreter &vm_;
+	size_t frame_;
+	const Array path_;
+	const String root_;
+	std::optional<InspectValue> cursor_;
+
+	std::optional<InspectValue> member(const Variant &p_key) {
+		const auto self = local(vm_, frame_, "this");
+		return self ? child(vm_, *self, p_key) : std::nullopt;
+	}
+
+	std::optional<InspectValue> resolve(const Variant &p_key) {
+		if (cursor_) return child(vm_, *cursor_, p_key);
+		if (p_key.get_type() != Variant::STRING) return {};
+		if (root_ != "members") {
+			auto value = local(vm_, frame_, bytes(p_key));
+			if (value || root_ == "locals") return value;
+		}
+		return member(p_key);
+	}
+
+	Array keys() {
+		Array names;
+		if (!cursor_) {
+			for (const auto &var : vm_.function_at(frame_).locals) if (user_name(var.name)) names.push_back(to_godot(var.name));
+			return names;
+		}
+		if (!cursor_->object) return inspect_native_keys(cursor_->native);
+		auto *obj = cursor_->object;
+		const auto &klass = vm_.module().classes[obj->klass];
+		if (klass.table) {
+			for (const auto &entry : vm::entries_of(obj)->all()) {
+				if (vm::any::tag(entry.key) == vm::AnyTag::String) names.push_back(to_variant(Kind::Any, entry.key));
+			}
+		} else {
+			for (const auto &field : klass.fields) if (user_name(field.name)) names.push_back(to_godot(field.name));
+			if (!klass.native_base.empty() && root_ != "members") {
+				const auto properties = inspect_native_keys(to_variant(Kind::Ref, vm::owner_field(obj)));
+				for (int64_t i = 0; i < properties.size(); ++i) if (!names.has(properties[i])) names.push_back(properties[i]);
+			}
+		}
+		return names;
+	}
+
+	Dictionary list(const Dictionary &p_req) {
+		if (path_.size() == 1 && root_ == "members") cursor_ = local(vm_, frame_, "this");
+		const auto *obj = cursor_ ? cursor_->object : nullptr;
+		const bool indexed = obj ? vm_.module().classes[obj->klass].element != Kind::Void : cursor_ && inspect_indexed(cursor_->native.get_type());
+		Array result, names;
+		int64_t total = 0;
+		const String filter = p_req.get("filter", "");
+		if (filter != (indexed ? "named" : "indexed") && (root_ != "members" || cursor_)) {
+			if (indexed) total = obj ? static_cast<vm::Vector *>(cursor_->object)->length : inspect_size(cursor_->native);
+			else {
+				names = keys();
+				total = names.size();
+			}
+			const int64_t start = std::clamp<int64_t>(p_req.get("start", 0), 0, total);
+			const int64_t count = std::clamp<int64_t>(p_req.get("count", 100), 1, 512);
+			for (int64_t i = start; i < start + std::min(total - start, count); ++i) {
+				const Variant key = indexed ? Variant(i) : Variant(names[i]);
+				if (const auto item = resolve(key)) result.push_back(describe(vm_, *item, key));
+			}
+		}
+		Dictionary response;
+		response["ok"] = true;
+		response["variables"] = result;
+		response["total"] = total;
+		return response;
+	}
+
+public:
+	FrameInspection(vm::Interpreter &p_vm, size_t p_frame, const Array &p_path) :
+			vm_(p_vm), frame_(p_frame), path_(p_path), root_(p_path.is_empty() ? String() : String(p_path[0])) {}
+
+	Dictionary request(const Dictionary &p_req) {
+		if (path_.is_empty() || path_.size() > 64 || (root_ != "auto" && root_ != "locals" && root_ != "members")) return error("Invalid AS3 variable path.");
+		for (int64_t i = 1; i < path_.size(); ++i) {
+			cursor_ = resolve(path_[i]);
+			if (!cursor_) return error("Unknown AS3 variable or property: " + path_[i].stringify());
+		}
+		const String op = p_req.get("op", "");
+		if (op == "list") return list(p_req);
+		if (!cursor_ || (op != "read" && op != "write")) return error("Invalid AS3 inspection request.");
+		if (op == "write") {
+			if (!cursor_->write) return error("This value is read-only.");
+			if (!p_req.has("value")) return error("Missing replacement value.");
+			Variant value = p_req["value"];
+			if (value.get_type() == Variant::DICTIONARY) {
+				const String encoded = Dictionary(value).get("integer", "");
+				if (!encoded.is_valid_int() || String::num_int64(encoded.to_int()) != encoded) return error("Invalid integer.");
+				value = encoded.to_int();
+			}
+			if (!cursor_->write(value)) return error("The replacement does not fit " + cursor_->type + ".");
+			Dictionary read = p_req.duplicate();
+			read["op"] = "read";
+			return FrameInspection(vm_, frame_, path_).request(read);
+		}
+		Dictionary response;
+		response["ok"] = true;
+		response["variable"] = describe(vm_, *cursor_, path_[path_.size() - 1]);
+		return response;
+	}
+};
+} // namespace
+
+Dictionary inspect_values(vm::Interpreter &p_vm, size_t p_frame, const Dictionary &p_request) {
+	if (Variant(p_request.get("path", Variant())).get_type() != Variant::ARRAY) return error("Missing variable path.");
+	return FrameInspection(p_vm, p_frame, p_request["path"]).request(p_request);
+}
+} // namespace kas3
+#endif

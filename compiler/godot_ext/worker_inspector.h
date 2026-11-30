@@ -21,6 +21,7 @@ struct WorkerInspector final : WorkerStopView {
 	std::vector<WorkerFrame> frames;
 	godot::Dictionary globals;
 	bool stepping = false;
+	std::function<godot::Dictionary(const godot::Dictionary &)> inspect;
 	std::optional<int> show() override;
 	godot::String value(int32_t p_level, const godot::String &p_expr) const;
 	const WorkerFrame *frame(int32_t p_level) const;

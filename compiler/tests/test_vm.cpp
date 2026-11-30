@@ -64,6 +64,10 @@ static bool on_statement(vm::Interpreter &p_interpreter, void *p_data) {
 	ir::Kind kind = ir::Kind::Void;
 	if (p_interpreter.local_at(top, "result", &value, &kind) && kind == ir::Kind::I32 && p_interpreter.line_at(top) == 10) {
 		steps->seen += "(result=" + std::to_string(value.i) + ") ";
+		value.i = 37;
+		CHECK(!p_interpreter.set_local_at(top, "this", kind, value));
+		CHECK(!p_interpreter.set_local_at(top, "result", ir::Kind::Bool, value));
+		CHECK(p_interpreter.set_local_at(top, "result", kind, value));
 	}
 	CHECK(!p_interpreter.local_at(top, "no such local", &value, &kind));
 	// A caller is on the line of its call, not the one after.
@@ -225,7 +229,7 @@ static void test_statement_hook() {
 		interpreter.set_statement_hook(on_statement, &steps);
 		CHECK(interpreter.run_program());
 		CHECK_EQ(steps.seen, std::string("Main:4 Main:5 Main/twice:9 (from 5) Main/twice:10 (result=2) (from 5) Main:6 "));
-		CHECK_EQ(host.printed, std::string("2\n"));
+		CHECK_EQ(host.printed, std::string("37\n"));
 	}
 	// Returning false stops the program there, without an error.
 	{
