@@ -47,6 +47,7 @@ public:
 	Constructions *constructions = nullptr;
 	IteratorFinalizers iterators;
 	std::unique_ptr<TaskFailures> task_failures;
+	TaskFailures &failure_records(Output &p_output);
 	std::unordered_set<Object *> task_cancellations; // Weak until consumed or the frame is retired.
 	// How many slots an object of a program's class is made with (runtime.h, new_object): its own
 	// (fields.h), and where what it was constructed with is remembered, the room that is kept in. Every

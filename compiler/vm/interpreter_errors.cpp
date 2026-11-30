@@ -165,7 +165,7 @@ bool Interpreter::catch_error(size_t p_depth) {
 				}
 				if (handler.rethrows && ir::async_resume(function.name)) {
 					auto *task = static_cast<Object *>(stack_[frame.base].p);
-					failure_records().cleanups[task][handler.reg] = { { std::move(trace), std::move(thrown.function), std::move(thrown.file), thrown.line }, lines };
+					heap_.failure_records(host_.output).cleanups[task][handler.reg] = { { std::move(trace), std::move(thrown.function), std::move(thrown.file), thrown.line }, lines };
 				} else if (handler.rethrows) keep_trace(Kept{ frames_.size(), handler.reg, std::move(trace), lines, std::move(thrown) });
 				else task_scheduler().caught_failure = { std::move(trace), std::move(thrown.function), std::move(thrown.file), thrown.line };
 			}

@@ -5,9 +5,9 @@
 namespace kas3 {
 namespace vm {
 
-TaskFailures &Interpreter::failure_records() {
-	if (!heap_.task_failures) heap_.task_failures = std::make_unique<TaskFailures>(host_.output);
-	return *heap_.task_failures;
+TaskFailures &Heap::failure_records(Output &p_output) {
+	if (!task_failures) task_failures = std::make_unique<TaskFailures>(p_output);
+	return *task_failures;
 }
 
 void TaskScheduler::remember_failure(Object *p_task, Slot p_value, AsyncFailure *p_origin) {
