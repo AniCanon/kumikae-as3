@@ -399,6 +399,11 @@ void Reload::globals(const std::vector<std::string> &p_changed) {
 			to_.class_used_[named->second] = used_in(from_, i);
 		}
 	}
+	if (!missing_.empty()) return;
+	update_constants(p_changed);
+}
+
+void Reload::update_constants(const std::vector<std::string> &p_changed) {
 	changed_statics_ = p_changed;
 	for (const std::string &name : p_changed) {
 		constants_again(name);
