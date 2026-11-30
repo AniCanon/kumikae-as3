@@ -151,4 +151,7 @@ if __name__ == "__main__":
             if packet is None or not adapter.dispatch(packet):
                 break
     finally:
+        # The IDE can also signal the subprocess after the DAP disconnect acknowledgement.
+        signal.signal(signal.SIGTERM, signal.SIG_IGN)
+        signal.signal(signal.SIGINT, signal.SIG_IGN)
         adapter.stop()

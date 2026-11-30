@@ -1,6 +1,10 @@
 """Web debug export and DAP regressions."""
 from pathlib import Path
 import json
+import os
+import signal
+import subprocess
+import time
 import threading
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
@@ -11,6 +15,7 @@ import unittest
 TOOLS = Path(__file__).resolve().parents[1] / "tools"
 sys.path.insert(0, str(TOOLS))
 import game_export
+from web_debug_adapter import read_packet
 from web_debug_preview import DebugPreview
 from web_debug_session import WebSession
 
@@ -38,6 +43,57 @@ class WebDebuggerTest(unittest.TestCase):
             self.assertEqual("keep", game_export.preset_sections(stage)["preset.0"]["custom_features"])
             self.assertEqual("second,kas3_source_debug", game_export.preset_sections(stage)["preset.1"]["custom_features"])
             self.assertEqual("asyncify", (stage / "bin/web/kas3_worker_debug_asyncify.js").read_text())
+
+    @unittest.skipUnless(os.name == "posix", "POSIX IDE termination signals")
+    def test_rider_stop_tolerates_an_interrupt_while_waiting_for_the_browser(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            game = root / "game"
+            game.mkdir()
+            (game / "kas3.gdextension").write_text("[libraries]\n")
+            (game / "export_presets.cfg").write_text('[preset.0]\nname="Web"\nplatform="Web"\n'
+                                                    '[preset.0.options]\nvariant/extensions_support=true\n')
+            kit = root / "kit/web"
+            kit.mkdir(parents=True)
+            for name in ("libkas3_godot.wasm", "libkas3_godot_debug.wasm", "kas3_worker_debug_jspi.js", "kas3_worker_debug_asyncify.js"):
+                (kit / name).touch()
+            godot = root / "godot"
+            godot.write_text('#!/bin/sh\nfor arg do product=$arg; done\necho "<head></head>" > "$product"\n'
+                             'touch "$(dirname "$product")/libkas3_godot_debug.wasm"\n')
+            godot.chmod(0o755)
+            process = subprocess.Popen([sys.executable, "-I", "-u", TOOLS / "web_debug_adapter.py", game, kit.parent, godot, "Web"],
+                                       env=dict(os.environ, TMPDIR=tmp, BROWSER="/usr/bin/true %s"),
+                                       stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+            def request(seq, command):
+                content = json.dumps({"type": "request", "seq": seq, "command": command}).encode()
+                process.stdin.write(f"Content-Length: {len(content)}\r\n\r\n".encode() + content)
+                process.stdin.flush()
+            try:
+                request(1, "launch")
+                request(2, "configurationDone")
+                while True:
+                    packet = read_packet(process.stdout)
+                    self.assertIsNotNone(packet)
+                    output = packet.get("body", {}).get("output", "")
+                    if output.startswith("Web worker debugger: "):
+                        with urlopen(output.split(": ", 1)[1].strip(), timeout=3) as reply:
+                            self.assertIn(b"kumikae-worker-debug", reply.read())
+                        break
+                request(3, "disconnect")
+                while read_packet(process.stdout).get("event") != "terminated":
+                    pass
+                # Rider can signal its DAP subprocess after the disconnect response.
+                time.sleep(.1)
+                process.send_signal(signal.SIGINT)
+                process.wait(timeout=3)
+                self.assertFalse(list(root.glob("kumikae-web-debug-*")))
+            finally:
+                if process.poll() is None:
+                    process.kill()
+                process.wait()
+                process.stdin.close()
+                process.stdout.close()
+                process.stderr.close()
 
     def test_page_replacement_and_same_origin_worker_control(self):
         with tempfile.TemporaryDirectory() as tmp:

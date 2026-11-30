@@ -17,7 +17,7 @@ class DebugPreview:
         self.lock = threading.Lock()
         self.token = None
         self.commands = []
-        self.ping = 0
+        self.ping = float("-inf")
         self.closing = threading.Event()
         self.disconnected = threading.Event()
         self.server = ThreadingHTTPServer(("127.0.0.1", 0), partial(DebugHandler, preview=self,
