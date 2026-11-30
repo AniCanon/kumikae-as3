@@ -56,7 +56,8 @@ static void members() {
 	CHECK(worker.has("close") && worker.has("drain") && post);
 	CHECK(post && post->detail.find("post(message:int):uint") != std::string::npos);
 	CHECK(complete(BODY + "var n:AtomicInt; n.|; } } }").has("compareExchange"));
-	CHECK(complete(BODY + "Parallel.|; } } }").has("each"));
+	const auto parallel = complete(BODY + "Parallel.|; } } }");
+	CHECK(parallel.has("each") && parallel.has("eachAsync"));
 	CHECK(complete(BODY + "var words:Task.<String>; (await words).su|; } } }").has("substring"));
 }
 

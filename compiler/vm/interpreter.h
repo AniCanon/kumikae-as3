@@ -241,7 +241,7 @@ private:
 	Vector *fresh_vector(uint32_t p_class, uint64_t p_length) { return library_.fresh_vector(p_class, p_length); }
 	// Function values (interpreter_functions.cpp).
 	Object *make_function(uint32_t p_function, Object *p_first) { return vm::make_function(library_, p_function, p_first); }
-	void parallel_each(int32_t p_count, Object *p_body);
+	void parallel_each(int32_t p_count, Object *p_body, Object *p_task = nullptr);
 	void atomic_op(const ir::Function &p_function, const ir::Instruction &p_in);
 	void run_job(const ir::Function &p_function, const ir::Instruction &p_in);
 	void worker_op(const ir::Function &p_function, const ir::Instruction &p_in);
@@ -392,7 +392,7 @@ public:
 	bool has_jobs() const;
 	bool wants_job_result(Object *p_task) const;
 	void drain_workers();
-	void set_parallel_index(int32_t p_index) { parallel_index_ = p_index; }
+	void set_parallel_index(int32_t p_index, int32_t p_origin = 0) { parallel_index_ = p_index; parallel_offset_ = p_origin; }
 	void cancel_owned_tasks(Object *p_owner);
 	void cancel_task(Object *p_task);
 	bool has_scheduled_work() const { return next_task_delay() >= 0; }

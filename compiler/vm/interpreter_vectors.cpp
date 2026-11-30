@@ -73,12 +73,14 @@ void Interpreter::vector_op(const Function &p_function, const Instruction &p_in,
 	}
 	const ir::Class &klass = module_.classes[vector->klass];
 	const Kind kind = klass.element;
+	Slot parallel_position{};
 	if (parallel_index_ >= 0) {
 		const uint32_t where = p_in.op == Op::VecGet ? p_in.c : p_in.b;
 		if ((p_in.op != Op::VecGet && p_in.op != Op::VecSet) || p_function.registers[where] != Kind::I32 || r[where].i != parallel_index_) {
 			raise(module_.range_error_class, "The parallel body may only read or write its own index.");
 			return;
 		}
+		parallel_position.i = parallel_index_ - parallel_offset_;
 	}
 	switch (p_in.op) {
 		case Op::VecGet: {
@@ -88,7 +90,7 @@ void Interpreter::vector_op(const Function &p_function, const Instruction &p_in,
 				heap_.copy_any(r[p_in.a], any::filled(slots_of(vector)[r[p_in.c].i]));
 				break;
 			}
-			const std::optional<uint32_t> at = element_index(index, r[p_in.c], vector->length);
+			const std::optional<uint32_t> at = element_index(index, parallel_index_ >= 0 ? parallel_position : r[p_in.c], vector->length);
 			if (at && vector->narrow) {
 				r[p_in.a] = place(vector, *at); // An int or a uint: nothing is counted.
 				break;
@@ -99,20 +101,20 @@ void Interpreter::vector_op(const Function &p_function, const Instruction &p_in,
 			}
 			Slot made;
 			made.bits = 0;
-			if (vm::vector_get(library_, vector, index, r[p_in.c], &made)) {
+			if (vm::vector_get(library_, vector, index, parallel_index_ >= 0 ? parallel_position : r[p_in.c], &made)) {
 				put(kind, r[p_in.a], made);
 			}
 			break;
 		}
 		case Op::VecSet: {
 			const Kind index = p_function.registers[p_in.b];
-			const std::optional<uint32_t> at = element_index(index, r[p_in.b], vector->length);
+			const std::optional<uint32_t> at = element_index(index, parallel_index_ >= 0 ? parallel_position : r[p_in.b], vector->length);
 			if (at && vector->narrow) {
 				set_place(vector, *at, r[p_in.c]);
 			} else if (at && !vector->bare) {
 				put(kind, slots_of(vector)[*at], share(kind, r[p_in.c]));
 			} else {
-				vm::vector_set(library_, vector, index, r[p_in.b], r[p_in.c]);
+				vm::vector_set(library_, vector, index, parallel_index_ >= 0 ? parallel_position : r[p_in.b], r[p_in.c]);
 			}
 			break;
 		}

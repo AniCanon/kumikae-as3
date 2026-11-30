@@ -206,10 +206,39 @@ static void tagged_pointer_reaches_another_thread() {
 #endif
 }
 
+static void range_without_workers() {
+	struct Serial : Pool { unsigned capacity() const override { return 0; } } pool;
+	Compilation source;
+	source.add("Game.as", R"(package { import kumikae.concurrent.Parallel; public class Game {
+		public function Game() { run(); }
+		private async function run():void {
+			var a:Vector.<int> = new Vector.<int>(1025);
+			await Parallel.eachAsync(1025, function(i:int):void { a[i] = i + 3; });
+			trace(a[0], a[512], a[1024]);
+		}
+	} })");
+	source.check();
+	ir::Module module;
+	CHECK(ir::lower(source, &module));
+	if (check::failures()) return;
+	vm::Interpreter vm(module, pool);
+	CHECK(vm.run_program());
+	for (int i = 0; i < 2; ++i) {
+		vm.drain_workers();
+		vm.drain_tasks();
+		CHECK(pool.output.empty());
+	}
+	vm.drain_workers();
+	vm.drain_tasks();
+	CHECK(pool.output == std::vector<std::string>({ "3 515 1027" }));
+	CHECK(pool.tasks.empty() && !vm.has_jobs());
+}
+
 int main() {
 	const auto strings_before = vm::live_strings();
 	const auto objects_before = vm::live_objects();
 	check_pool();
+	range_without_workers();
 #if !defined(__EMSCRIPTEN__) || defined(__EMSCRIPTEN_PTHREADS__)
 	blocking_neighbor(End::Neighbor);
 	blocking_neighbor(End::Cancel);

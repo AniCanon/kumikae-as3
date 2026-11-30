@@ -2,6 +2,8 @@
 #include "parallel_numbers.h"
 
 #include "interpreter.h"
+#include "jobs.h"
+#include "async_protocol.h"
 #include "thread_handle.h"
 #include "work_pool.h"
 #include "worker_memory.h"
@@ -175,7 +177,7 @@ std::string ParallelLoop::run(uint32_t p_function, int32_t p_count, const Parall
 	return range.error;
 }
 
-void Interpreter::parallel_each(int32_t p_count, Object *p_body) {
+void Interpreter::parallel_each(int32_t p_count, Object *p_body, Object *p_task) {
 	if (isolated_ || p_count < 0 || !p_body || p_body->klass != module_.function_class) {
 		raise(module_.type_error_class, "Parallel.each requires a nonnegative count and an indexed body on the game thread.");
 		return;
@@ -183,6 +185,17 @@ void Interpreter::parallel_each(int32_t p_count, Object *p_body) {
 	const auto index = own_field(p_body, ir::FUNCTION_INDEX).u;
 	if (index >= module_.functions.size() || !matches_callback(module_.functions[index], ir::Kind::Void, 1, [](size_t) { return ir::Kind::I32; })) {
 		raise(module_.type_error_class, "The parallel body must accept one int and return void.");
+		return;
+	}
+	if (p_task) {
+		const auto &klass = module_.classes[p_task->klass];
+		if (klass.name != "Task" || klass.fields.size() <= ir::async_protocol::ERROR || klass.fields[0].name != "$status") {
+			raise(module_.type_error_class, "Parallel.eachAsync requires a Task.");
+			return;
+		}
+		if (!p_count) { settle_task(p_task, false, {}); return; }
+		if (!jobs_) jobs_ = std::make_unique<Jobs>(*this);
+		if (!jobs_->parallel(p_task, p_body, static_cast<uint32_t>(p_count))) out_of_memory();
 		return;
 	}
 	if (p_count == 0) return;

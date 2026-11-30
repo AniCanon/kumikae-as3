@@ -57,7 +57,7 @@ constexpr const char *does(Op p_op) {
 		case Op::HostAsClass: case Op::HostDefault: case Op::HostSingleton: case Op::HostConstant: case Op::HostCallStatic:
 		case Op::HostCollection: case Op::OwnerOf: case Op::FunctionToCallable: case Op::HostBindMethod:
 			return "asks Godot";
-		case Op::ParallelEach: case Op::AtomicNew: case Op::AtomicStore: case Op::AtomicLoad: case Op::AtomicAdd: case Op::AtomicCompare:
+		case Op::ParallelEach: case Op::ParallelEachAsync: case Op::AtomicNew: case Op::AtomicStore: case Op::AtomicLoad: case Op::AtomicAdd: case Op::AtomicCompare:
 		case Op::TaskRun: case Op::WorkerOpen: case Op::WorkerPost: case Op::WorkerClose: case Op::WorkerDrain:
 			return "uses a worker";
 		case Op::Random:

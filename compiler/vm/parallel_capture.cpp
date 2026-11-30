@@ -18,7 +18,8 @@ ParallelCapture capture(const ir::Module &p_module, Object *p_object, bool p_lex
 		snapshot.klass = p_object->klass;
 		snapshot.atomic = *atomic_cell(p_object);
 	} else if (type.element != ir::Kind::Void && !ir::is_held(type.element)) {
-		const auto *vector = static_cast<const Vector *>(p_object);
+		auto *vector = static_cast<Vector *>(p_object);
+		snapshot.vector = vector;
 		snapshot.klass = p_object->klass;
 		snapshot.places = vector->places;
 		snapshot.length = vector->length;

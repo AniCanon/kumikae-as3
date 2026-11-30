@@ -22,7 +22,7 @@ class ParallelNumbers {
 public:
 	static std::optional<ParallelNumbers> prepare(const ir::Module &p_module, const ir::Function &p_function,
 			const ParallelCapture &p_environment, uint32_t p_count);
-	void run(uint32_t p_begin, uint32_t p_end) const;
+	void run(uint32_t p_begin, uint32_t p_end, uint32_t p_origin = 0) const;
 };
 
 } // namespace kas3::vm

@@ -10,8 +10,11 @@ namespace kas3 {
 namespace vm {
 
 class Interpreter;
+class ParallelBatches;
 class Jobs {
 	friend class PooledJobs;
+	friend class ParallelBatches;
+	std::unique_ptr<ParallelBatches> ranges_;
 	struct Request { Object *task; WorkerBytes bytes; };
 	struct Lane { std::unique_ptr<WorkerTransport> transport; Object *task = nullptr; bool retiring = false; };
 	Interpreter &owner_;
@@ -22,17 +25,19 @@ class Jobs {
 	std::unique_ptr<WorkerSession> fallback_;
 	void send();
 	void finish(Object *p_task, WorkerReply &p_reply);
+	void settle(Object *p_task, WorkerReply &p_reply, bool p_result);
 
 public:
 	explicit Jobs(Interpreter &p_owner);
 	~Jobs();
+	bool parallel(Object *p_task, Object *p_body, uint32_t p_count);
 	void post(Object *p_task, WorkerBytes p_value);
 	void drain();
 	bool busy() const;
 	size_t running() const;
 	bool contains(Object *p_task) const;
 	void cancel_all();
-	void cancel(Object *p_task) { if (pooled_) pooled_->cancel(p_task); }
+	void cancel(Object *p_task);
 };
 
 } // namespace vm

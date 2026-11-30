@@ -133,8 +133,8 @@ bool TaskScheduler::mark_cancelled(Object *p_task) {
 
 void TaskScheduler::cancel(Object *p_task) {
 	if (mark_cancelled(p_task)) {
+		retain(p_task); // Cancelling a range can release the last external owner of its aggregate Task.
 		if (vm_.jobs_) vm_.jobs_->cancel(p_task);
-		retain(p_task);
 		cancellations_.push_back(p_task);
 	}
 }

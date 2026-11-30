@@ -315,7 +315,8 @@ void AS3IOSExport::_end_customize_scenes() {
 	const std::vector<uint8_t> encoded = kas3::ir::write_binary(module);
 	for (const auto &function : module.functions) {
 		if (std::any_of(function.code.begin(), function.code.end(), [](const auto &instruction) {
-				return instruction.op == kas3::ir::Op::WorkerOpen || instruction.op == kas3::ir::Op::TaskRun;
+				return instruction.op == kas3::ir::Op::WorkerOpen || instruction.op == kas3::ir::Op::TaskRun ||
+						instruction.op == kas3::ir::Op::ParallelEachAsync;
 			})) {
 			const PackedByteArray worker = FileAccess::get_file_as_bytes(kas3::WEB_WORKER_KIT);
 			if (worker.is_empty()) {

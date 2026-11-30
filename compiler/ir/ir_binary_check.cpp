@@ -52,6 +52,8 @@ bool operand_valid(const Module &p_module, const Function &p_fn, char p_shape, u
 
 bool job_instruction_valid(const Module &p_module, const Function &p_fn, const Instruction &p_in) {
 	switch (p_in.op) {
+		case Op::ParallelEachAsync:
+			return p_fn.registers[p_in.a] == Kind::Obj && p_fn.registers[p_in.b] == Kind::I32 && p_fn.registers[p_in.c] == Kind::Obj;
 		case Op::ParallelEach:
 			return p_fn.registers[p_in.a] == Kind::I32 && p_fn.registers[p_in.b] == Kind::Obj;
 		case Op::AtomicNew:
@@ -120,7 +122,7 @@ bool instruction_valid(const Module &p_module, const Function &p_fn, const Instr
 			return p_fn.registers[p_in.a] == Kind::Obj && p_fn.registers[p_in.b] == Kind::F64;
 		case Op::TaskComplete: case Op::TaskCancel:
 			return p_fn.registers[p_in.a] == Kind::Obj;
-		case Op::ParallelEach: case Op::AtomicNew: case Op::AtomicStore: case Op::AtomicLoad: case Op::AtomicAdd: case Op::AtomicCompare:
+		case Op::ParallelEach: case Op::ParallelEachAsync: case Op::AtomicNew: case Op::AtomicStore: case Op::AtomicLoad: case Op::AtomicAdd: case Op::AtomicCompare:
 		case Op::TaskRun: case Op::TaskWorkers: case Op::WorkerSupports:
 			return job_instruction_valid(p_module, p_fn, p_in);
 		case Op::WorkerOpen: {

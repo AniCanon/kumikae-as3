@@ -158,6 +158,7 @@ starts detached work. Godot cancels an attached script’s waiting tasks when it
 
 | Operation | Result |
 | --- | --- |
+| `Parallel.eachAsync(count, body)` | A Task for independent numeric updates. The owner publishes changes together after every range succeeds. |
 | `Task.run(work, ...args)` | A task for a synchronous named static or package function. The job receives an isolated snapshot of its arguments. |
 | `Task.all(tasks)` | Results in input order. The first observed failure cancels remaining work. |
 | `Task.any(tasks)` | The index of the first task to finish, including tasks that finished before the call. Other tasks keep running. |

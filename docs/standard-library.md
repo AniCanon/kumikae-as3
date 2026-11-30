@@ -71,6 +71,7 @@ and `AtomicInt` from `kumikae.concurrent`. Godot types such as `Image` and `Colo
 | Wait for a timer or signal and let the game continue drawing | `await Task.delay(seconds)` or `await signal` |
 | Compute one independent result off the main thread | `await Task.run(staticMethod, argument)` |
 | Keep state on a dedicated worker and send it typed messages over time | `Worker.<Input,Output>` and a handler that implements `onMessage` |
+| Run independent numeric updates while Godot continues processing frames | `await Parallel.eachAsync(count, body)` |
 | Finish independent numeric updates before the next line executes | `Parallel.each(count, body)` |
 
 An `async` method begins on the caller’s thread. Move expensive calculations into a job or a worker
@@ -171,6 +172,34 @@ references between its objects. A graph with other owners is copied. Independent
 serialize snapshots across Wasm memories. These transfers are automatic.
 
 ### Share work across indices
+
+Use `await Parallel.eachAsync(count, body)` to process numeric vectors in the background on
+native targets and on Web pages with ordinary or cross-origin-isolated headers.
+
+```actionscript
+import kumikae.concurrent.Parallel;
+
+var a:Vector.<Number> = positions;
+var b:Vector.<Number> = velocities;
+var gain:Number = 2;
+await Parallel.eachAsync(a.length, function(i:int):void {
+    b[i] = gain * a[i] + b[i];
+});
+```
+
+The call snapshots captured scalars and numeric elements before returning its Task. Its
+bounded worker lanes operate on disjoint ranges. Aliases in the loop body refer to the same
+snapshot. Godot processes frames while the caller waits. A host with zero worker lanes
+executes one range per scheduler drain. Copying inputs and publishing results use the owner
+thread, which costs time in proportion to the data.
+
+After every range succeeds, the owner publishes the elements whose stored bits changed.
+Other elements retain their current values. If the owner resized a changed output or
+modified one of those same elements while the loop was pending, the Task fails before
+publishing any updates. Cancellation or a failed iteration also discards all updates.
+A count of zero completes immediately. The inline callback accepts one `int` index and
+returns `void`. Use numeric captures for `eachAsync`; its transactional updates exclude
+`AtomicInt` operations.
 
 `Parallel.each(count, body)` runs each index from zero through `count - 1` and returns when all
 iterations finish. On native Godot, eligible ranges run on the engine worker pool. A Web

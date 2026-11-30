@@ -229,7 +229,8 @@ inline bool is_held(Kind p_kind) {
 	/* Await a freshly created child. The wait owns its scope edge until completion or cancellation. */ \
 	X(TaskWaitScoped, "RRR") \
 	/* Stack-first async entry: arguments.callee names the original AS3 function. */ \
-	X(SourceArguments, "RF-")
+	X(SourceArguments, "RF-") \
+	X(ParallelEachAsync, "RRR")
 
 enum class Op : uint8_t {
 #define X(name, shape) name,
@@ -249,7 +250,7 @@ inline bool first_is_read(Op p_op) {
 		case Op::WorkerOpen: case Op::WorkerClose: case Op::WorkerDrain:
 		case Op::TaskComplete: case Op::TaskFail: case Op::TaskDelay: case Op::TaskCancel:
 		case Op::TaskRunTake: case Op::TaskSignalWait: case Op::TaskSignal: case Op::TaskOwn: case Op::TaskAll: case Op::TaskAny: case Op::TaskRun:
-		case Op::ParallelEach: case Op::AtomicStore:
+		case Op::ParallelEach: case Op::ParallelEachAsync: case Op::AtomicStore:
 		case Op::StreamResults: case Op::StreamSignal: case Op::StreamPull: case Op::StreamClose:
 		case Op::TaskChild: case Op::TaskEscape: case Op::StreamOwn: case Op::StreamEnd:
 		case Op::VecSet:

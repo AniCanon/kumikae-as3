@@ -194,4 +194,11 @@ in transit, and each local registration is released with its last AS3 cell owner
 
 A host can lend its own pool to `Task.run` and `Parallel.each` through `EngineSource::work_pool()`. Each job lane owns an isolated interpreter. The pool can dispatch successive calls on different threads. While a lane holds a pool thread, it claims up to eight queued jobs at once. An idle lane can take unstarted jobs from a busy lane. Each completed result is published immediately, and a lane checks its time slice between jobs. Finished jobs publish to the owner's completion queue in completion order. The game thread reaps completed callbacks, settles their tasks and drives continuations. When the host has zero worker capacity, the owner executes one queued job per drain. A parallel group joins before `Parallel.each` returns.
 
+`Parallel.eachAsync` sends numeric slices through the same bounded lanes as `Task.run`. Each packet
+contains one copy per distinct captured vector, local numeric storage, and the index offset.
+The worker uses the original AS3 index for arithmetic and indexes the compact slice for reads and
+writes. Checked straight-line arithmetic uses the same numeric loop implementation as `Parallel.each`.
+The owner validates every changed destination before publishing any bits. An incomplete group owns
+its snapshots and its internal tasks until completion, cancellation or reload.
+
 A persistent `Worker` has its own FIFO mailbox and executor for the lifetime of its handler. Native AS3 selects generated code when the entire handler, constructor and superclass initialization paths can run in the same private native context. Other handlers use an isolated interpreter. The next message reaches the same handler instance even when the preceding message throws. The standalone runtime uses its native threads and the single-thread Web template uses browser Workers for off-main jobs.

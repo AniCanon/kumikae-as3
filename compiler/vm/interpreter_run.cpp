@@ -553,6 +553,10 @@ bool Interpreter::run(size_t p_depth, Slot *r_result) {
 			case Op::AtomicNew: case Op::AtomicLoad: case Op::AtomicStore: case Op::AtomicAdd: case Op::AtomicCompare:
 				atomic_op(function, in);
 				break;
+			case Op::ParallelEachAsync:
+				if (!r[in.a].p) raise_null();
+				else parallel_each(r[in.b].i, static_cast<Object *>(r[in.c].p), static_cast<Object *>(r[in.a].p));
+				break;
 			case Op::ParallelEach:
 				parallel_each(r[in.a].i, static_cast<Object *>(r[in.b].p));
 				break;

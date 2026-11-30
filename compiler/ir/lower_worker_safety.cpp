@@ -27,7 +27,7 @@ std::string unsafe_operation(const Module &p_module, const Instruction &p_in) {
 		case Op::HostNew:
 			if (p_module.engine_names[p_in.b].name == "Node") return "construct a Godot Node";
 			break;
-		case Op::WorkerOpen: case Op::TaskRun:
+		case Op::ParallelEach: case Op::ParallelEachAsync: case Op::WorkerOpen: case Op::TaskRun:
 			return "start another worker";
 		case Op::TaskSignalWait: case Op::TaskWait: case Op::TaskWaitScoped: case Op::TaskDelay: case Op::TaskSignal:
 			return "suspend or await on a worker";

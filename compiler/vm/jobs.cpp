@@ -1,4 +1,5 @@
 #include "jobs.h"
+#include "parallel_batches.h"
 
 #include "async_protocol.h"
 #include "interpreter.h"
@@ -26,7 +27,18 @@ Jobs::~Jobs() {
 	for (auto &request : pending_) owner_.release_object(request.task);
 }
 
+bool Jobs::parallel(Object *p_task, Object *p_body, uint32_t p_count) {
+	if (!ranges_) ranges_ = std::make_unique<ParallelBatches>(*this, owner_);
+	return ranges_->start(p_task, p_body, p_count, limit_);
+}
+
+void Jobs::cancel(Object *p_task) {
+	if (ranges_) ranges_->cancel(p_task);
+	if (pooled_) pooled_->cancel(p_task);
+}
+
 void Jobs::cancel_all() {
+	if (ranges_) ranges_->cancel_all();
 	if (pooled_) return pooled_->cancel_all();
 	for (const auto &lane : lanes_) {
 		if (lane.task) owner_.cancel_task(lane.task);
@@ -40,6 +52,7 @@ size_t Jobs::running() const {
 }
 
 bool Jobs::contains(Object *p_task) const {
+	if (ranges_ && ranges_->contains(p_task)) return true;
 	if (pooled_) return pooled_->contains(p_task);
 	return std::any_of(lanes_.begin(), lanes_.end(), [&](const Lane &lane) { return lane.task == p_task; }) ||
 			std::any_of(pending_.begin(), pending_.end(), [&](const Request &request) { return request.task == p_task; });
@@ -91,12 +104,17 @@ void Jobs::send() {
 }
 
 void Jobs::finish(Object *p_task, WorkerReply &p_reply) {
+	if (!ranges_ || !ranges_->finish(p_task, p_reply)) settle(p_task, p_reply, true);
+	owner_.release_object(p_task);
+}
+
+void Jobs::settle(Object *p_task, WorkerReply &p_reply, bool p_result) {
 	if (owner_.wants_job_result(p_task)) {
 		Slot value;
 		value.bits = 0;
 		const auto &field = owner_.module().classes[p_task->klass].fields[ir::async_protocol::RESULT];
 		ir::Kind kind = field.kind;
-		if (p_reply.error.empty() && !take_job_result(owner_.heap(), kind, p_reply, value, field.klass, field.engine_type)) {
+		if (p_result && p_reply.error.empty() && !take_job_result(owner_.heap(), kind, p_reply, value, field.klass, field.engine_type)) {
 			p_reply.error = "The job returned a value that does not match its Task.";
 		}
 		if (!p_reply.error.empty()) {
@@ -109,7 +127,6 @@ void Jobs::finish(Object *p_task, WorkerReply &p_reply) {
 		owner_.settle_task(p_task, !p_reply.error.empty(), value);
 		owner_.discard(kind, value);
 	}
-	owner_.release_object(p_task);
 }
 
 void Jobs::drain() {

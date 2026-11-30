@@ -1,6 +1,7 @@
 #include "worker_session.h"
 
 #include "interpreter.h"
+#include "parallel_range.h"
 #include "worker_wire.h"
 #include "worker_engine.h"
 
@@ -77,6 +78,7 @@ WorkerReply WorkerSession::execute(uint32_t p_id, const WorkerBytes &p_value) {
 			reply.error = state.error_text.empty() ? "Could not start the isolated job." : state.error_text;
 			return reply;
 		}
+		if (is_parallel_packet(p_value)) return execute_parallel_range(*machine, p_id, p_value, state.shutdown, state.error_text);
 		auto &arguments = state.arguments;
 		const auto &scalar = p_value.scalar;
 		uint32_t job = scalar.job;

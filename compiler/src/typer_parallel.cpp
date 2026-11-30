@@ -6,15 +6,17 @@ namespace kas3 {
 
 void Typer::check_parallel(Call *p_call) {
 	if (p_call->arguments.count != 2) return;
+	const bool asynchronous = static_cast<Member *>(p_call->callee)->name == "eachAsync";
+	const std::string name = asynchronous ? "Parallel.eachAsync" : "Parallel.each";
 	Expr *body = p_call->arguments[1];
 	if (body->kind != NodeKind::FunctionExpr) {
-		error(body->offset, "Parallel.each requires an inline function(index:int):void");
+		error(body->offset, name + " requires an inline function(index:int):void");
 		return;
 	}
 	const auto *function = static_cast<FunctionExpr *>(body)->function;
 	if (function->is_async || function->parameters.count != 1 || compilation_.type_of(function->parameters[0].type) != int_ ||
 			compilation_.type_of(function->return_type)->kind != Type::Void) {
-		error(body->offset, "Parallel.each requires an inline function(index:int):void");
+		error(body->offset, name + " requires an inline function(index:int):void");
 		return;
 	}
 	const auto *index_symbol = function->parameters[0].symbol;
@@ -58,6 +60,11 @@ void Typer::check_parallel(Call *p_call) {
 					auto *member = static_cast<Member *>(call->callee);
 					const Symbol *method = member->resolved();
 					const auto *receiver = member->object->kind == NodeKind::Name ? static_cast<Name *>(member->object)->symbol : nullptr;
+					if (asynchronous && method && method->owner && method->owner->name == "AtomicInt") {
+						reported = true;
+						error(node->offset, "Parallel.eachAsync requires numeric snapshots and cannot update or read an AtomicInt");
+						return false;
+					}
 					ok = method && method->owner && method->owner->unit->is_builtin && method->owner->name == "AtomicInt" &&
 							receiver && (receiver->kind == SymbolKind::Local || receiver->kind == SymbolKind::Parameter);
 				} else {

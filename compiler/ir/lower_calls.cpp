@@ -310,9 +310,15 @@ uint32_t Calls::call(Call *p_call, Kind p_want) {
 		if (method && method->owner && method->owner->unit->is_builtin && method->owner->name == "AtomicInt") {
 			return atomic_method(p_call, member);
 		}
-		if (member->name == "each" && owner && owner->unit->is_builtin && owner->name == "Parallel") {
+		if ((member->name == "each" || member->name == "eachAsync") && owner && owner->unit->is_builtin && owner->name == "Parallel") {
 			const uint32_t count = l_.settled(l_.expression(p_call->arguments[0], Kind::I32), Lowerer::writer(p_call->arguments, 1), p_call->offset);
 			const uint32_t body = l_.expression(p_call->arguments[1], Kind::Obj);
+			if (member->name == "eachAsync") {
+				const auto task = l_.reg(Kind::Obj);
+				l_.emit(Op::New, p_call->offset, task, Tasks(l_).base(p_call->type));
+				l_.emit(Op::ParallelEachAsync, p_call->offset, task, count, body);
+				return task;
+			}
 			l_.emit(Op::ParallelEach, p_call->offset, count, body);
 			return 0;
 		}

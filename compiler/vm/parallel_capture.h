@@ -10,6 +10,7 @@ namespace vm {
 struct ParallelCapture {
 	uint32_t klass = ir::NONE;
 	Slot scalar;
+	Vector *vector = nullptr; // Borrowed only while the owner snapshots its capture.
 	void *places = nullptr;
 	uint32_t length = 0;
 	AtomicCell atomic;

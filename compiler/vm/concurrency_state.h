@@ -28,6 +28,7 @@ protected:
 	const std::atomic<bool> *shutdown_ = nullptr;
 	double last_task_tick_ = 0;
 	int32_t parallel_index_ = -1;
+	int32_t parallel_offset_ = 0;
 	bool isolated_ = false;
 };
 

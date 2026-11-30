@@ -52,6 +52,7 @@ inside the enclosing async function.
 | --- | --- |
 | `import kumikae.concurrent.` | `AtomicInt`, `Parallel` and `Worker` |
 | `Task.` | `delay`, `run`, `all`, `any`, `results`, `workers` and `supportsWorkerType` |
+| `Parallel.` | `each` and `eachAsync` |
 | `timer.` where `timer:Task` | `cancel` |
 | `worker.` where `worker:Worker.<int,String>` | `post` takes an `int` and returns a request ID. The list also offers `close` and `drain` |
 | `counter.` where `counter:AtomicInt` | `load`, `store`, `add` and `compareExchange` |

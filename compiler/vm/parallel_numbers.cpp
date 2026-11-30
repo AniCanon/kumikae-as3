@@ -95,7 +95,7 @@ std::optional<ParallelNumbers> ParallelNumbers::prepare(const ir::Module &p_modu
 	return plan;
 }
 
-void ParallelNumbers::run(uint32_t p_begin, uint32_t p_end) const {
+void ParallelNumbers::run(uint32_t p_begin, uint32_t p_end, uint32_t p_origin) const {
 	constexpr uint32_t WIDTH = 64;
 	std::vector<std::array<double, WIDTH>> lanes(steps_.size());
 	for (uint32_t start = p_begin; start < p_end;) {
@@ -106,7 +106,7 @@ void ParallelNumbers::run(uint32_t p_begin, uint32_t p_end) const {
 			const auto &a = lanes[step.left];
 			const auto &b = lanes[step.right];
 			switch (step.action) {
-				case Action::Index: for (uint32_t i = 0; i < count; ++i) out[i] = start + i; break;
+				case Action::Index: for (uint32_t i = 0; i < count; ++i) out[i] = p_origin + start + i; break;
 				case Action::Constant: std::fill_n(out.begin(), count, step.constant); break;
 				case Action::Read: for (uint32_t i = 0; i < count; ++i) out[i] = step.places[start + i].d; break;
 				case Action::Store: for (uint32_t i = 0; i < count; ++i) step.places[start + i].d = a[i]; break;
