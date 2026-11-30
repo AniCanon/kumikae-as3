@@ -275,7 +275,7 @@ builds its vertices in a job, awaits them on the owner and saves the resulting m
 
 ### Godot's worker pool
 
-On native Godot builds, `Task.run` uses the engine's `WorkerThreadPool`. `Task.workers` reports Kumikae's lane budget, bounded by the engine's configured `threading/worker_pool/max_threads`. A setting of zero uses the cooperative fallback. `Parallel.each` schedules a native group on that pool and joins it before returning. Its index writes are visible immediately after the call. Persistent `Worker` handlers keep their own native threads.
+On native Godot builds, `Task.run` uses the engine's `WorkerThreadPool`. `Task.workers` reports Kumikae's lane budget, bounded by the engine pool size and its `threading/worker_pool/low_priority_thread_ratio`. Other engine work shares this budget. A setting of zero uses the cooperative fallback. `Parallel.each` schedules a high-priority native group with its own pool budget and joins it before returning. Its index writes are visible immediately after the call. Persistent `Worker` handlers keep their own native threads.
 
 ### Source debugging
 

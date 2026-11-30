@@ -28,6 +28,7 @@ struct Pool : vm::NoEngine, vm::Output, vm::WorkPool {
 	bool shutting_down = false;
 	vm::WorkPool *work_pool() override { return this; }
 	unsigned capacity() const override { return 2; }
+	unsigned group_capacity() const override { return 3; }
 	std::chrono::milliseconds slice() const override { return std::chrono::hours(1); }
 	Ticket submit(Entry p_entry, void *p_data) override {
 		tasks.push_back({ p_entry, p_data });
@@ -44,6 +45,7 @@ struct Pool : vm::NoEngine, vm::Output, vm::WorkPool {
 	}
 	bool group(GroupEntry entry, void *data, uint32_t count) override {
 		++groups;
+		CHECK_EQ(count, group_capacity());
 		for (uint32_t i = 0; i < count; ++i) on_pool_thread(entry, data, i);
 		return true;
 	}

@@ -151,8 +151,9 @@ ParallelLoop::~ParallelLoop() = default;
 std::string ParallelLoop::run(uint32_t p_function, int32_t p_count, const ParallelCapture &p_environment) {
 	auto numbers = ParallelNumbers::prepare(team_->module, team_->module.functions[p_function], p_environment, p_count);
 	Range range{ p_environment, numbers, p_function, p_count, p_count, 0, false, {} };
-	if (team_->pool && team_->pool->capacity() && p_count > 1) {
-		const auto count = std::min(static_cast<uint32_t>(p_count), team_->pool->capacity());
+	const auto group_capacity = team_->pool ? team_->pool->group_capacity() : 0u;
+	if (group_capacity && p_count > 1) {
+		const auto count = std::min(static_cast<uint32_t>(p_count), group_capacity);
 		if (team_->contexts.size() < count) team_->contexts.resize(count);
 		range.chunk = std::max(1, p_count / static_cast<int32_t>(count * 4));
 		Team::Group group{ *team_, range };

@@ -40,6 +40,7 @@ func _process(_delta: float) -> void:
 			return
 	var parallel: int = probe.parallel()
 	var expected := 142 if "--native-job" in OS.get_cmdline_user_args() else 42
-	var ok: bool = probe.workers == configured and queued and probe.result == expected and parallel == 14 and (configured == 0 or probe.recovered)
+	# The fixtures use zero, one or four pool threads. The default low-priority share admits at most one.
+	var ok: bool = probe.workers == mini(configured, 1) and queued and probe.result == expected and parallel == 14 and (configured == 0 or probe.recovered)
 	print("GODOT_POOL workers=%s queued=%s result=%s parallel=%s" % [probe.workers, queued, probe.result, parallel])
 	get_tree().quit(0 if ok else 1)

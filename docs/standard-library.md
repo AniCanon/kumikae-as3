@@ -165,9 +165,12 @@ private async function updateScore():void {
 }
 ```
 
-`Task.workers` reports the pool's maximum number of concurrent jobs. On native Godot, jobs run on
-the engine's `WorkerThreadPool`. The AS3 pool uses up to four lanes, limited by Godot's `threading/worker_pool/max_threads` setting. In the independent Web
-export, the lanes are browser workers with private Wasm memories. A host with zero lanes runs
+`Task.workers` reports how many background jobs Kumikae can schedule concurrently. Other engine
+work can occupy those lanes. On native Godot, `Task.run` and `Parallel.eachAsync` use up to four
+low-priority lanes in the engine's `WorkerThreadPool`. Both `threading/worker_pool/max_threads`
+and `threading/worker_pool/low_priority_thread_ratio` affect this budget. For example, a
+four-thread pool with the default ratio of `0.3` admits one low-priority job. A ratio of
+`0.75` permits up to three. In the independent Web export, the lanes are browser workers with private Wasm memories. A host with zero lanes runs
 queued jobs on the owner when it polls. Call `job.cancel()` to request cancellation. Awaiting a cancelled job
 raises `Cancelled`.
 Workers have private AS3 state and can read plain static constants. Scene nodes stay on the main

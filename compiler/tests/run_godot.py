@@ -1100,7 +1100,7 @@ with tempfile.TemporaryDirectory() as where:
     settings = os.path.join(fixture, "project.godot")
     with open(settings) as file:
         configured = file.read()
-    for capacity in (1, 0):
+    for capacity, expected_workers in ((1, 1), (0, 0), (4, 1)):
         with open(settings, "w") as file:
             file.write(configured.replace("worker_pool/max_threads=1", "worker_pool/max_threads=%d" % capacity))
         for library in libraries:
@@ -1112,8 +1112,8 @@ with tempfile.TemporaryDirectory() as where:
                                      *(["--", "--native-job"] if library else [])],
                                     capture_output=True, text=True, timeout=30, env=env)
             output = result.stdout + result.stderr
-            marker = "GODOT_POOL workers=%d queued=true result=%d parallel=14" % (capacity, 142 if library else 42)
-            check("engine job pool with %d workers (%s)" % (capacity, "native" if library else "VM"),
+            marker = "GODOT_POOL workers=%d queued=true result=%d parallel=14" % (expected_workers, 142 if library else 42)
+            check("engine job pool with %d threads and %d background workers (%s)" % (capacity, expected_workers, "native" if library else "VM"),
                   result.returncode == 0 and marker in output and "ERROR:" not in output and
                   (not library or native_godot.USED in output), output[-1800:])
 native.probe()

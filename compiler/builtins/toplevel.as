@@ -125,7 +125,7 @@ package {
 
 	/** Represents the eventual result of an async call. */
 	public final native class Task {
-		/** Maximum number of isolated jobs that can execute simultaneously on this host. */
+		/** Lane budget for isolated background jobs. Other work on the host can occupy these lanes. */
 		public static native function get workers():int;
 		/** Checks whether this host can transfer a built-in payload such as Image or AtomicInt. */
 		public static native function supportsWorkerType(name:String):Boolean;

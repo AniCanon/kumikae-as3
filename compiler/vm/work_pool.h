@@ -13,7 +13,9 @@ public:
 	using GroupEntry = void (*)(void *, uint32_t);
 	static constexpr Ticket INVALID = -1;
 	virtual ~WorkPool() = default;
-	virtual unsigned capacity() const = 0;
+	virtual unsigned capacity() const = 0; // Budget for background jobs, shared with other engine work.
+	// A group that the caller must join can have a different priority and thread budget.
+	virtual unsigned group_capacity() const { return capacity(); }
 	// Return a borrowed pool thread to the engine between jobs once this slice has elapsed.
 	virtual std::chrono::milliseconds slice() const { return std::chrono::milliseconds(4); }
 	virtual Ticket submit(Entry p_entry, void *p_data) = 0;
