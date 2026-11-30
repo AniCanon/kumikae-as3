@@ -54,6 +54,10 @@ func receive_commands() -> void:
 			for i in request.path.size():
 				if request.path[i] is float:
 					request.path[i] = int(request.path[i])
+				elif request.path[i] is Dictionary:
+					var call_args: Array = request.path[i].args
+					for j in call_args.size():
+						call_args[j] = scalar(call_args[j])
 		if game and packets.put_var([message[0], int(message[1]), args]) != OK:
 			printerr("Could not send a debugger command to the game")
 			quit(1)

@@ -5,6 +5,8 @@ import json
 import struct
 import re
 
+from mobile_debug_expression import MethodCall, evaluate, target
+
 
 
 PAGE_SIZE = 512
@@ -20,12 +22,20 @@ def wire_scalar(value):
     return value
 
 
+def wire_path(path):
+    return [{"method": key.name, "args": [wire_scalar(v) for v in key.args]}
+            if isinstance(key, MethodCall) else key for key in path]
+
+
 def evaluate_name(path):
     scope, *keys = path
     text = "this" if scope == "members" else ""
     for key in keys:
         if isinstance(key, int):
             text += f"[{key}]"
+        elif isinstance(key, MethodCall):
+            arguments = ", ".join(json.dumps(v, ensure_ascii=False) for v in key.args)
+            text += ("." if text else "") + f"{key.name}({arguments})"
         elif IDENTIFIER.fullmatch(key):
             text += ("." if text else "") + key
         else:
@@ -124,7 +134,6 @@ class LiveInspection:
             return done.value
 
     def expression(self, frame, text):
-        from mobile_debug_expression import evaluate
         item = yield from self.resolve(evaluate(text))
         path = ("auto", *item["path"]) if "path" in item else None
         result = self.display(frame, path, item)
@@ -133,7 +142,6 @@ class LiveInspection:
         return result
 
     def edit(self, frame, ref, args):
-        from mobile_debug_expression import evaluate, target
         if ref:
             name = args["name"]
             key = self.keys.get((frame, ref.path, name), name)
@@ -185,6 +193,7 @@ class LiveInspection:
                     if self.session.supports_invalidated:
                         self.session.event("invalidated", {"areas": ["variables"], "threadId": self.thread})
             else:
+                step["path"] = wire_path(step["path"])
                 self.pending = next(self.session.ids)
                 self.session.wire("kas3_inspect:request", self.thread, [
                     dict(step, id=self.pending, frame=frame, stop=self.generation)])

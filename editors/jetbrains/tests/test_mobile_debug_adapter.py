@@ -174,9 +174,16 @@ class MobileAdapterIntegration(unittest.TestCase):
         self.assertEqual(self.client.proc.wait(timeout=5), 0)
 
     def test_inspect_watch_and_edit_real_paused_game(self):
-        self.source.write_text(self.source.read_text().replace(
-            "public var marker:int = 7;", "public var marker:int = 7;\n        public var widget:Node;").replace(
-            "work(2, 0.01);", "widget = new Node();\n            widget.name = \"Before\";\n            addChild(widget);\n            work(2, 0.01);"))
+        script = self.source.read_text().replace("import godot.Node;", "import godot.Node; import godot.ColorRect;")
+        fields = """public var marker:int = 7;
+        public var widget:ColorRect;
+        public var scores:Vector.<int> = new Vector.<int>();"""
+        setup = """widget = new ColorRect();
+            widget.name = "Before";
+            addChild(widget);
+            scores.push(3);
+            work(2, 0.01);"""
+        self.source.write_text(script.replace("public var marker:int = 7;", fields).replace("work(2, 0.01);", setup))
         line = self.line("marker +=")
         thread = self.start(line)
         frame = self.frame_at(thread, line)
@@ -190,9 +197,17 @@ class MobileAdapterIntegration(unittest.TestCase):
         self.assertTrue(self_object["variablesReference"], self_object)
         self.assertEqual(self_object["type"], "DebugProbe")
         fields = children(self_object["variablesReference"])
-        self.assertEqual(fields["widget"]["type"], "Node")
+        self.assertEqual(fields["widget"]["type"], "ColorRect")
         self.assertTrue(fields["widget"]["variablesReference"])
         self.assertEqual(children(fields["widget"]["variablesReference"])["name"]["evaluateName"], "this.widget.name")
+        array = watch("scores")["variablesReference"]
+        self.assertEqual(children(array)["[0]"]["value"], "3")
+        self.client.request("setVariable", variablesReference=array, name="[0]", value="saved + 1")
+        self.assertEqual(watch("scores[0]")["result"], "11")
+        self.assertEqual(watch("widget.getChildCount()")["result"], "0")
+        self.assertIn("Before", watch("widget.getParent().getChild(0).name")["result"])
+        self.client.request("setExpression", frameId=frame, expression="widget.color.a", value="0.25")
+        self.assertEqual(float(watch("widget.color.a")["result"]), 0.25)
         self.assertEqual(watch("saved + this.marker * 2")["result"], "24")
         self.client.request("setVariable", variablesReference=locals_ref, name="saved", value="this.marker + 30")
         self.client.request("setExpression", frameId=frame, expression="widget.name", value='"After"')
