@@ -154,8 +154,10 @@ std::optional<uint32_t> Operators::any_type_test(Binary *p_binary) {
 		code = ANY_IS_BOOLEAN;
 		target = Kind::Bool;
 	} else if (const Type *written = p_binary->right->type && p_binary->right->type->kind == Type::ClassObject ? p_binary->right->type->element : nullptr;
-			l_.is_vector(written) && l_.vector_class(written)) {
-		code = *l_.vector_class(written); // An Array, or a Vector.<T>: of that very class.
+			written && (l_.is_vector(written) || written->kind == Type::Task)) {
+		const auto klass = l_.class_code(written);
+		if (!klass) return std::nullopt;
+		code = *klass;
 		symbol = nullptr;
 	} else if (!symbol || !l_.class_index(symbol, &code)) {
 		return std::nullopt;
