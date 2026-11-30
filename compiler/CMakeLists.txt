@@ -269,6 +269,7 @@ if(EMSCRIPTEN)
             -sMODULARIZE=1 -sEXPORT_NAME=createKumikaeWorker -sSINGLE_FILE=1 -sENVIRONMENT=worker -sALLOW_MEMORY_GROWTH=1
             "-sEXPORTED_FUNCTIONS=_kas3_worker_open,_kas3_worker_reload,_kas3_worker_message,_kas3_worker_result,_kas3_worker_size,_kas3_worker_error,_kas3_worker_free,_malloc,_free"
             "-sEXPORTED_RUNTIME_METHODS=HEAPU8,UTF8ToString" --extern-post-js "${worker_driver}")
+        include(tools/web_debug_worker.cmake)
     endif()
     add_executable(test_web_runtime tests/web_runtime.cpp)
     target_link_libraries(test_web_runtime PRIVATE kas3vm)

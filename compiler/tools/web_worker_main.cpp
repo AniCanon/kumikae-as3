@@ -2,12 +2,18 @@
 #include "ir_binary.h"
 #include "worker_session.h"
 #include "web_atomic_cells.h"
+#ifdef KAS3_WEB_WORKER_DEBUG
+#include "web_worker_debug.h"
+#endif
 
 #include <memory>
 
 namespace {
 
 struct Instance {
+#ifdef KAS3_WEB_WORKER_DEBUG
+	std::atomic<bool> shutdown{ false };
+#endif
 	std::unique_ptr<kas3::vm::WorkerSession> session;
 	kas3::vm::WorkerReply reply;
 };
@@ -16,21 +22,40 @@ struct Instance {
 
 extern "C" {
 
+#ifdef KAS3_WEB_WORKER_DEBUG
+int kas3_debug_jspi() {
+#ifdef KAS3_WEB_JSPI
+	return 1;
+#else
+	return 0;
+#endif
+}
+#endif
+
 Instance *kas3_worker_open(const uint8_t *p_bytes, size_t p_length, uint32_t p_handler, uint32_t p_timeout) {
 	auto instance = std::make_unique<Instance>();
 	auto module = std::make_shared<kas3::ir::Module>();
 	if (kas3::ir::read_binary(p_bytes, p_length, module.get()) || (p_handler != kas3::ir::NONE && p_handler >= module->classes.size())) {
 		return nullptr;
 	}
+#ifdef KAS3_WEB_WORKER_DEBUG
+	instance->session = std::make_unique<kas3::vm::WorkerSession>(*module, p_handler, p_timeout, &instance->shutdown, kas3::vm::WorkerCode{},
+			kas3::vm::WorkerImage{ module, {}, {}, kas3::vm::make_web_worker_debugger() });
+#else
 	instance->session = std::make_unique<kas3::vm::WorkerSession>(*module, p_handler, p_timeout, nullptr, kas3::vm::WorkerCode{},
 			kas3::vm::WorkerImage{ module, {} });
+#endif
 	return instance.release();
 }
 
 bool kas3_worker_reload(Instance *p_worker, const uint8_t *p_bytes, size_t p_length, uint32_t p_handler) {
 	auto module = std::make_shared<kas3::ir::Module>();
 	if (kas3::ir::read_binary(p_bytes, p_length, module.get()) || p_handler >= module->classes.size()) return false;
+#ifdef KAS3_WEB_WORKER_DEBUG
+	p_worker->session->reload({ std::move(module), {}, {}, kas3::vm::make_web_worker_debugger() }, p_handler);
+#else
 	p_worker->session->reload({ std::move(module), {} }, p_handler);
+#endif
 	return true;
 }
 

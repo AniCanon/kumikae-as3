@@ -4,6 +4,9 @@
 #include "work_pool.h"
 #include "worker_engine.h"
 #include "numeric_dispatch.h"
+#ifdef KAS3_WEB_WORKER_DEBUG
+#include "web_debug_site.h"
+#endif
 
 #include <algorithm>
 #include <cmath>
@@ -73,7 +76,11 @@ bool Interpreter::run(size_t p_depth, Slot *r_result) {
 		};
 		switch (in.op) {
 			case Op::Stmt:
+#ifdef KAS3_WEB_WORKER_DEBUG
+				if (--countdown_ && (!hook_ || !static_cast<WebDebugHook *>(hook_data_.get())->visit(frame.function, frame.pc - 1))) {
+#else
 				if (--countdown_ && !hook_) {
+#endif
 					goto dispatch;
 				}
 				at_statement();

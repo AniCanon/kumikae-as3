@@ -27,3 +27,10 @@ the compiler sends these updates when the game reloads.
 - **Don't add to `style_baseline.txt`.** Split the file or the function instead.
 - **`bench_recheck.cpp` uses only the `Workspace` calls that older revisions have,** so that
   `tests/bench/recheck.py` can build it against an older revision and compare.
+
+The optional Web source debugger runs each AS3 mailbox or job in its existing dedicated worker.
+`web_worker_debug_main.js` keeps its message FIFO while a separate `MessagePort` delivers breakpoints
+and step commands. The JSPI and Asyncify builds preserve the suspended Wasm stack. The debugger
+checks the clock every 1,024 AS3 statements and yields to queued controls when 8 ms have elapsed.
+A snapshot copies up to 32 source frames and 128 values in total. Object fields are read directly,
+strings are limited to 512 UTF-8 bytes, and Int64 values are displayed as decimal strings.
