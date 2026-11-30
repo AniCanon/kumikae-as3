@@ -53,7 +53,7 @@ void Tasks::prepare_ready(const std::vector<Unit *> &p_units) {
 void Tasks::prepare_ready(Unit &p_unit, AwaitDispatch &p_dispatch) {
 	walk(p_unit.tree, [&](Node *node) {
 		if (node->kind == NodeKind::FunctionDecl && static_cast<FunctionDecl *>(node)->is_async) l_.has_async_functions_ = true;
-		if (node->kind != NodeKind::Await) return;
+		if (l_.debugging_ || node->kind != NodeKind::Await) return;
 		Expr *operand = static_cast<Await *>(node)->value;
 		if (!operand || operand->kind != NodeKind::Call) return;
 		auto *call = static_cast<Call *>(operand);

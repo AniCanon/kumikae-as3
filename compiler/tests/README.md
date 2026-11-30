@@ -343,3 +343,10 @@ The tests also hold the benchmarks to the number of times native code falls back
 | `test_ios_native.py <booted test simulator UDID> <exported test .app>` | Installs and launches the test game, checks the execution mode in a fresh log and requires every scene check to pass. Use a disposable simulator. `--source-dir <project>` exercises Rider's hot reload setup and `--interpreted` checks an interpreter build |
 | `test_ios_export_modes.py <godot>` | Exports the test game and checks device and Simulator objects, linker settings and legacy preset values. Requires the built extension, iOS runtime and installed export templates |
 | `build_ios_simulator_template.sh <godot source> <out.zip>` | Builds a Godot iOS export template whose Simulator library runs on Apple silicon. Godot's published template has a Simulator library for Intel only |
+
+### Desktop debugger
+
+`debugger_godot.py <godot> <extension>` drives Godot's local debugger in a temporary project.
+It sets an AS3 source breakpoint, inspects running and suspended locals, and steps across `await`
+while another invocation of the same method completes. It also runs the scene with debugging
+disabled. The `godot_extension` CTest runs this check with the configured desktop extension.

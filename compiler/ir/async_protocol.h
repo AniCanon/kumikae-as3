@@ -7,6 +7,7 @@ namespace kas3 {
 namespace ir {
 namespace async_protocol {
 
+inline constexpr char DEBUG_LOCAL[] = "$debug:"; // Debug-library frames expose named spills to a stopped debugger.
 inline constexpr char OWNER_SLOT[] = "$ownerSlot"; // Dense owner and task indices, used only while registered.
 constexpr uint32_t STATUS = 0;
 constexpr uint32_t RESULT = 1;

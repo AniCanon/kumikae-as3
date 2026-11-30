@@ -92,19 +92,17 @@ public:
 	void _remove_named_global_constant(const godot::StringName &) override {}
 	void _thread_enter() override {}
 	void _thread_exit() override {}
-	godot::String _debug_get_error() const override { return ""; }
-	int32_t _debug_get_stack_level_count() const override { return 0; }
-	int32_t _debug_get_stack_level_line(int32_t) const override { return 0; }
-	godot::String _debug_get_stack_level_function(int32_t) const override { return ""; }
-	godot::String _debug_get_stack_level_source(int32_t) const override { return ""; }
-	godot::Dictionary _debug_get_stack_level_locals(int32_t, int32_t, int32_t) override { return {}; }
-	godot::Dictionary _debug_get_stack_level_members(int32_t, int32_t, int32_t) override { return {}; }
+	godot::String _debug_get_error() const override;
+	int32_t _debug_get_stack_level_count() const override;
+	int32_t _debug_get_stack_level_line(int32_t) const override;
+	godot::String _debug_get_stack_level_function(int32_t) const override;
+	godot::String _debug_get_stack_level_source(int32_t) const override;
+	godot::Dictionary _debug_get_stack_level_locals(int32_t, int32_t, int32_t) override;
+	godot::Dictionary _debug_get_stack_level_members(int32_t, int32_t, int32_t) override;
 	void *_debug_get_stack_level_instance(int32_t) override { return nullptr; }
-	godot::Dictionary _debug_get_globals(int32_t, int32_t) override { return {}; }
-	godot::String _debug_parse_stack_level_expression(int32_t, const godot::String &, int32_t, int32_t) override {
-		return "";
-	}
-	godot::TypedArray<godot::Dictionary> _debug_get_current_stack_info() override { return {}; }
+	godot::Dictionary _debug_get_globals(int32_t, int32_t) override;
+	godot::String _debug_parse_stack_level_expression(int32_t, const godot::String &, int32_t, int32_t) override;
+	godot::TypedArray<godot::Dictionary> _debug_get_current_stack_info() override;
 	// Godot's debugger asks when the editor that runs the game saw a script change.
 	void _reload_all_scripts() override { reload_scripts(); }
 	void _reload_scripts(const godot::Array &, bool) override { reload_scripts(); }

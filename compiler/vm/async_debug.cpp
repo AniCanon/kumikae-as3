@@ -11,6 +11,12 @@
 
 namespace kas3::vm {
 
+Object *AsyncDebug::activation_at(size_t p_frame) const {
+	const auto &frame = vm_.frames_[p_frame];
+	const auto &fn = vm_.module_.functions[frame.function];
+	return ir::async_resume(fn.name) && fn.parameters ? static_cast<Object *>(vm_.stack_[frame.base].p) : nullptr;
+}
+
 uint32_t AsyncDebug::line() const {
 	if (vm_.frames_.empty()) return 0;
 	if (vm_.native_) {
@@ -107,8 +113,8 @@ AsyncCounts AsyncDebug::counts() const {
 	return counts;
 }
 
-std::vector<std::string> AsyncDebug::waits() const {
-	std::vector<std::string> lines;
+std::vector<AsyncWait> AsyncDebug::suspended() const {
+	std::vector<AsyncWait> lines;
 	if (!vm_.tasks_) return lines;
 	const auto &tasks = *vm_.tasks_;
 	for (const auto &[parent, wait] : tasks.waiting_) {
@@ -120,10 +126,16 @@ std::vector<std::string> AsyncDebug::waits() const {
 		else if (vm_.jobs_ && vm_.jobs_->contains(wait.child)) reason = "worker job";
 		else if (tasks.streams_.waiting_signal(wait.child)) reason = "signal stream";
 		else reason = std::string(ir::source_function(child.name));
-		lines.push_back(site(parent, wait.line) + " waiting for " + reason);
+		lines.push_back({ parent, site(parent, wait.line) + " waiting for " + reason });
 	}
-	for (const auto &wait : tasks.frame_signals_) lines.push_back(site(wait.frame, wait.line) + " waiting for signal");
-	std::sort(lines.begin(), lines.end());
+	for (const auto &wait : tasks.frame_signals_) lines.push_back({ wait.frame, site(wait.frame, wait.line) + " waiting for signal" });
+	std::sort(lines.begin(), lines.end(), [](const AsyncWait &a, const AsyncWait &b) { return a.description < b.description; });
+	return lines;
+}
+
+std::vector<std::string> AsyncDebug::waits() const {
+	std::vector<std::string> lines;
+	for (auto &wait : suspended()) lines.push_back(std::move(wait.description));
 	return lines;
 }
 

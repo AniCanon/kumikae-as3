@@ -409,6 +409,36 @@ as its source and the AS3 stack trace. The game carries on.
 - **A call from the engine that runs longer than 15 seconds is stopped** with Error #1502, and the game
   carries on. The limit is the same on the interpreter and in native code.
 
+## Debug AS3 on desktop
+
+In Godot's Script editor, open an `.as` file and click the gutter beside an executable statement.
+For a run from the editor, add the following under `[actionscript]` in `project.godot`, then play the scene.
+
+```ini
+[actionscript]
+debugger/enabled=true
+```
+
+For a single run from a terminal, pass the AS3 file and its one-based line to Godot.
+
+```sh
+godot --debug --path . --breakpoints res://Player.as:27 -- --kas3-debug
+```
+
+At a breakpoint, Godot shows the AS3 stack with source locations, locals and fields of `this`.
+Select **Step Over** on `await` to stop at the next statement in that invocation when it resumes.
+The game can process frames and other invocations in the meantime. An explicit breakpoint in
+any of them still stops the debugger. Expand **Globals → Suspended tasks** to see each waiting
+AS3 call, its file and line, its dependency, and the locals saved at that suspension.
+Godot’s terminal debugger offers `bt`, `lv`, `mv`, `gv`, `n` and `c` for these operations.
+Use `p name` or `p this.field` to read a value. AS3 object values show their class name.
+
+Source debugging runs the main-thread interpreter from the desktop project folder. It keeps
+named locals available even when the program no longer reads them. Ordinary Play and exports use
+their usual optimizations. Native code, worker threads, Web and mobile currently expose runtime
+diagnostics only. Cross-`yield` stepping, stepping across a hot reload and evaluating arbitrary
+AS3 expressions are outside the current debugger’s coverage.
+
 ## Tests in a project
 
 Scripts in the project's test folders aren't part of the game, so a mistake in a test can't stop the game
@@ -435,12 +465,14 @@ Your scripts run on the interpreter, which needs no build step, or as native cod
 
 | Project setting | Default | What it does |
 |---|---|---|
+| `actionscript/debugger/enabled` | `false` | Enables AS3 source breakpoints when a desktop game starts with Godot’s debugger attached |
 | `actionscript/native/play` | On, on macOS. Off elsewhere | Builds and runs native code when a game runs from its project folder |
 | `actionscript/limits/script_timeout_seconds` | `15` | How long a call from the engine can run before Error #1502 stops it. `0` means no limit |
 | `actionscript/tests/folders` | `["res://tests"]` | The folders whose scripts are left out of the game |
 
 | Environment variable | What it does |
 |---|---|
+| `KAS3_DEBUG` | `1` enables AS3 source debugging when Godot’s debugger is attached |
 | `KAS3_NATIVE_PLAY` | `1` turns native code on Play on, and `0` turns it off, whatever the project setting says |
 | `KAS3_CXX` | The C++ compiler that builds the program library, as a path or a name on the `PATH` |
 | `KAS3_PROGRAM_LIBRARY` | A program library to load in place of the one in the project's `bin` folder |

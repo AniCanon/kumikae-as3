@@ -25,6 +25,7 @@ import tempfile
 
 import test_macos_export
 import test_web_export
+import debugger_godot
 import native_godot
 import play_godot
 
@@ -50,7 +51,9 @@ def skip(reason):
     sys.exit(0)
 
 
-if not glob.glob(os.path.join(project, "bin", "libkas3_godot.*")):
+extension_suffix = ".dylib" if sys.platform == "darwin" else ".dll" if sys.platform == "win32" else ".so"
+extension = os.path.join(project, "bin", "libkas3_godot" + extension_suffix)
+if not os.path.isfile(extension):
     skip("the extension library is not built: configure with -DKAS3_GODOT_CPP=<godot-cpp checkout>")
 if not godot:
     skip("no godot on the PATH and KAS3_GODOT is not set")
@@ -65,6 +68,12 @@ def check(name, condition, detail=""):
     if not condition:
         failures.append("%s %s" % (name, detail))
 
+
+# The local Godot debugger drives two invocations of the same AS3 method across a real suspension.
+try:
+    debugger_godot.check(godot, extension)
+except (AssertionError, subprocess.TimeoutExpired) as error:
+    check("AS3 source debugger", False, str(error))
 
 # Godot learns of a project's extensions when the editor first scans it. Told to quit at once (--import),
 # Godot crashes as it exits after that first scan: its documentation thread for the new classes outlives

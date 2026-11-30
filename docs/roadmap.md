@@ -107,9 +107,9 @@ state of the project changes.
    devices. The [release benchmarks](../compiler/tests/bench/concurrency/README.md) cover
    steady-state Web delivery and paired desktop C# workloads.
 5. **A restart action in the IDE,** to go with hot reload.
-6. **Debugger.** Set breakpoints and step from Rider, in the editor and on a device. For a suspended
-   call, inspect its locals and step to the line reached after `yield` or `await`. When a worker
-   fails, show its AS3 stack and the site that submitted the request.
+6. **Debugger.** Desktop AS3 breakpoints, locals, suspended-task inspection and stepping across
+   `await` are available in Godot. Add device debugging, step across `yield` and show the site
+   that submitted a failed worker request. [Source debugger](godot.md#debug-as3-on-desktop).
 7. **Windows and Linux.** Neither has been built or run.
 8. **Consoles.** Console support lives in a separate repository, because console SDKs are confidential.
 

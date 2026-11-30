@@ -132,6 +132,24 @@ static void test_time_limit() {
 		CHECK_EQ(host.errors, std::string());
 		interpreter.release_object(object);
 	}
+	// A connected debugger can pause for an hour. Running AS3 between its statement visits
+	// still has to hit the normal timeout, even if it visits the hook on every loop iteration.
+	{
+		Stepping host;
+		vm::Interpreter interpreter(module, host);
+		interpreter.set_time_limit(50);
+		CHECK(interpreter.start());
+		vm::Object *object = interpreter.construct(spin);
+		int statements = 0;
+		interpreter.set_statement_hook([](vm::Interpreter &, void *p_count) {
+			return ++*static_cast<int *>(p_count) < 20000;
+		}, &statements);
+		vm::Slot result;
+		CHECK(!interpreter.call_method(object, "forever", nullptr, 0, &result));
+		CHECK(host.errors.find("Error #1502") != std::string::npos);
+		CHECK(statements < 20000);
+		interpreter.release_object(object);
+	}
 	// Whoever keeps native code's time is told of each call from outside that no other is running inside,
 	// however it is made: the start, an object made, a method called. Not of one made inside another.
 	{

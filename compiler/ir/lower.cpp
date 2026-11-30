@@ -258,6 +258,7 @@ void Lowerer::find_entry_class(Unit *p_first) {
 }
 
 bool Lowerer::run(LowerMode p_mode) {
+	debugging_ = p_mode == LowerMode::DebugLibrary;
 	std::vector<Unit *> units;
 	for (Unit &unit : compilation_.units()) {
 		if (!unit.is_declaration && unit.tree) {
@@ -308,7 +309,7 @@ bool Lowerer::run(LowerMode p_mode) {
 		check_worker_code();
 	}
 	unit_ = units[0];
-	if (p_mode != LowerMode::Library) {
+	if (p_mode == LowerMode::Program) {
 		find_entry_class(units[0]);
 	}
 	return !failed_;

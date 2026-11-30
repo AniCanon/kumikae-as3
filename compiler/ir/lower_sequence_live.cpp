@@ -115,7 +115,7 @@ void solve(std::vector<Block> &p_blocks) {
 } // namespace
 
 SequenceSpills sequence_spills(const Function &p_fn, const Yields &p_yields, uint32_t p_first_field, const Yields &p_inner_awaits,
-		const std::vector<uint32_t> &p_entries, bool p_capture_initial) {
+		const std::vector<uint32_t> &p_entries, bool p_capture_initial, bool p_debug) {
 	Yields all = p_yields;
 	all.insert(all.end(), p_inner_awaits.begin(), p_inner_awaits.end());
 	const auto starts = boundaries(p_fn, all, p_entries);
@@ -160,6 +160,9 @@ SequenceSpills sequence_spills(const Function &p_fn, const Yields &p_yields, uin
 		Regs live = blocks[containing[next]].live;
 		const auto &cleanup = blocks[containing[at + 1]].live;
 		live.insert(cleanup.begin(), cleanup.end());
+		if (p_debug) {
+			for (const Local &local : p_fn.locals) live.insert(local.reg);
+		}
 		out.yields.emplace_back(live.begin(), live.end());
 		saved.insert(live.begin(), live.end());
 	}
@@ -178,7 +181,7 @@ SequenceSpills sequence_spills(const Function &p_fn, const Yields &p_yields, uin
 		}
 	}
 	for (uint32_t r : args) {
-		if (p_capture_initial && blocks[0].live.count(r)) {
+		if (p_capture_initial && (p_debug || blocks[0].live.count(r))) {
 			out.initial.push_back(r);
 			saved.insert(r);
 		}

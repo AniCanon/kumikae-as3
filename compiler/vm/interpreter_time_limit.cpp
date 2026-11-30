@@ -15,10 +15,11 @@ void Interpreter::at_statement() {
 	}
 	frames_.back().bare_reads = 0;
 	frames_.back().pc--; // The hook sees the statement about to run.
-	const bool carry_on = hook_(*this, hook_data_);
+	const double before = time_limit_ ? host_.clock.elapsed() : 0;
+	const bool carry_on = hook_(*this, hook_data_.get());
 	frames_.back().pc++;
 	if (time_limit_) {
-		entered_ = host_.clock.elapsed(); // A debugger's stop is not the program's time.
+		entered_ += host_.clock.elapsed() - before; // Exclude debugger time, preserving the running script's budget.
 	}
 	if (!carry_on) {
 		stopped_ = true;

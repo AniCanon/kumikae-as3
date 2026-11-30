@@ -276,3 +276,15 @@ builds its vertices in a job, awaits them on the owner and saves the resulting m
 ### Godot's worker pool
 
 On native Godot builds, `Task.run` uses the engine's `WorkerThreadPool`. `Task.workers` reports Kumikae's lane budget, bounded by the engine's configured `threading/worker_pool/max_threads`. A setting of zero uses the cooperative fallback. `Parallel.each` schedules a native group on that pool and joins it before returning. Its index writes are visible immediately after the call. Persistent `Worker` handlers keep their own native threads.
+
+### Source debugging
+
+The desktop extension installs a statement hook on the project interpreter when Godot's debugger is
+active and the game opted in. `source_debugger.cpp` calls `EngineDebugger::script_debug`, so the
+local console and remote editor use Godot’s existing debugger transport. The language extension
+reads the stopped VM's frames synchronously. A pending step retains the current async activation
+across suspension. The resumed activation can have a different VM stack depth and different callers.
+
+Debug-library lowering preserves source locals in typed task frame fields, including values that
+production liveness analysis discards. Debug runs bypass the native Play cache and its background
+build. [Launch and inspect a scene](../../docs/godot.md#debug-as3-on-desktop).

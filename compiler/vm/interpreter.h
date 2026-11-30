@@ -121,7 +121,7 @@ private:
 	StatementHook hook_ = nullptr;
 	NativeCode *native_ = nullptr;
 	void native_op(const ir::Instruction &p_in);
-	void *hook_data_ = nullptr;
+	std::shared_ptr<void> hook_data_; // May alias unowned context in a test or borrowed host hook.
 	uint32_t time_limit_ = 0; // In milliseconds; 0 for none.
 	uint32_t countdown_ = STATEMENTS_PER_LOOK; // Statements until the clock is looked at.
 	double entered_ = 0; // When the call from outside that is running began, on the host's clock (Clock::elapsed).
@@ -370,7 +370,8 @@ public:
 	bool remembers() const { return constructions_ != nullptr; }
 	size_t remembered() const { return constructions_ ? constructions_->size() : 0; } // How many objects are.
 	void constructing(uint32_t p_function, const Slot *p_arguments, size_t p_count);
-	void set_statement_hook(StatementHook p_hook, void *p_data) { hook_ = p_hook, hook_data_ = p_data; }
+	void set_statement_hook(StatementHook p_hook, void *p_context);
+	void set_owned_statement_hook(StatementHook p_hook, std::shared_ptr<void> p_session);
 	// A call from outside that runs, with all it calls, for longer than this (in milliseconds) is stopped
 	// with Flash's Error #1502, which no catch or finally stops: an endless loop ends. 0, as an interpreter
 	// starts, for no limit. Time a debugger's hook keeps the program stopped is not counted.
@@ -488,8 +489,7 @@ public:
 	const ir::Function &function_at(size_t p_frame) const { return module_.functions[frames_[p_frame].function]; }
 	// The line (from 1) the frame is at.
 	int line_at(size_t p_frame) const;
-	// A local variable or parameter of the frame by name: its value as held (no new reference) and its
-	// kind. False if the frame's function has no such local.
+	// Reads a named local or parameter by reference. Returns false if the frame has no such local.
 	bool local_at(size_t p_frame, std::string_view p_name, Slot *r_value, ir::Kind *r_kind) const;
 };
 

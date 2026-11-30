@@ -91,7 +91,7 @@ void body(Code &code, const Function &p_original, const Awaits &p_awaits, const 
 
 } // namespace
 
-bool make_task_frame(Module &p_module, uint32_t p_function, uint32_t p_base, const Awaits &p_awaits, std::string_view p_source, uint32_t p_start) {
+bool make_task_frame(Module &p_module, uint32_t p_function, uint32_t p_base, const Awaits &p_awaits, std::string_view p_source, uint32_t p_start, bool p_debug) {
 	Function original = std::move(p_module.functions[p_function]);
 	std::map<uint32_t, uint32_t> payloads;
 	for (const auto &in : original.code) {
@@ -100,14 +100,14 @@ bool make_task_frame(Module &p_module, uint32_t p_function, uint32_t p_base, con
 	const bool owned = !original.is_static && original.owner != NONE && !p_module.classes[original.owner].native_base.empty();
 	// Stream pull/close methods are internal protocol entries. Their caller needs the frame immediately.
 	const bool script = !p_source.empty();
-	auto plan = script ? task_promotion_points(original, owned) : TaskStart{};
+	auto plan = script && !p_debug ? task_promotion_points(original, owned) : TaskStart{};
 	// A Godot method with no successful on-stack path has to register with its owner on every call.
 	// Enter its body once, without spilling temporaries at artificial promotion states.
-	const bool eager = script && owned && !plan.immediate_return && !plan.entries.empty();
+	const bool eager = p_debug || (script && owned && !plan.immediate_return && !plan.entries.empty());
 	if (eager) plan.entries.clear();
-	const auto spills = sequence_spills(original, p_awaits, SAVED + !payloads.empty(), {}, plan.entries, !script || eager);
+	const auto spills = sequence_spills(original, p_awaits, SAVED + !payloads.empty(), {}, plan.entries, !script || eager, p_debug);
 	Class frame = frames::layout(p_module, original, p_base, spills, p_source, "$task:",
-			eager ? "owned-eager-v1" : (p_start != NONE ? "stack-start-v1" : ""));
+			p_debug ? "source-debug-v1" : (eager ? "owned-eager-v1" : (p_start != NONE ? "stack-start-v1" : "")));
 	if (!payloads.empty()) {
 		frame.fields.insert(frame.fields.begin() + SAVED, { "$signalIndex", Kind::U32 });
 		for (auto &[descriptor, slot] : payloads) {
@@ -115,6 +115,12 @@ bool make_task_frame(Module &p_module, uint32_t p_function, uint32_t p_base, con
 			Field payload = p_module.classes[descriptor].fields[async_protocol::RESULT];
 			payload.name = "$signal" + std::to_string(slot);
 			frame.fields.push_back(std::move(payload));
+		}
+	}
+	if (p_debug) {
+		for (const auto &local : original.locals) {
+			const auto field = spills.field[local.reg];
+			if (field != NONE) frame.fields[field].name = async_protocol::DEBUG_LOCAL + local.name;
 		}
 	}
 	const uint32_t index = static_cast<uint32_t>(p_module.classes.size());

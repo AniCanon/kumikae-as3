@@ -219,6 +219,10 @@ export’s capabilities. [Worker example and platform support](standard-library.
 
 ### Inspect waiting tasks and failures
 
+On desktop, Step Over can follow one AS3 invocation across `await`. At a breakpoint,
+**Globals → Suspended tasks** shows the source location, wait reason and saved locals for
+other waiting calls. [Enable source debugging](godot.md#debug-as3-on-desktop).
+
 In Godot's **Debugger → Monitors**, `Kumikae/Waiting Tasks` counts suspended frames,
 `Kumikae/Timers` counts scheduled delays, and `Kumikae/Running Jobs` counts dispatched jobs.
 To print where a waiting task suspended, call `dump_waiting_tasks()` on the AS3 language from

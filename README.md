@@ -16,7 +16,8 @@ scripts compile to native code through C++.
 > **Status: alpha.** Scripts run in Godot 4.7 on macOS and in the iOS Simulator, with hot reload and editor
 > support in Rider and VS Code. Native code is level with or ahead of Godot C# on the project's ten macOS frame
 > benchmarks, and Godot builds it when you press Play on macOS or export for iOS and Android. Android ARM64 also
-> runs on an emulator through Rider. There is no debugger yet. Windows and Linux are untested. See the
+> runs on an emulator through Rider. Godot’s desktop debugger can follow AS3 across `await`.
+> Windows and Linux are untested. See the
 > [roadmap](docs/roadmap.md).
 
 ## What a script looks like
@@ -118,8 +119,8 @@ difference is a failing test. Read more in [How it works](docs/how-it-works.md).
 | Native code through C++ | Built; level with or ahead of C# on the frame benchmarks |
 | Native code when you press Play | Built; on by default on macOS |
 | iOS | Native AS3 runs in the Simulator and on a physical iPhone. [iOS export and signing](docs/godot.md#ios) |
-| Rider plugin and VS Code client | Built; no debugger yet |
-| Debugger | Planned |
+| Rider plugin and VS Code client | Syntax highlighting and completion |
+| Debugger | Desktop AS3 breakpoints, locals and stepping across `await`. [Setup](docs/godot.md#debug-as3-on-desktop) |
 | Android ARM64 | Debug and native release games run on an ARM64 emulator |
 | Windows, Linux | Planned |
 | Consoles | Planned, in a separate repository |

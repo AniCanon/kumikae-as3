@@ -133,6 +133,14 @@ func run() -> void:
 		quit(1)
 		return
 	var code := editor.get_base_editor() as CodeEdit
+	var location := code.text.split("\n").find("\t\t\tmoveAndSlide();")
+	check(location >= 0, "motion statement is in the AS3 buffer")
+	if location >= 0:
+		var breakpoint := "res://Player.as:%d" % (location + 1)
+		code.set_line_as_breakpoint(location, true)
+		check(scripts.get_breakpoints().has(breakpoint), "AS3 gutter registers a one-based Godot source breakpoint")
+		code.set_line_as_breakpoint(location, false)
+		check(not scripts.get_breakpoints().has(breakpoint), "AS3 gutter clears the source breakpoint")
 	var highlighter := code.syntax_highlighter
 	var settings := EditorInterface.get_editor_settings()
 	var keyword: Color = settings.get_setting("text_editor/theme/highlighting/keyword_color")

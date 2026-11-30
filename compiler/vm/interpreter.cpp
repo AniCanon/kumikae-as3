@@ -57,7 +57,18 @@ void Interpreter::prepare_engine() {
 	}
 }
 
+void Interpreter::set_statement_hook(StatementHook p_hook, void *p_context) {
+	// An alias of an empty shared_ptr borrows a pointer without allocating or assuming ownership.
+	set_owned_statement_hook(p_hook, std::shared_ptr<void>(std::shared_ptr<void>(), p_context));
+}
+
+void Interpreter::set_owned_statement_hook(StatementHook p_hook, std::shared_ptr<void> p_session) {
+	hook_ = p_hook;
+	hook_data_ = std::move(p_session);
+}
+
 Interpreter::~Interpreter() {
+	set_owned_statement_hook(nullptr, {});
 	heap_.iterators.stop(heap_);
 	parallel_.reset();
 	stop_workers();

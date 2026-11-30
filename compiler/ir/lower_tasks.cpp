@@ -189,7 +189,7 @@ void Tasks::finish(FunctionDecl *p_decl) {
 	const std::string_view source = l_.unit_->source.text();
 	const auto start = l_.start_bodies_.find(p_decl);
 	const bool eager = make_task_frame(l_.module_, l_.function_index_, klass, l_.awaits_, source.substr(p_decl->offset, p_decl->end - p_decl->offset),
-			start == l_.start_bodies_.end() ? NONE : start->second);
+			start == l_.start_bodies_.end() ? NONE : start->second, l_.debugging_);
 	if (eager && start != l_.start_bodies_.end()) l_.eager_factories_.emplace(start->second, l_.function_index_);
 	if (boxed != l_.boxed_await_bodies_.end() && !leaf) box_entry();
 }

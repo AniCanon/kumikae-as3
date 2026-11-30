@@ -1,4 +1,5 @@
 #include "program.h"
+#include "source_debugger.h"
 
 #include "callable.h"
 #include "instance.h"
@@ -126,11 +127,11 @@ static bool compile_project(ir::Module *r_module, std::string *r_errors, size_t 
 	if (r_count) {
 		*r_count = files.size() + extra.size();
 	}
-	return compile_scripts(std::move(files), root, r_module, r_errors, extra);
+	return compile_scripts(std::move(files), root, r_module, r_errors, extra, source_debug_enabled());
 }
 
 bool compile_scripts(std::vector<std::string> files, const String &root, ir::Module *r_module, std::string *r_errors,
-		const std::vector<std::string> &extra) {
+		const std::vector<std::string> &extra, bool debug) {
 	std::sort(files.begin(), files.end());
 	Compilation compilation;
 	compilation.add(GODOT_DECLARATIONS_PATH, godot_declarations(), true);
@@ -149,7 +150,7 @@ bool compile_scripts(std::vector<std::string> files, const String &root, ir::Mod
 		compilation.add(path, std::string(source.get_data(), (size_t)source.length()));
 	}
 	compilation.check();
-	const bool lowered = !compilation.has_errors() && ir::lower(compilation, r_module, ir::LowerMode::Library);
+	const bool lowered = !compilation.has_errors() && ir::lower(compilation, r_module, debug ? ir::LowerMode::DebugLibrary : ir::LowerMode::Library);
 	if (!lowered || compilation.has_errors()) {
 		*r_errors = compilation.format_diagnostics();
 		return false;
@@ -201,6 +202,7 @@ static std::unique_ptr<vm::Interpreter> new_interpreter(const ir::Module &p_modu
 	p_host.new_program(); // What is worked out from here on is this program's.
 	auto made = std::make_unique<vm::Interpreter>(p_module, p_host);
 	made->set_time_limit(time_limit());
+	if (source_debug_enabled()) attach_source_debugger(*made);
 	if (remembers()) {
 		made->remember_constructions();
 	}
@@ -235,11 +237,12 @@ Project &Project::get() {
 	}
 	program->load_error_.clear();
 	// A program library the project was given (named, or in its `bin`) before the one Play builds.
-	std::string library = NativeProgram::path();
-	if (library.empty() && !NativeProgram::linked()) {
+	const bool debug = source_debug_enabled();
+	std::string library = debug ? "" : NativeProgram::path();
+	if (!debug && library.empty() && !NativeProgram::linked()) {
 		library = play::library_for(*program->module_);
 	}
-	if (!library.empty() || NativeProgram::linked()) {
+	if (!debug && (!library.empty() || NativeProgram::linked())) {
 		std::string why;
 		program->native_ = NativeProgram::load(library, *program->module_, program->host_, time_limit(), remembers(), &why);
 		if (program->native_) {
@@ -490,7 +493,7 @@ bool Project::reload_with_errors(std::string *r_errors) {
 	}
 	UtilityFunctions::print(message);
 	say_moved(moved);
-	play::build_ahead(*program->module_); // What the scripts are now, as native code for the next run.
+	if (!source_debug_enabled()) play::build_ahead(*program->module_);
 	for (const auto &[name, why] : moved.in_place.left) {
 		if (std::find(left_since_start.begin(), left_since_start.end(), name) == left_since_start.end()) {
 			left_since_start.push_back(name);
