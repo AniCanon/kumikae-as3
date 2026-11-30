@@ -139,6 +139,7 @@ class Compilation {
 	Symbol *vector_ = nullptr;
 	Symbol *worker_ = nullptr;
 	Symbol *task_ = nullptr;
+	Symbol *cancelled_ = nullptr;
 	Symbol *stream_ = nullptr;
 	Symbol *sequence_ = nullptr; // Offered only in an unqualified, applied type annotation.
 	Symbol *byte_ = nullptr;

@@ -110,7 +110,7 @@ state of the project changes.
 5. **Debugger.** Desktop AS3 breakpoints and locals cover the game thread, persistent worker handlers and pooled jobs. Suspended-task inspection and stepping across
    `await` and `yield` are available in Godot. Android and iOS support opted-in interpreter
    debug exports. Web source-debug exports support independent mailbox and pooled worker breakpoints, with per-worker stack inspection and stepping. [Debug Web workers](godot.md#debug-web-workers). Worker failure stacks identify the owner’s submission site. Extend device coverage. [Source debugger](godot.md#debug-as3-on-desktop).
-6. **Broaden Linux coverage and verify Windows.** Headless Godot 4.7.2 on ARM64 Linux passed native Play, live code replacement and worker debugging with GCC 12.2. Linux editor and packaged export testing, other Linux architectures, and Windows runtime validation remain open.
+6. **Broaden Linux coverage and verify Windows.** Headless Godot 4.7.2 on ARM64 Linux passed native Play, live code replacement and worker debugging with GCC 12.2. The GCC build and these Linux checks currently run manually. Linux editor and packaged export testing, other Linux architectures, and Windows runtime validation remain open.
 7. **Consoles.** Console support lives in a separate repository, because console SDKs are confidential.
 
 ## Later

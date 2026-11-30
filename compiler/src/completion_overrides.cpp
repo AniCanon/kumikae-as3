@@ -350,7 +350,7 @@ std::optional<OverrideOffer> Queries::overrides(const Unit &p_unit, const Functi
 			if (!function || (function->modifiers.bits & Modifiers::Final)) {
 				continue;
 			}
-			if (written.is_async && !function->is_async && (function->accessor != FunctionDecl::None ||
+			if (written.is_async && !function->is_async && (!written.is_override || function->accessor != FunctionDecl::None ||
 					compilation_.type_of(function->return_type)->kind != Type::Void)) continue;
 			const uint16_t inherited_access = written.is_override ? function->modifiers.bits & ACCESS : Modifiers::Public;
 			if (written.access && written.access != (inherited_access ? inherited_access : static_cast<uint16_t>(Modifiers::Internal))) {

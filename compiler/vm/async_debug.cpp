@@ -99,7 +99,7 @@ void AsyncDebug::propagate(Object *p_parent, Object *p_child, Slot p_error) {
 
 Str *AsyncDebug::stack(Object *p_error) const {
 	if (!p_error) { vm_.raise_null(); return nullptr; }
-	if (vm_.module_.classes[p_error->klass].name == "Cancelled") {
+	if (ir::async_protocol::is_cancelled(vm_.module_.classes[p_error->klass])) {
 		std::string text = "Cancelled";
 		if (vm_.native_) vm_.native_->append_debug_stack(text);
 		else {

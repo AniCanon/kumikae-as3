@@ -42,7 +42,7 @@ class Context final : public Output {
 
 public:
 	Context(const ir::Module &p_module, uint32_t p_timeout) : vm_(p_module, *this) {
-		vm_.set_time_limit(p_timeout ? p_timeout : Interpreter::FLASH_TIME_LIMIT);
+		vm_.set_time_limit(p_timeout);
 		vm_.start_isolated(nullptr);
 	}
 	void run(Range &p_range) {

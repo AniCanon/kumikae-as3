@@ -52,6 +52,12 @@ constexpr bool instance_method(std::string_view p_type, std::string_view p_name)
 	return (p_type == "Vector2" || p_type == "Vector3") && p_name == "length";
 }
 
+constexpr bool component(std::string_view p_type, std::string_view p_name) {
+	return ((p_type == "Vector2" || p_type == "Vector3") && (p_name == "x" || p_name == "y")) ||
+			(p_type == "Vector3" && p_name == "z") ||
+			(p_type == "Color" && (p_name == "r" || p_name == "g" || p_name == "b" || p_name == "a"));
+}
+
 constexpr bool value(std::string_view p_type) {
 	return p_type == "Vector2" || p_type == "Vector3" || p_type == "Color" || contains(packed_types, p_type);
 }

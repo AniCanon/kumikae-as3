@@ -446,6 +446,10 @@ public:
 	void free_kept(Object *p_object) { drop_object(p_object); }
 	// The heap its values live on, for whatever else runs the program over them (native code's host).
 	Heap &heap() { return heap_; }
+	TaskFailures &failure_records() {
+		if (!heap_.task_failures) heap_.task_failures = std::make_unique<TaskFailures>(host_.output);
+		return *heap_.task_failures;
+	}
 	// And what its library still asks of the interpreter itself (vm/library.h, Unmoved).
 	Unmoved &unmoved() { return asked_; }
 	using Left = LeftError; // An error one of those left on its way out (vm/native_code.h).
