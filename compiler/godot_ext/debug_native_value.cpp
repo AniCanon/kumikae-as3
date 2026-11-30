@@ -20,6 +20,9 @@ String inspect_native_type(const Variant &p_value) {
 		return object ? String(object->get_class()) : String("null");
 	}
 	if (p_value.get_type() == Variant::NIL) return "null";
+	if (p_value.get_type() == Variant::BOOL) return "Boolean";
+	if (p_value.get_type() == Variant::INT) return "Int64";
+	if (p_value.get_type() == Variant::FLOAT) return "Number";
 	return Variant::get_type_name(p_value.get_type());
 }
 

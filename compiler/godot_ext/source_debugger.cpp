@@ -82,6 +82,7 @@ struct DebugSession {
 	const uint64_t *request = nullptr;
 	uint64_t stepped_request = 0;
 	std::thread::id thread;
+	InspectIdentities *identities = nullptr;
 
 	explicit DebugSession(vm::Interpreter &p_vm, WorkerBreakpoints *p_worker = nullptr,
 			const std::atomic<bool> *p_shutdown = nullptr, const uint64_t *p_request = nullptr) :
@@ -140,8 +141,11 @@ void visible_frames(DebugSession &p_session) {
 void inspect(DebugSession &p_session) {
 	p_session.clear_step();
 	visible_frames(p_session);
+	InspectIdentities identities(p_session.vm);
+	p_session.identities = &identities;
 	paused = &p_session;
 	const auto next = source_break();
+	p_session.identities = nullptr;
 	paused = nullptr;
 	p_session.frames.clear();
 	if (next) p_session.begin_step(*next);
@@ -158,10 +162,10 @@ std::unique_ptr<WorkerStopView> capture_worker(void *p_data) {
 				language->_debug_get_stack_level_line(i), language->_debug_get_stack_level_locals(i, 0, 0), language->_debug_get_stack_level_members(i, 0, 0) });
 	}
 	auto &vm = session.vm;
-	view->inspect = [&vm, frames = session.frames](const Dictionary &p_req) -> Dictionary {
+	view->inspect = [&vm, frames = session.frames, ids = session.identities](const Dictionary &p_req) -> Dictionary {
 		const int64_t i = p_req.get("frame", -1);
 		if (i < 0 || static_cast<size_t>(i) >= frames.size()) return {};
-		return inspect_values(vm, frames[i], p_req);
+		return inspect_values(vm, frames[i], *ids, p_req);
 	};
 	view->globals = language->_debug_get_globals(0, 0);
 	view->stepping = session.step.pending;
@@ -177,7 +181,10 @@ bool worker_statement(vm::Interpreter &p_vm, void *p_data) {
 	const auto top = p_vm.depth() - 1;
 	if (session.worker->matches(p_vm.function_at(top).file, p_vm.line_at(top)) || session.reached()) {
 		session.thread = std::this_thread::get_id();
+		InspectIdentities identities(p_vm);
+		session.identities = &identities;
 		const auto next = session.worker->park(capture_worker, &session, *session.shutdown);
+		session.identities = nullptr;
 		session.clear_step();
 		if (next) {
 			session.begin_step(*next);
@@ -261,7 +268,7 @@ bool inspect_request(const String &p_command, const Array &p_data) {
 		if (const auto *view = WorkerInspector::visible()) {
 			view->borrow([&]() { result = view->inspect(req); });
 		} else if (const auto at = frame_at(req.get("frame", -1))) {
-			result = inspect_values(paused->vm, *at, req);
+			result = inspect_values(paused->vm, *at, *paused->identities, req);
 		}
 	}
 	if (result.is_empty()) {

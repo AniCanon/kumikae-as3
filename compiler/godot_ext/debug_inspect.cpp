@@ -6,6 +6,8 @@
 #include "fields.h"
 #include "table.h"
 
+#include <godot_cpp/classes/object.hpp>
+#include <godot_cpp/variant/utility_functions.hpp>
 #include <algorithm>
 #include <cmath>
 
@@ -24,8 +26,8 @@ String kind_type(Kind p_kind) {
 		case Kind::I32: return "int";
 		case Kind::U32: return "uint";
 		case Kind::I64: return "Int64";
-		case Kind::U8: return "UInt8";
-		case Kind::F32: return "Float32";
+		case Kind::U8: return "byte";
+		case Kind::F32: return "float";
 		case Kind::F64: return "Number";
 		case Kind::Bool: return "Boolean";
 		case Kind::Str: return "String";
@@ -44,7 +46,11 @@ InspectValue slot(vm::Interpreter &p_vm, vm::Slot p_value, Kind p_kind, const St
 	} else {
 		result.native = to_variant(p_kind, p_value);
 		result.type = kind_type(p_kind);
-		if (p_kind == Kind::Any && vm::any::tag(p_value) == vm::AnyTag::Undefined) result.type = "undefined";
+		if (p_kind == Kind::Any) {
+			const auto tag = vm::any::tag(p_value);
+			if (tag == vm::AnyTag::Undefined) result.type = "undefined";
+			else if (tag == vm::AnyTag::Int) result.type = "int";
+		}
 		if (result.type.is_empty()) result.type = result.native.get_type() == Variant::NIL ? "null" : inspect_native_type(result.native);
 	}
 	if (p_store) {
@@ -164,8 +170,8 @@ Dictionary describe(vm::Interpreter &p_vm, const InspectValue &p_value, const Va
 	} else {
 		result["expandable"] = !inspect_native_keys(v).is_empty();
 		result["value"] = type == Variant::NIL ? (p_value.type == "undefined" ? "undefined" : "null") : v.stringify();
-		if ((type <= Variant::STRING && (type != Variant::FLOAT || std::isfinite(static_cast<double>(v)))) ||
-				type == Variant::STRING_NAME || type == Variant::NODE_PATH) result["raw"] = v;
+		if (type <= Variant::STRING && (type != Variant::FLOAT || std::isfinite(static_cast<double>(v)))) result["raw"] = v;
+		if (type == Variant::STRING_NAME || type == Variant::NODE_PATH) result["raw"] = String(v);
 	}
 	return result;
 }
@@ -180,6 +186,7 @@ Dictionary error(const String &p_error) {
 class FrameInspection {
 	vm::Interpreter &vm_;
 	size_t frame_;
+	InspectIdentities &ids_;
 	const Array path_;
 	const String root_;
 	std::optional<InspectValue> cursor_;
@@ -251,8 +258,8 @@ class FrameInspection {
 	}
 
 public:
-	FrameInspection(vm::Interpreter &p_vm, size_t p_frame, const Array &p_path) :
-			vm_(p_vm), frame_(p_frame), path_(p_path), root_(p_path.is_empty() ? String() : String(p_path[0])) {}
+	FrameInspection(vm::Interpreter &p_vm, size_t p_frame, InspectIdentities &p_ids, const Array &p_path) :
+			vm_(p_vm), frame_(p_frame), ids_(p_ids), path_(p_path), root_(p_path.is_empty() ? String() : String(p_path[0])) {}
 
 	Dictionary request(const Dictionary &p_req) {
 		if (path_.is_empty() || path_.size() > 64 || (root_ != "auto" && root_ != "locals" && root_ != "members")) return error("Invalid AS3 variable path.");
@@ -274,19 +281,44 @@ public:
 			if (!cursor_->write(*value)) return error("The replacement does not fit " + cursor_->type + ".");
 			Dictionary read = p_req.duplicate();
 			read["op"] = "read";
-			return FrameInspection(vm_, frame_, path_).request(read);
+			return FrameInspection(vm_, frame_, ids_, path_).request(read);
 		}
 		Dictionary response;
 		response["ok"] = true;
-		response["variable"] = describe(vm_, *cursor_, path_[path_.size() - 1]);
+		auto value = describe(vm_, *cursor_, path_[path_.size() - 1]);
+		const auto identity = ids_.identity(cursor_->object, cursor_->native);
+		if (!identity.is_empty()) value["identity"] = identity;
+		response["variable"] = value;
 		return response;
 	}
 };
 } // namespace
 
-Dictionary inspect_values(vm::Interpreter &p_vm, size_t p_frame, const Dictionary &p_request) {
+InspectIdentities::~InspectIdentities() {
+	for (const auto &entry : objects_) vm_.release_object(entry.first);
+}
+
+String InspectIdentities::identity(vm::Object *p_object, const Variant &p_value) {
+	if (p_object) {
+		const auto entry = objects_.emplace(p_object, objects_.size() + 1);
+		if (entry.second) vm::retain(p_object);
+		return String("as3:") + String::num_uint64(entry.first->second);
+	}
+	if (p_value.get_type() == Variant::OBJECT) {
+		if (auto *native = p_value.get_validated_object()) return String("godot:") + String::num_uint64(native->get_instance_id());
+	} else if (p_value.get_type() == Variant::ARRAY || p_value.get_type() == Variant::DICTIONARY) {
+		for (size_t i = 0; i < containers_.size(); ++i) {
+			if (UtilityFunctions::is_same(containers_[i], p_value)) return String("container:") + String::num_uint64(i + 1);
+		}
+		containers_.push_back(p_value);
+		return String("container:") + String::num_uint64(containers_.size());
+	}
+	return {};
+}
+
+Dictionary inspect_values(vm::Interpreter &p_vm, size_t p_frame, InspectIdentities &p_ids, const Dictionary &p_request) {
 	if (Variant(p_request.get("path", Variant())).get_type() != Variant::ARRAY) return error("Missing variable path.");
-	return FrameInspection(p_vm, p_frame, p_request["path"]).request(p_request);
+	return FrameInspection(p_vm, p_frame, p_ids, p_request["path"]).request(p_request);
 }
 } // namespace kas3
 #endif
