@@ -296,6 +296,12 @@ still holds its snapshot. A worker’s step applies to the request that received
 when a later job reuses the same pooled interpreter. The editor uses its usual game-thread debug
 session and shows the execution thread ID in Globals.
 
+For live inspection, Rider requests the selected frame over the same debugger connection. The
+extension resolves an AS3 field, an indexed element or a Godot property when the user expands it.
+A stop identifier ties each request to the paused invocation. Resuming invalidates its handles.
+A watch can call read-only native queries such as `getChildCount()` and `getParent()`. The IDE
+runs scalar expressions through the host compiler. Only **Set Value** writes to the paused game.
+
 Debug-library lowering preserves source locals in typed task frame fields, including values that
 production liveness analysis discards. Debug runs bypass the native Play cache and its background
 build. [Launch and inspect a scene](../../docs/godot.md#debug-as3-on-desktop).

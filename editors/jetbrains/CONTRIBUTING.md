@@ -207,7 +207,8 @@ To check mobile Debug, create a disposable `game/` using the AS3 fixture from
 or package identifier. Write the test simulator UDID or Android serial to `owned-device` beside `game/`. Set `KUMIKAE_GAME_RUN_PROBE` to the parent folder and `KUMIKAE_MOBILE_DEBUG_PROBE`
 to the preset name. Run `./gradlew --offline runIde -PuiProbe` with the complete native kit.
 Rider selects the named destination, starts Debug, checks the AS3 locals and steps across an
-`await`. The observed stops are in `build/reports/ui/debugger-stops.txt`.
+`await`. Set `KUMIKAE_INSPECTION_PROBE=1` to expand `this`, evaluate a watch, change a paused local
+through the Rider value modifier and read the changed value after stepping across the await. The observed stops are in `build/reports/ui/debugger-stops.txt`.
 
 To check the iOS Run action end to end, make a private copy of `compiler/tests/godot_project` as
 `game/` in a temporary folder. Enable `debug/file_logging/enable_file_logging` in that copy and write

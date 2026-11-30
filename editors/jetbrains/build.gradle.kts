@@ -11,7 +11,7 @@ plugins {
 }
 
 group = "app.anicanon.kumikae.as3"
-version = "0.2.12"
+version = "0.2.13"
 
 repositories {
     mavenCentral()
@@ -63,6 +63,8 @@ intellijPlatform {
         changeNotes = """
             <h3>New</h3>
             <ul>
+              <li><b>AS3 debugging.</b> Expand AS3 objects, Godot nodes and vectors, evaluate watches, and
+                change live values at a breakpoint on desktop, iOS and Android.</li>
               <li><b>Web.</b> Build, run and test games in a browser. New games get a Web export preset, and
                 gameplay tests run in headless Chrome or Chromium. Scripts reload in the browser as you save.</li>
               <li><b>Native code in macOS exports.</b> Release exports build the scripts into the app. Without

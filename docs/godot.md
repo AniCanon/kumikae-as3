@@ -411,7 +411,7 @@ as its source and the AS3 stack trace. The game carries on.
 
 ## Debug AS3 on desktop
 
-In Rider, set a breakpoint in an AS3 file, select **Game** and press **Debug**. Rider launches Godot and connects the debugger.
+In Rider, set a breakpoint in an AS3 file, select **Game** and press **Debug**. Rider launches Godot and connects the debugger. Expand AS3 objects and Godot properties in **Variables**, add watches in **Evaluate expression**, and use **Set Value** to edit a writable value in the selected frame. [Rider inspection and editing](../editors/jetbrains/README.md#inspect-and-change-values-at-a-breakpoint).
 
 In Godot's Script editor, open an `.as` file and click the gutter beside an executable statement.
 For a run from the editor, add the following under `[actionscript]` in `project.godot`, then play the scene.
