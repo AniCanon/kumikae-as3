@@ -17,6 +17,7 @@ from web_debug_adapter import read_packet
 
 sys.path.insert(0, str(TOOLS.parents[2] / "compiler/tests"))
 from debugger_godot import make_project
+from debugger_worker_threads import SOURCE as WORKER_SOURCE
 
 GODOT = os.environ.get("KAS3_TEST_GODOT")
 EXTENSION = os.environ.get("KAS3_TEST_EXTENSION")
@@ -237,6 +238,31 @@ class MobileAdapterIntegration(unittest.TestCase):
         frame = self.frame_at(thread, self.line("await Task"))
         self.assertEqual(watch("this.marker")["result"], "12")
         self.assertEqual(watch("saved")["result"], "37")
+
+    def test_parked_mailbox_edits_resume_in_the_worker(self):
+        self.source.write_text(WORKER_SOURCE)
+        line = self.line("saved += calls;")
+        thread = self.start(line)
+        frame = self.frame_at(thread, line)
+        def watch(expression):
+            return self.client.request("evaluate", frameId=frame, expression=expression, context="watch")
+        receiver = watch("this")
+        self.assertEqual(receiver["type"], "Calculator")
+        handle = receiver["variablesReference"]
+        members = self.client.request("variables", variablesReference=handle)["variables"]
+        self.assertEqual(next(v["value"] for v in members if v["name"] == "calls"), "1")
+        self.assertEqual(watch("saved")["result"], "21")
+        self.client.request("setVariable", variablesReference=handle, name="calls", value="value - 3")
+        self.client.request("setExpression", frameId=frame, expression="saved", value="40")
+        self.client.request("next", threadId=thread)
+        self.client.event("stopped")
+        frame = self.frame_at(thread, line + 1)
+        self.assertEqual(watch("saved")["result"], "44")
+        self.assertEqual(watch("this.calls")["result"], "4")
+        with self.assertRaisesRegex(AssertionError, "unavailable"):
+            self.client.request("variables", variablesReference=handle)
+        self.client.request("continue", threadId=thread)
+        self.client.expect(lambda p: "mail returned 44" in p.get("body", {}).get("output", ""))
 
     def test_step_into_and_out_of_nested_as3_call(self):
         code = self.source.read_text().replace("marker += 1;", "marker += increment(id);", 1)
