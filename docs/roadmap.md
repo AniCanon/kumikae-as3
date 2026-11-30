@@ -54,6 +54,7 @@ state of the project changes.
 - **`[Export]` and `[Signal]`,** including `[Export]` fields typed as your own `Node` and `Resource` script classes.
 - **Hot reload** that keeps state and updates live objects in place. See [Hot reload](hot-reload.md).
 - **Memory:** reference counting, with a cycle collector that runs in short steps each frame.
+- **Worker hot reload** keeps persistent handlers, queued requests and callbacks across compatible script edits. [Reload behavior](hot-reload.md#waiting-functions-and-workers)
 - **iOS:** a signed release game on an iPhone and a native Simulator build passed the typed mailbox,
   background job, shared counter and AS3 error trace checks. The interpreter also runs on both. Rider can
   sign, install and run a game on a paired iPhone or iPad.

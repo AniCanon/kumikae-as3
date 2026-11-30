@@ -19,6 +19,10 @@
             instance = withBytes(message.program, (address, length) =>
                 runtime._kas3_worker_open(address, length, message.handler, message.timeout));
             if (!instance) throw new Error("Cannot load the worker's AS3 program");
+        } else if (message.reload) {
+            const loaded = withBytes(message.reload, (address, length) =>
+                runtime._kas3_worker_reload(instance, address, length, message.handler));
+            if (!loaded) throw new Error("Cannot read the worker's edited AS3 program");
         } else if (message.close) {
             runtime._kas3_worker_free(instance);
             self.postMessage({closed: true});

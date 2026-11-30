@@ -32,6 +32,7 @@ struct InPlace {
 // the object is not constructed again, so that what the game did to it is not undone. Objects that refer
 // to each other are each moved once.
 class Reload {
+	friend class Workers;
 	friend class TaskScheduler;
 	friend class TaskGroups;
 	std::vector<std::string> changed_tasks_;
@@ -42,6 +43,10 @@ class Reload {
 	std::unordered_set<std::string_view> ambiguous_functions_;
 	std::unordered_map<Object *, Object *> moved_; // Each holds one reference to the new object.
 	std::string missing_;
+	std::string worker_error_;
+	Reload(Interpreter &p_from, Interpreter &p_to, bool p_program);
+	bool prepare_workers();
+	void commit_workers();
 	std::vector<uint8_t> missing_classes_; // By class of the old program: an object of it had no place.
 	std::vector<std::string> changed_statics_; // What globals() was given: the classes whose static fields' code changed.
 	// By class of the new program: an object of it was made with arguments its new constructor does not take.
@@ -130,6 +135,7 @@ public:
 	InPlace update_in_place(const std::vector<std::string> &p_run_once);
 	// Where a function of the old program is in the new one, by its name. NONE if it is gone.
 	uint32_t function(uint32_t p_old) const;
+	const std::string &worker_error() const { return worker_error_; }
 	const std::string &missing() const { return missing_; }
 	// By class of the old program: whether an object of it was met that has no place in the new one.
 	const std::vector<uint8_t> &missing_classes() const { return missing_classes_; }

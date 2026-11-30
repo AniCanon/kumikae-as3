@@ -123,8 +123,20 @@ listeners, timers and groups. If an edit changes a waiting function, its awaiter
 and the log names the old function. A sequence or stream whose producer changed ends. A pending
 stream read receives `Cancelled`. An unchanged producer keeps its current position.
 
-Reload cancels outstanding `Task.run` jobs. A persistent worker has its own live handler and mailbox.
-Close it and let accepted replies arrive before reloading.
+Reload cancels outstanding `Task.run` jobs. A persistent `Worker` keeps its handle, request IDs and FIFO
+mailbox. Messages posted before the edit finish on the old handler. Between messages, the worker
+moves its live handler fields onto the edited class. The next request runs the new `onMessage`.
+A long-running handler can finish on its own thread while the game continues.
+
+Pending successes and failures reach the edited reply and error callbacks in posting order, including
+replies from a worker that is closing. Existing DTO fields follow their names across an edit. Aliases,
+cycles and shared `AtomicInt` cells survive. Newly added fields start with their empty values.
+
+The game keeps its current program if an open worker loses its checked construction site, its message
+signature changes, or the runtime cannot rebind its callbacks. If only the worker's private state
+reaches a removed class, each new request receives an error callback naming that class. The worker
+keeps its last usable state so a later edit that restores the class can resume processing. On Web,
+hot reload requires the build that includes the compiler.
 
 ## Limits
 

@@ -41,6 +41,7 @@ public:
 	virtual bool shares_atomic_cells() const { return true; }
 	virtual bool post(uint32_t p_id, WorkerBytes p_value) = 0;
 	virtual bool poll(WorkerReply &r_reply) = 0;
+	virtual void reload(WorkerImage p_image, uint32_t p_handler) = 0; // FIFO boundary between generations.
 	virtual void interrupt() = 0; // Drop queued work and interrupt the current job without waiting on its caller.
 	virtual void close() = 0; // Finish all accepted messages, then stop.
 	virtual bool finished() = 0; // Its thread has finished and every reply has been taken.
@@ -51,7 +52,7 @@ inline unsigned job_capacity(unsigned p_cores) {
 }
 unsigned worker_capacity();
 
-std::unique_ptr<WorkerTransport> open_worker_transport(const ir::Module &p_module, uint32_t p_handler, uint32_t p_timeout_ms, WorkerCode p_code = {});
+std::unique_ptr<WorkerTransport> open_worker_transport(const ir::Module &p_module, uint32_t p_handler, uint32_t p_timeout_ms, WorkerCode p_code = {}, WorkerImage p_image = {});
 
 } // namespace vm
 } // namespace kas3

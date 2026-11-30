@@ -65,6 +65,17 @@ EM_JS(int, open_port, (const uint8_t *source, size_t length, const uint8_t *prog
 	return id;
 });
 
+EM_JS(void, reload_port, (int id, const uint8_t *program, size_t size, uint32_t handler), {
+	const port = Module['kas3WorkerPorts'].ports.get(id);
+	if (port.closing || port.ended) return;
+	try {
+		const bytes = HEAPU8.slice(program, program + size);
+		port.worker.postMessage({reload: bytes, handler}, [bytes.buffer]);
+	} catch (error) {
+		port.fail(String(error));
+	}
+});
+
 EM_JS(int, send_port, (int port_id, uint32_t id, const uint8_t *input, size_t size), {
 	const port = Module['kas3WorkerPorts'].ports.get(port_id);
 	const cells = Module['kas3OutgoingCells'];
@@ -135,6 +146,11 @@ public:
 	bool post(uint32_t p_id, WorkerBytes p_input) override {
 		return port_ && send_web_atomics(p_input) && send_port(port_, p_id, p_input.data(), p_input.size());
 	}
+	void reload(WorkerImage p_image, uint32_t p_handler) override {
+		if (!port_) return;
+		if (!p_image.packed) p_image.packed = std::make_shared<const std::vector<uint8_t>>(ir::write_binary(*p_image.module));
+		reload_port(port_, p_image.packed->data(), p_image.packed->size(), p_handler);
+	}
 	bool poll(WorkerReply &r_reply) override {
 		uint32_t info[3];
 		if (!port_ || !peek_port(port_, info)) {
@@ -162,7 +178,7 @@ unsigned worker_capacity() {
 	return cores < 0 ? 0u : job_capacity(static_cast<unsigned>(cores));
 }
 
-std::unique_ptr<WorkerTransport> open_worker_transport(const ir::Module &p_module, uint32_t p_handler, uint32_t p_timeout_ms, WorkerCode) {
+std::unique_ptr<WorkerTransport> open_worker_transport(const ir::Module &p_module, uint32_t p_handler, uint32_t p_timeout_ms, WorkerCode, WorkerImage) {
 	if (!read_source) {
 		return nullptr;
 	}

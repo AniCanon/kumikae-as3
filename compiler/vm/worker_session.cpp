@@ -2,6 +2,7 @@
 
 #include "interpreter.h"
 #include "parallel_range.h"
+#include "reload.h"
 #include "worker_wire.h"
 #include "worker_engine.h"
 
@@ -11,10 +12,11 @@ namespace kas3 {
 namespace vm {
 
 struct WorkerSession::State final : Output {
+	WorkerImage image; // Outlives both executors, including generated code in their destructors.
 	const ir::Module &module;
 	uint32_t timeout;
 	const std::atomic<bool> *shutdown;
-	std::unique_ptr<NoEngine> engine;
+	std::shared_ptr<NoEngine> engine;
 	Host host;
 	std::unique_ptr<Interpreter> interpreted;
 	std::unique_ptr<NativeJob> native;
@@ -26,9 +28,10 @@ struct WorkerSession::State final : Output {
 	std::string error_text;
 	std::vector<Slot> arguments; // One non-reentrant job executes on this worker at a time.
 
-	State(const ir::Module &p_module, uint32_t p_timeout, const std::atomic<bool> *p_shutdown) :
-			module(p_module), timeout(p_timeout ? p_timeout : Interpreter::FLASH_TIME_LIMIT), shutdown(p_shutdown),
-			engine(make_worker_engine()), host(engine ? Host(*this, *engine, *engine) : Host(*this)) {}
+	State(const ir::Module &p_module, uint32_t p_timeout, const std::atomic<bool> *p_shutdown, WorkerImage p_image,
+			std::shared_ptr<NoEngine> p_engine) :
+			image(std::move(p_image)), module(p_module), timeout(p_timeout ? p_timeout : Interpreter::FLASH_TIME_LIMIT),
+			shutdown(p_shutdown), engine(std::move(p_engine)), host(engine ? Host(*this, *engine, *engine) : Host(*this)) {}
 	~State() override {
 		if (handler) handler_vm->release_object(handler);
 	}
@@ -49,8 +52,8 @@ struct WorkerSession::State final : Output {
 };
 
 WorkerSession::WorkerSession(const ir::Module &p_module, uint32_t p_handler, uint32_t p_timeout_ms,
-		const std::atomic<bool> *p_shutdown, WorkerCode p_code) :
-		state_(std::make_unique<State>(p_module, p_timeout_ms, p_shutdown)) {
+		const std::atomic<bool> *p_shutdown, WorkerCode p_code, WorkerImage p_image) :
+		state_(std::make_unique<State>(p_module, p_timeout_ms, p_shutdown, std::move(p_image), make_worker_engine())) {
 	State &state = *state_;
 	if (p_handler == ir::NONE) {
 		state.jobs = true;
@@ -68,10 +71,42 @@ WorkerSession::WorkerSession(const ir::Module &p_module, uint32_t p_handler, uin
 
 WorkerSession::~WorkerSession() = default;
 
+void WorkerSession::reload(WorkerImage p_image, uint32_t p_handler) {
+	// Runs on the mailbox thread between messages. A failed migration keeps its last good state
+	// for a later edit and gives each subsequent accepted request an explicit failure.
+	const auto &module = *p_image.module;
+	State &old = *state_;
+	auto fresh = std::make_unique<State>(module, old.timeout, old.shutdown, std::move(p_image), old.engine);
+	fresh->handler_vm = fresh->machine();
+	if (fresh->handler_vm && p_handler < module.classes.size()) {
+		fresh->method = fresh->handler_vm->find_method(p_handler, "onMessage");
+		if (fresh->method != ir::NONE) {
+			if (old.handler) {
+				Reload move(*old.handler_vm, *fresh->handler_vm);
+				fresh->handler = move.object(old.handler);
+				move.globals(ir::static_changes(old.module, module));
+				if (!move.missing().empty()) {
+					reload_error_ = "Cannot reload the worker: its live state needs " + move.missing() + ".";
+					return;
+				}
+			} else {
+				fresh->handler = fresh->handler_vm->construct(p_handler);
+			}
+		}
+	}
+	if (!fresh->handler || !fresh->error_text.empty()) {
+		reload_error_ = fresh->error_text.empty() ? "Cannot reload the worker's onMessage handler." : fresh->error_text;
+		return;
+	}
+	reload_error_.clear();
+	state_ = std::move(fresh);
+}
+
 WorkerReply WorkerSession::execute(uint32_t p_id, const WorkerBytes &p_value) {
 	State &state = *state_;
 	WorkerReply reply;
 	reply.id = p_id;
+	if (!reload_error_.empty()) { reply.error = reload_error_; return reply; }
 	if (state.jobs) {
 		auto *machine = state.machine(p_value.code);
 		if (!machine) {

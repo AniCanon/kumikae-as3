@@ -4,6 +4,7 @@
 #include <atomic>
 #include <cstdint>
 #include <memory>
+#include <vector>
 
 namespace kas3::ir { struct Module; }
 
@@ -15,6 +16,13 @@ class NativeJob {
 public:
 	virtual ~NativeJob() = default;
 	virtual Interpreter &machine() = 0;
+};
+
+// A mailbox may finish an earlier message after its owner switches programs.
+struct WorkerImage {
+	std::shared_ptr<const ir::Module> module;
+	std::shared_ptr<const void> library;
+	std::shared_ptr<const std::vector<uint8_t>> packed{}; // Shared across browser ports for one edit.
 };
 
 struct WorkerCode {

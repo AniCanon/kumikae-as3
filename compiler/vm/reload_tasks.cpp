@@ -17,6 +17,7 @@ uint64_t Reload::next_completion_order() {
 }
 
 bool Reload::tasks() {
+	if (!prepare_workers()) return false;
 	if (!from_.tasks_) return true;
 	const TaskScheduler &old = *from_.tasks_;
 	auto &fresh = to_.task_scheduler();
@@ -111,6 +112,7 @@ bool Reload::tasks() {
 }
 
 void Reload::commit_task_waits() {
+	commit_workers();
 	if (!from_.tasks_) return;
 	auto &old = *from_.tasks_;
 	auto &fresh = to_.task_scheduler();

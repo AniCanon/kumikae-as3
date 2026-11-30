@@ -202,3 +202,10 @@ The owner validates every changed destination before publishing any bits. An inc
 its snapshots and its internal tasks until completion, cancellation or reload.
 
 A persistent `Worker` has its own FIFO mailbox and executor for the lifetime of its handler. Native AS3 selects generated code when the entire handler, constructor and superclass initialization paths can run in the same private native context. Other handlers use an isolated interpreter. The next message reaches the same handler instance even when the preceding message throws. The standalone runtime uses its native threads and the single-thread Web template uses browser Workers for off-main jobs.
+
+
+`reload_workers.cpp` stages mailbox handles and callbacks on the new owner and transfers the transports
+when the edit commits. The worker processes a reload command in the same FIFO as requests. Its isolated
+interpreter maps handler fields by name and keeps the last usable state if an edit removes a live class.
+Replies still in transit carry their original class layout until the owner delivers them. Native worker
+code and its module stay alive through the last use on the worker thread.

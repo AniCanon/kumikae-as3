@@ -5,17 +5,13 @@
 
 namespace kas3 {
 namespace vm {
-namespace {
-
-const ir::Function *callback(const ir::Module &p_module, Object *p_callback, ir::Kind p_kind) {
+const ir::Function *Workers::callback(const ir::Module &p_module, Object *p_callback, ir::Kind p_kind) {
 	if (!p_callback || p_callback->klass != p_module.function_class) return nullptr;
 	uint32_t index = static_cast<uint32_t>(own_field(p_callback, ir::FUNCTION_INDEX).i);
 	if (index >= p_module.functions.size()) return nullptr;
 	const auto &function = p_module.functions[index];
 	return matches_callback(function, ir::Kind::Void, 2, [&](size_t i) { return i ? p_kind : ir::Kind::U32; }) ? &function : nullptr;
 }
-
-} // namespace
 
 Workers::~Workers() {
 	for (auto &entry : entries_) release(entry);
@@ -26,6 +22,12 @@ void Workers::release(Entry &p_entry) {
 	owner_.release_object(p_entry.handle);
 	owner_.release_object(p_entry.reply);
 	owner_.release_object(p_entry.error);
+}
+
+const WorkerImage &Workers::image() {
+	auto &image = owner_.worker_image_;
+	if (!image.module) image.module = std::make_shared<ir::Module>(owner_.worker_module());
+	return image;
 }
 
 Workers::Entry *Workers::find(Object *p_handle) {
@@ -61,11 +63,12 @@ bool Workers::open(Object *p_handle, uint32_t p_handler, Object *p_reply, Object
 	const auto &method = module.functions[index];
 	if (method.is_static || method.parameters != 2 || !callback(module, p_reply, method.result) ||
 			!callback(module, p_error, ir::Kind::Str)) return false;
-	const auto &source = owner_.worker_module();
+	const auto &generation = image();
+	const auto &source = *generation.module;
 	const auto code = p_native ? p_native->handler_code(source, p_handler, index) : WorkerCode{};
-	auto transport = open_worker_transport(source, p_handler, owner_.time_limit(), code);
+	auto transport = open_worker_transport(source, p_handler, owner_.time_limit(), code, generation);
 	if (!transport) return false;
-	entries_.push_back({ p_handle, p_reply, p_error, method.registers[1], method.result, 0, std::move(transport) });
+	entries_.push_back({ p_handle, p_reply, p_error, method.registers[1], method.result, p_handler, 0, 0, false, {}, std::move(transport) });
 	retain(p_handle);
 	retain(p_reply);
 	retain(p_error);
@@ -74,7 +77,7 @@ bool Workers::open(Object *p_handle, uint32_t p_handler, Object *p_reply, Object
 
 uint32_t Workers::post(Object *p_handle, ir::Kind p_kind, Slot p_value) {
 	Entry *entry = find(p_handle);
-	if (!entry || entry->serial == UINT32_MAX || entry->input != p_kind) return 0;
+	if (!entry || !entry->transport || entry->serial == UINT32_MAX || entry->input != p_kind) return 0;
 	WorkerBytes bytes;
 	if (!write_worker_value(owner_.module(), p_kind, p_value, bytes, &owner_.heap().handles) ||
 			!entry->transport->post(entry->serial + 1, std::move(bytes))) return 0;
@@ -82,10 +85,13 @@ uint32_t Workers::post(Object *p_handle, ir::Kind p_kind, Slot p_value) {
 }
 
 void Workers::close(Object *p_handle) {
-	if (Entry *entry = find(p_handle)) entry->transport->close();
+	if (Entry *entry = find(p_handle)) {
+		entry->closed = true;
+		if (entry->transport) entry->transport->close();
+	}
 }
 
-void Workers::deliver(const Entry &p_entry, WorkerReply &p_reply) {
+void Workers::deliver(Entry &p_entry, WorkerReply &p_reply) {
 	Slot args[3], result;
 	args[1].bits = args[2].bits = result.bits = 0;
 	args[1].u = p_reply.id;
@@ -95,7 +101,7 @@ void Workers::deliver(const Entry &p_entry, WorkerReply &p_reply) {
 		const auto &callee = *callback(owner_.module(), target, kind);
 		const size_t value = callee.is_static ? 1 : 2;
 		const auto klass = value < callee.parameter_classes.size() ? callee.parameter_classes[value] : ir::NONE;
-		if (!read_worker_value(owner_.heap(), kind, p_reply.value, args[2], klass,
+		if (!read(p_entry, p_reply, args[2], klass,
 				value < callee.engine_types.size() ? callee.engine_types[value] : std::string_view())) {
 			p_reply.error = "The worker reply did not match the callback's declared type.";
 		}
@@ -105,6 +111,8 @@ void Workers::deliver(const Entry &p_entry, WorkerReply &p_reply) {
 		kind = ir::Kind::Str;
 		args[2].p = new_string(p_reply.error);
 	}
+	p_entry.delivered = p_reply.id;
+	if (!p_entry.previous.empty() && p_reply.id == p_entry.previous.front().last) p_entry.previous.pop_front();
 	uint32_t index = static_cast<uint32_t>(own_field(target, ir::FUNCTION_INDEX).i);
 	bool bound = !owner_.module().functions[index].is_static;
 	args[0] = own_field(target, ir::FUNCTION_FIRST);
@@ -120,7 +128,7 @@ void Workers::drain(Object *p_handle) {
 	while (remaining-- && delivered < 64) {
 		auto it = entries_.begin();
 		entries_.splice(entries_.end(), entries_, it);
-		if (p_handle && it->handle != p_handle) continue;
+		if (!it->transport || (p_handle && it->handle != p_handle)) continue;
 		WorkerReply reply;
 		while (it->transport->poll(reply)) {
 			deliver(*it, reply);

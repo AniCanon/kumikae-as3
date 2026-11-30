@@ -8,7 +8,6 @@
 namespace {
 
 struct Instance {
-	kas3::ir::Module module;
 	std::unique_ptr<kas3::vm::WorkerSession> session;
 	kas3::vm::WorkerReply reply;
 };
@@ -19,11 +18,20 @@ extern "C" {
 
 Instance *kas3_worker_open(const uint8_t *p_bytes, size_t p_length, uint32_t p_handler, uint32_t p_timeout) {
 	auto instance = std::make_unique<Instance>();
-	if (kas3::ir::read_binary(p_bytes, p_length, &instance->module) || (p_handler != kas3::ir::NONE && p_handler >= instance->module.classes.size())) {
+	auto module = std::make_shared<kas3::ir::Module>();
+	if (kas3::ir::read_binary(p_bytes, p_length, module.get()) || (p_handler != kas3::ir::NONE && p_handler >= module->classes.size())) {
 		return nullptr;
 	}
-	instance->session = std::make_unique<kas3::vm::WorkerSession>(instance->module, p_handler, p_timeout);
+	instance->session = std::make_unique<kas3::vm::WorkerSession>(*module, p_handler, p_timeout, nullptr, kas3::vm::WorkerCode{},
+			kas3::vm::WorkerImage{ module, {} });
 	return instance.release();
+}
+
+bool kas3_worker_reload(Instance *p_worker, const uint8_t *p_bytes, size_t p_length, uint32_t p_handler) {
+	auto module = std::make_shared<kas3::ir::Module>();
+	if (kas3::ir::read_binary(p_bytes, p_length, module.get()) || p_handler >= module->classes.size()) return false;
+	p_worker->session->reload({ std::move(module), {} }, p_handler);
+	return true;
 }
 
 void kas3_worker_message(Instance *p_worker, uint32_t p_id, const uint8_t *p_data, size_t p_length) {

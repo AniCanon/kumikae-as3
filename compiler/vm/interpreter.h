@@ -21,8 +21,7 @@
 #include <string_view>
 #include <unordered_map>
 #include <vector>
-namespace kas3 {
-namespace vm {
+namespace kas3::vm {
 namespace regex {
 struct Program;
 }
@@ -31,6 +30,7 @@ class Interpreter : private ConcurrencyState {
 	friend class TaskGroups;
 	friend class Jobs;
 	friend class AsyncDebug;
+	friend class Workers;
 	friend class Reload; // Moves a running program's objects onto a newer build.
 	friend class Json; // JSON.parse and JSON.stringify (vm/json_work.h).
 	friend class InterpreterLibrary;
@@ -406,7 +406,8 @@ public:
 	void emit_stream(Object *p_stream, Slot p_value);
 	void end_stream(Object *p_stream);
 	void fail_stream(Object *p_stream, Slot p_error);
-	void set_worker_module(const ir::Module *p_module) { worker_module_ = p_module; }
+	void set_worker_module(const ir::Module *p_module);
+	void set_worker_module(WorkerImage p_image);
 	const ir::Module &worker_module() const { return worker_module_ ? *worker_module_ : module_; }
 	// A new object of the class, its constructor run with no arguments. One reference, the caller's: give
 	// it back with release_object(). Null if the constructor failed.
@@ -496,5 +497,4 @@ public:
 // Flash's words for a run stopped after that many milliseconds.
 std::string timeout_message(uint32_t p_milliseconds);
 
-} // namespace vm
-} // namespace kas3
+} // namespace kas3::vm

@@ -24,6 +24,16 @@ bool Interpreter::worker_global(uint32_t p_index) {
 	return false;
 }
 
+void Interpreter::set_worker_module(const ir::Module *p_module) {
+	worker_module_ = p_module;
+	worker_image_ = {};
+}
+
+void Interpreter::set_worker_module(WorkerImage p_image) {
+	worker_module_ = p_image.module.get();
+	worker_image_ = std::move(p_image);
+}
+
 void Interpreter::stop_workers() {
 	jobs_.reset();
 	workers_.reset();

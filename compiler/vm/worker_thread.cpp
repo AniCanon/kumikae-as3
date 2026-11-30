@@ -16,6 +16,7 @@ namespace {
 struct Request {
 	uint32_t id;
 	WorkerBytes value;
+	WorkerImage next;
 };
 
 class WorkerThread final : public WorkerTransport {
@@ -30,6 +31,7 @@ class WorkerThread final : public WorkerTransport {
 	const ir::Module &module_;
 	uint32_t handler_, timeout_;
 	WorkerCode code_;
+	WorkerImage initial_;
 	static void enter(void *p_self) {
 		auto *self = static_cast<WorkerThread *>(p_self);
 		self->run(self->module_, self->handler_, self->timeout_);
@@ -38,7 +40,7 @@ class WorkerThread final : public WorkerTransport {
 	}
 
 	void run(const ir::Module &p_module, uint32_t p_handler, uint32_t p_timeout_ms) {
-		WorkerSession session(p_module, p_handler, p_timeout_ms, &shutdown_, code_);
+		WorkerSession session(p_module, p_handler, p_timeout_ms, &shutdown_, code_, std::move(initial_));
 		for (;;) {
 			Request request;
 			{
@@ -50,6 +52,10 @@ class WorkerThread final : public WorkerTransport {
 				request = std::move(queued_.front());
 				queued_.pop_front();
 			}
+			if (request.next.module) {
+				session.reload(std::move(request.next), request.id);
+				continue;
+			}
 			WorkerReply reply = session.execute(request.id, request.value);
 			std::lock_guard<std::mutex> lock(mutex_);
 			if (!shutdown_.load(std::memory_order_relaxed)) replies_.push_back(std::move(reply));
@@ -57,8 +63,8 @@ class WorkerThread final : public WorkerTransport {
 	}
 
 public:
-	WorkerThread(const ir::Module &p_module, uint32_t p_handler, uint32_t p_timeout_ms, WorkerCode p_code) :
-			module_(p_module), handler_(p_handler), timeout_(p_timeout_ms), code_(p_code) {}
+	WorkerThread(const ir::Module &p_module, uint32_t p_handler, uint32_t p_timeout_ms, WorkerCode p_code, WorkerImage p_image) :
+			module_(p_module), handler_(p_handler), timeout_(p_timeout_ms), code_(p_code), initial_(std::move(p_image)) {}
 	bool start() { return thread_.start(enter, this); }
 	~WorkerThread() override {
 		interrupt();
@@ -78,10 +84,18 @@ public:
 		{
 			std::lock_guard<std::mutex> lock(mutex_);
 			if (closed_) return false;
-			queued_.push_back({ p_id, std::move(p_value) });
+			queued_.push_back({ p_id, std::move(p_value), {} });
 		}
 		available_.notify_one();
 		return true;
+	}
+	void reload(WorkerImage p_image, uint32_t p_handler) override {
+		{
+			std::lock_guard<std::mutex> lock(mutex_);
+			if (closed_) return;
+			queued_.push_back({ p_handler, {}, std::move(p_image) });
+		}
+		available_.notify_one();
 	}
 	bool poll(WorkerReply &r_reply) override {
 		std::lock_guard<std::mutex> lock(mutex_);
@@ -107,8 +121,8 @@ public:
 
 unsigned worker_capacity() { return job_capacity(std::thread::hardware_concurrency()); }
 
-std::unique_ptr<WorkerTransport> open_worker_transport(const ir::Module &p_module, uint32_t p_handler, uint32_t p_timeout_ms, WorkerCode p_code) {
-	auto worker = std::make_unique<WorkerThread>(p_module, p_handler, p_timeout_ms, p_code);
+std::unique_ptr<WorkerTransport> open_worker_transport(const ir::Module &p_module, uint32_t p_handler, uint32_t p_timeout_ms, WorkerCode p_code, WorkerImage p_image) {
+	auto worker = std::make_unique<WorkerThread>(p_module, p_handler, p_timeout_ms, p_code, std::move(p_image));
 	return worker->start() ? std::move(worker) : nullptr;
 }
 

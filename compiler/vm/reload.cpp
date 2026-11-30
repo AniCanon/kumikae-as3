@@ -1,6 +1,7 @@
 #include "reload.h"
 
 #include "any.h"
+#include "atomic_cell.h"
 #include "async_protocol.h"
 #include "held.h"
 #include "table.h"
@@ -14,7 +15,9 @@ namespace vm {
 
 using ir::Kind;
 
-Reload::Reload(Interpreter &p_from, Interpreter &p_to) :
+Reload::Reload(Interpreter &p_from, Interpreter &p_to) : Reload(p_from, p_to, true) {}
+
+Reload::Reload(Interpreter &p_from, Interpreter &p_to, bool p_program) :
 		from_(p_from), to_(p_to) {
 	const ir::Module &fresh = to_.module_;
 	for (size_t i = 0; i < fresh.classes.size(); i++) {
@@ -31,6 +34,7 @@ Reload::Reload(Interpreter &p_from, Interpreter &p_to) :
 			ambiguous_functions_.insert(prior.name);
 		}
 	}
+	if (!p_program) return; // A packet carries values into a running program.
 	// The new program does not start over: what ran at the start of the old one has run.
 	to_.started_ = from_.started_;
 	to_.random_state_ = from_.random_state_;
@@ -250,6 +254,12 @@ Object *Reload::object(Object *p_old) {
 		return lost(changed_task || changed_iterator ? old_class.base : p_old->klass);
 	}
 	const ir::Class &new_class = to_.module_.classes[named->second];
+	if (p_old->klass == from_.heap_.atomic_class) {
+		if (named->second != to_.heap_.atomic_class) return lost(p_old->klass);
+		auto *fresh = new_atomic(named->second, *atomic_cell(p_old));
+		if (fresh) { moved_.emplace(p_old, fresh); retain(fresh); }
+		return fresh;
+	}
 	if (old_class.table || new_class.table) {
 		// An Object or a Dictionary: each key and value carried as an untyped field is.
 		Object *table = old_class.table == new_class.table ? new_table(named->second, to_.heap_.list_for(named->second)) : nullptr;

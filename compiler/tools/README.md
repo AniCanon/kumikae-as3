@@ -16,6 +16,10 @@
 python3 compiler/tools/check_style.py compiler
 ```
 
+The dedicated browser worker accepts a compiled module update on its message port. The driver applies it
+between FIFO requests and uses the same handler-state migration as a native worker. The Web build with
+the compiler sends these updates when the game reloads.
+
 ## Rules
 
 - **A rule in the guidelines that a program can check goes into `check_style.py`,** with a case in its

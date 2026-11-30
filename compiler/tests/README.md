@@ -336,6 +336,7 @@ The tests also hold the benchmarks to the number of times native code falls back
 | Script | What it does |
 |---|---|
 | `test_web_export.py [godot]` | Verifies script filters and inclusion of the worker runtime only for games that use it |
+| `test_web_worker_reload.py --chrome <executable> <kas3c> <worker.js>` | Runs two handler edits in a real browser worker and checks FIFO successes, failures and retained state |
 | `test_web_worker_browser.py --chrome <executable> <side-module.wasm> <worker.js>` | Exports a game and checks worker delivery, isolation, source traces and recovery in a real browser using the single-threaded Godot template |
 | `test_web_parallel_browser.py --chrome <executable> <side-module.wasm> <worker.js>` | Exports a two-vector AS3 loop, checks all 160,000 results and checks overlapping worker-side Wasm calls while Godot continues to process frames, with ordinary and isolated headers |
 | `build_web.sh <path to godot-cpp>` | Builds the Web extension and runs the wasm32 pointer, vector storage and stack checks with the Emscripten SDK's Node.js |
@@ -350,3 +351,8 @@ The tests also hold the benchmarks to the number of times native code falls back
 It sets an AS3 source breakpoint, inspects running and suspended locals, and steps across `await`
 while another invocation of the same method completes. It also runs the scene with debugging
 disabled. The `godot_extension` CTest runs this check with the configured desktop extension.
+
+`test_worker_reload` covers owner rollback, multiple queued edits, handler recovery and request IDs.
+`test_worker_reload_values` keeps an old handler executing while the owner reloads, then verifies cyclic
+DTOs, moved fields and the shared atomic cell. The Godot runner edits a temporary copy of
+`godot_worker_reload` while a worker has outstanding replies.

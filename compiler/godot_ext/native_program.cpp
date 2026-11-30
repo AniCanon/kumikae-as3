@@ -412,11 +412,11 @@ std::unique_ptr<NativeProgram> NativeProgram::load(const std::string &p_path, co
 	std::unique_ptr<NativeProgram> made(new NativeProgram(p_engine));
 	const rt::Program *program = linked_program;
 	if (!p_path.empty()) {
-		if (!made->library_.open(p_path, r_why)) {
+		if (!made->library_->open(p_path, r_why)) {
 			return nullptr;
 		}
 		using Table = const rt::Program *(*)();
-		const Table table = reinterpret_cast<Table>(made->library_.symbol("kas3_program"));
+		const Table table = reinterpret_cast<Table>(made->library_->symbol("kas3_program"));
 		program = table ? table() : nullptr;
 	}
 	if (!program) {
@@ -599,7 +599,7 @@ NativeProgram::~NativeProgram() {
 		engine_.drop(handle);
 	}
 	names_.clear();
-	library_.close();
+	library_.reset(); // A mailbox finishing older messages holds the program library through its FIFO reload marker.
 }
 
 void notify_instance_freed() {

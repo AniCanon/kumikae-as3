@@ -338,6 +338,19 @@ check("statics.gd: no AS3 error", "Error #" not in output and "does not run" not
       output[-900:])
 
 with tempfile.TemporaryDirectory() as scratch:
+    fixture = os.path.join(scratch, "mailbox")
+    shutil.copytree(os.path.join(tests, "godot_worker_reload"), fixture)
+    shutil.copy(os.path.join(project, "kas3.gdextension"), fixture)
+    shutil.copytree(os.path.join(project, "bin"), os.path.join(fixture, "bin"))
+    os.makedirs(os.path.join(fixture, ".godot"))
+    shutil.copy(listed, os.path.join(fixture, ".godot"))
+    worker = subprocess.run([godot, "--headless", "--path", fixture, "--max-fps", "120", "--quit-after", "900"],
+                            capture_output=True, text=True, timeout=30, env=dict(os.environ, KAS3_NATIVE_PLAY="0"))
+    output = worker.stdout + worker.stderr
+    check("an open worker keeps queued results and handler state across a Godot script edit", worker.returncode == 0 and
+          "WORKER_RELOAD ids=[1, 2, 3] replies=v2/1/12 error/2 v2/3/21" in output, output[-1500:])
+
+with tempfile.TemporaryDirectory() as scratch:
     fixture = os.path.join(scratch, "await_signal")
     shutil.copytree(os.path.join(tests, "godot_await_signal"), fixture)
     shutil.copy(os.path.join(project, "kas3.gdextension"), fixture)

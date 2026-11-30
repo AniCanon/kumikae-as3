@@ -4,6 +4,7 @@
 #include "heap.h"
 #include "worker_transport.h"
 
+#include <deque>
 #include <list>
 
 namespace kas3 {
@@ -11,7 +12,9 @@ namespace vm {
 
 class Interpreter;
 struct NativeCode;
+class Reload;
 class Workers {
+	friend class Reload;
 public:
 	explicit Workers(Interpreter &p_owner) : owner_(p_owner) {}
 	~Workers();
@@ -22,21 +25,32 @@ public:
 	bool empty() const { return entries_.empty(); }
 
 private:
+	struct Schema {
+		uint32_t last;
+		std::shared_ptr<const ir::Module> module;
+	};
 	struct Entry {
 		Object *handle;
 		Object *reply;
 		Object *error;
 		ir::Kind input;
 		ir::Kind output;
+		uint32_t handler;
 		uint32_t serial = 0;
+		uint32_t delivered = 0;
+		bool closed = false;
+		std::deque<Schema> previous; // Only generations with undelivered replies.
 		std::unique_ptr<WorkerTransport> transport;
 	};
 	Interpreter &owner_;
 	std::list<Entry> entries_;
 	bool draining_ = false;
+	const WorkerImage &image();
 	Entry *find(Object *p_handle);
 	void release(Entry &p_entry);
-	void deliver(const Entry &p_entry, WorkerReply &p_reply);
+	static const ir::Function *callback(const ir::Module &, Object *, ir::Kind);
+	bool read(const Entry &p_entry, WorkerReply &p_reply, Slot &r_value, uint32_t p_class, std::string_view p_engine);
+	void deliver(Entry &p_entry, WorkerReply &p_reply);
 };
 
 } // namespace vm

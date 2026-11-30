@@ -255,6 +255,7 @@ Project &Project::get() {
 	if (!program->native_) {
 		program->interpreter_ = new_interpreter(*program->module_, program->host_);
 	}
+	program->interpreter().set_worker_module({ program->module_, program->native_ ? program->native_->worker_library() : nullptr });
 	program->valid_ = program->interpreter().start();
 	publish_module(program->valid_ ? program->module_ : nullptr);
 #if !defined(KAS3_RUNTIME_ONLY)
@@ -353,14 +354,15 @@ static std::vector<std::string> kept_outside(const vm::Interpreter &p_running, c
 // Moves the running program onto a new build, the new program into `r_fresh`. A class of the library's
 // containers that the new build no longer names, of which an object is alive, is added to the build. False,
 // said, when an object alive has no place in the new program: the game carries on with the one it had.
-static bool move_onto(vm::Interpreter &p_running, const ir::Module &p_old, GodotHost &p_host, ir::Module *r_module,
-		std::unique_ptr<vm::Interpreter> *r_fresh, Moved *r_moved) {
+static bool move_onto(vm::Interpreter &p_running, const ir::Module &p_old, GodotHost &p_host, const std::shared_ptr<ir::Module> &r_module,
+		std::unique_ptr<vm::Interpreter> *r_fresh, Moved *r_moved, std::string &r_error) {
 	const std::vector<std::string> statics = ir::static_changes(p_old, *r_module);
 	const std::vector<std::string> run_once = ir::run_once_changes(p_old, *r_module);
 	// Each try that fails for want of a container's class adds one of the old build's or more: it ends. (A
 	// vector of vectors needs two: the inner one is met only once the outer one has its class.)
 	for (;;) {
 		auto fresh = new_interpreter(*r_module, p_host);
+		fresh->set_worker_module({ r_module, {} });
 		std::string missing;
 		std::vector<uint8_t> lost;
 		{
@@ -381,12 +383,18 @@ static bool move_onto(vm::Interpreter &p_running, const ir::Module &p_old, Godot
 				*r_fresh = std::move(fresh);
 				return true;
 			}
+			if (!moving.worker_error().empty()) {
+				r_error = moving.worker_error();
+				UtilityFunctions::push_error(String("ActionScript: ") + String::utf8(moving.worker_error().c_str()));
+				fresh->superseded();
+				return false;
+			}
 			missing = moving.missing();
 			lost = moving.missing_classes();
 		}
 		fresh->superseded(); // Godot's objects hold the running program's script objects, not this one's.
 		fresh.reset();
-		if (!vm::Reload::keep_containers(p_old, lost, r_module)) {
+		if (!vm::Reload::keep_containers(p_old, lost, r_module.get())) {
 			UtilityFunctions::push_error(String("ActionScript: the scripts were not reloaded: an object of the class '") +
 					String::utf8(missing.c_str()) + "' is alive, and the class is no longer there. Restart the game.");
 			return false;
@@ -422,10 +430,6 @@ bool Project::reload_with_errors(std::string *r_errors) {
 			}
 		}
 	}
-	if (program && program->valid_ && program->interpreter().has_open_mailboxes()) {
-		if (r_errors) *r_errors = "close active workers and deliver their replies before hot reload";
-		return false;
-	}
 	if (!program || !program->valid_) {
 		// Nothing is running: the scripts had errors. They are simply loaded again.
 		unload();
@@ -458,9 +462,9 @@ bool Project::reload_with_errors(std::string *r_errors) {
 	// What has been running: the interpreter, or the one a program library's host keeps, whose objects are
 	// laid out as the interpreter's and are moved as they are (vm/reload.h).
 	const bool was_native = program->native_ != nullptr;
-	if (!move_onto(program->interpreter(), *program->module_, program->host_, module.get(), &fresh, &moved)) {
+	if (!move_onto(program->interpreter(), *program->module_, program->host_, module, &fresh, &moved, errors)) {
 		if (r_errors) {
-			*r_errors = "an active class was removed; restart the game to apply this change";
+			*r_errors = errors.empty() ? "an active class was removed; restart the game to apply this change" : std::move(errors);
 		}
 		return false;
 	}

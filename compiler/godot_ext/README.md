@@ -288,3 +288,7 @@ across suspension. The resumed activation can have a different VM stack depth an
 Debug-library lowering preserves source locals in typed task frame fields, including values that
 production liveness analysis discards. Debug runs bypass the native Play cache and its background
 build. [Launch and inspect a scene](../../docs/godot.md#debug-as3-on-desktop).
+
+A script reload carries open worker mailboxes to the new interpreter. Godot checks their handler and
+callbacks before committing the edit. A mailbox running generated code holds the loaded program
+library until its current handler finishes and the replacement interpreter takes over.
