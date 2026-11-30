@@ -23,6 +23,7 @@ struct WorkerSession::State final : Output {
 	Interpreter *handler_vm = nullptr;
 	Object *handler = nullptr;
 	uint32_t method = ir::NONE;
+	uint64_t request = 0; // A pooled VM serves more than one source-level activation.
 	bool jobs = false;
 	bool ready = false;
 	std::string error_text;
@@ -43,6 +44,7 @@ struct WorkerSession::State final : Output {
 		if (!interpreted) {
 			interpreted = std::make_unique<Interpreter>(module, host);
 			interpreted->set_time_limit(timeout);
+			if (image.debugger && shutdown) image.debugger->attach(*interpreted, *shutdown, request);
 			ready = interpreted->start_isolated(shutdown);
 		}
 		return ready ? interpreted.get() : nullptr;
@@ -104,6 +106,7 @@ void WorkerSession::reload(WorkerImage p_image, uint32_t p_handler) {
 
 WorkerReply WorkerSession::execute(uint32_t p_id, const WorkerBytes &p_value) {
 	State &state = *state_;
+	if (state.image.debugger) ++state.request;
 	WorkerReply reply;
 	reply.id = p_id;
 	if (!reload_error_.empty()) { reply.error = reload_error_; return reply; }

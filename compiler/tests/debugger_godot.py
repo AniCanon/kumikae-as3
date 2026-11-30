@@ -6,6 +6,7 @@ import shutil
 import subprocess
 import tempfile
 
+import debugger_worker_threads
 from debugger_worker_traces import check_worker_traces
 
 SCRIPT = """package {
@@ -132,7 +133,8 @@ def check(godot, extension):
         if output.index("finished 2 20") > output.index("finished 1 10"):
             raise AssertionError("The second invocation must resume first")
         return (output + check_yield(root, cmd, env, False) + check_yield(root, cmd, env, True)
-                + check_yield(root, cmd, env, True, asynchronous_pull=True) + check_worker_traces(root, godot, env))
+                + check_yield(root, cmd, env, True, asynchronous_pull=True) + check_worker_traces(root, godot, env)
+                + debugger_worker_threads.check(root, godot, env))
 
 
 if __name__ == "__main__":

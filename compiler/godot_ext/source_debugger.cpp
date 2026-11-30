@@ -6,6 +6,8 @@
 using namespace godot;
 namespace kas3 {
 bool source_debug_enabled() { return false; }
+std::shared_ptr<vm::WorkerDebugger> make_worker_debugger(const ir::Module &) { return {}; }
+void poll_worker_debugger() {}
 void attach_source_debugger(vm::Interpreter &) {}
 } // namespace kas3
 
@@ -22,10 +24,14 @@ TypedArray<Dictionary> AS3Language::_debug_get_current_stack_info() { return {};
 
 #else
 #include "sources.h"
+#include "worker_inspector.h"
 
 #include "async_debug.h"
 #include "async_protocol.h"
 #include "fields.h"
+
+#include <sstream>
+#include <thread>
 #include "source_function.h"
 
 #include <godot_cpp/classes/dir_access.hpp>
@@ -69,8 +75,16 @@ struct DebugSession {
 	std::vector<StringName> files;
 	std::vector<size_t> frames; // The visible source frames, innermost first, only while paused.
 	Step step;
+	WorkerBreakpoints *worker = nullptr;
+	const std::atomic<bool> *shutdown = nullptr;
+	const uint64_t *request = nullptr;
+	uint64_t stepped_request = 0;
+	std::thread::id thread;
 
-	explicit DebugSession(vm::Interpreter &p_vm) : vm(p_vm) {
+	explicit DebugSession(vm::Interpreter &p_vm, WorkerBreakpoints *p_worker = nullptr,
+			const std::atomic<bool> *p_shutdown = nullptr, const uint64_t *p_request = nullptr) :
+			vm(p_vm), worker(p_worker), shutdown(p_shutdown), request(p_request) {
+		if (worker) return;
 		for (const auto &file : vm.module().files) files.emplace_back(text(file));
 	}
 
@@ -114,34 +128,67 @@ struct DebugSession {
 // Godot requests stack data synchronously from script_debug(), on the stopped VM's thread.
 thread_local DebugSession *paused = nullptr;
 
+void visible_frames(DebugSession &p_session) {
+	ir::SourceStack stack;
+	for (size_t i = p_session.vm.depth(); i-- > 0;) {
+		if (stack.shows(p_session.vm.function_at(i).name)) p_session.frames.push_back(i);
+	}
+}
+
+void inspect(DebugSession &p_session) {
+	p_session.clear_step();
+	visible_frames(p_session);
+	paused = &p_session;
+	const auto next = source_break();
+	paused = nullptr;
+	p_session.frames.clear();
+	if (next) p_session.begin_step(*next);
+}
+
+std::unique_ptr<WorkerStopView> capture_worker(void *p_data) {
+	auto &session = *static_cast<DebugSession *>(p_data);
+	auto view = std::make_unique<WorkerInspector>();
+	visible_frames(session);
+	paused = &session;
+	auto *language = AS3Language::singleton;
+	for (int32_t i = 0; i < language->_debug_get_stack_level_count(); ++i) {
+		view->frames.push_back({ language->_debug_get_stack_level_source(i), language->_debug_get_stack_level_function(i),
+				language->_debug_get_stack_level_line(i), language->_debug_get_stack_level_locals(i, 0, 0), language->_debug_get_stack_level_members(i, 0, 0) });
+	}
+	view->globals = language->_debug_get_globals(0, 0);
+	paused = nullptr;
+	session.frames.clear();
+	return view;
+}
+
+bool worker_statement(vm::Interpreter &p_vm, void *p_data) {
+	auto &session = *static_cast<DebugSession *>(p_data);
+	if (session.shutdown->load(std::memory_order_acquire)) return false;
+	if (session.step.pending && session.stepped_request != *session.request) session.clear_step();
+	const auto top = p_vm.depth() - 1;
+	if (session.worker->matches(p_vm.function_at(top).file, p_vm.line_at(top)) || session.reached()) {
+		session.thread = std::this_thread::get_id();
+		session.clear_step();
+		if (auto next = session.worker->park(capture_worker, &session, *session.shutdown)) {
+			session.begin_step(*next);
+			session.stepped_request = *session.request;
+		}
+		return !session.shutdown->load(std::memory_order_acquire);
+	}
+	return true;
+}
+
 bool statement(vm::Interpreter &p_vm, void *p_data) {
 	auto &session = *static_cast<DebugSession *>(p_data);
-	if (paused) return true;
+	if (paused || WorkerInspector::visible()) return true;
+	poll_worker_debugger(); // Also serve workers when owner AS3 is busy polling its mailbox.
 	const auto top = p_vm.depth() - 1;
 	const auto &fn = p_vm.function_at(top);
 	auto &engine = *EngineDebugger::get_singleton();
 	if (fn.file < session.files.size()) {
 		const int line = p_vm.line_at(top);
 		const bool user_break = !engine.is_skipping_breakpoints() && engine.is_breakpoint(line, session.files[fn.file]);
-		if (user_break || session.reached() || (engine.get_lines_left() > 0 && engine.get_depth() <= 0)) {
-			session.clear_step();
-			ir::SourceStack stack;
-			for (size_t i = p_vm.depth(); i-- > 0;) {
-				if (stack.shows(p_vm.function_at(i).name)) session.frames.push_back(i);
-			}
-			engine.set_lines_left(-1);
-			engine.set_depth(-1);
-			paused = &session;
-			engine.script_debug(AS3Language::singleton, true, false);
-			paused = nullptr;
-			session.frames.clear();
-			if (engine.get_lines_left() > 0) {
-				session.begin_step(engine.get_depth());
-				// A Godot callback or another task can run while the selected activation awaits.
-				engine.set_lines_left(-1);
-				engine.set_depth(-1);
-			}
-		}
+		if (user_break || session.reached() || (engine.get_lines_left() > 0 && engine.get_depth() <= 0)) inspect(session);
 	}
 	engine.line_poll();
 	return true;
@@ -195,6 +242,10 @@ Dictionary variables(size_t p_frame, bool p_members) {
 
 } // namespace
 
+void attach_worker_source_debugger(vm::Interpreter &p_vm, WorkerBreakpoints &p_worker, const std::atomic<bool> &p_shutdown, const uint64_t &p_request) {
+	p_vm.set_owned_statement_hook(worker_statement, std::make_shared<DebugSession>(p_vm, &p_worker, &p_shutdown, &p_request));
+}
+
 void attach_source_debugger(vm::Interpreter &p_vm) {
 	p_vm.set_owned_statement_hook(statement, std::make_shared<DebugSession>(p_vm));
 }
@@ -203,38 +254,71 @@ void attach_source_debugger(vm::Interpreter &p_vm) {
 
 using namespace kas3;
 
-String AS3Language::_debug_get_error() const { return paused ? "Breakpoint" : ""; }
-int32_t AS3Language::_debug_get_stack_level_count() const { return paused ? static_cast<int32_t>(paused->frames.size()) : 0; }
+String AS3Language::_debug_get_error() const { return WorkerInspector::visible() || paused ? "Breakpoint" : ""; }
+int32_t AS3Language::_debug_get_stack_level_count() const {
+	if (auto *view = WorkerInspector::visible()) return static_cast<int32_t>(view->frames.size());
+	return paused ? static_cast<int32_t>(paused->frames.size()) : 0;
+}
 
 int32_t AS3Language::_debug_get_stack_level_line(int32_t p_level) const {
+	if (auto *view = WorkerInspector::visible()) {
+		const auto *frame = view->frame(p_level);
+		return frame ? frame->line : 0;
+	}
 	const auto index = frame_at(p_level);
 	return index ? paused->vm.line_at(*index) : 0;
 }
 
 String AS3Language::_debug_get_stack_level_function(int32_t p_level) const {
+	if (auto *view = WorkerInspector::visible()) {
+		const auto *frame = view->frame(p_level);
+		return frame ? frame->function : String();
+	}
 	const auto index = frame_at(p_level);
 	return index ? text(ir::source_function(paused->vm.function_at(*index).name)) : String();
 }
 
 String AS3Language::_debug_get_stack_level_source(int32_t p_level) const {
+	if (auto *view = WorkerInspector::visible()) {
+		const auto *frame = view->frame(p_level);
+		return frame ? frame->source : String();
+	}
 	const auto index = frame_at(p_level);
 	if (!index) return {};
 	const auto file = paused->vm.function_at(*index).file;
-	return file < paused->files.size() ? String(paused->files[file]) : String();
+	const auto &files = paused->vm.module().files;
+	return file < files.size() ? text(files[file]) : String();
 }
 
 Dictionary AS3Language::_debug_get_stack_level_locals(int32_t p_level, int32_t, int32_t) {
+	if (auto *view = WorkerInspector::visible()) {
+		const auto *frame = view->frame(p_level);
+		return frame ? frame->locals : Dictionary();
+	}
 	const auto index = frame_at(p_level);
 	return index ? variables(*index, false) : Dictionary();
 }
 
 Dictionary AS3Language::_debug_get_stack_level_members(int32_t p_level, int32_t, int32_t) {
+	if (auto *view = WorkerInspector::visible()) {
+		const auto *frame = view->frame(p_level);
+		return frame ? frame->members : Dictionary();
+	}
 	const auto index = frame_at(p_level);
 	return index ? variables(*index, true) : Dictionary();
 }
 
 Dictionary AS3Language::_debug_get_globals(int32_t, int32_t) {
+	if (auto *view = WorkerInspector::visible()) return view->globals;
 	if (!paused) return {};
+	if (paused->worker) {
+		std::ostringstream thread;
+		thread << paused->thread;
+		Dictionary result;
+		result["globals"] = PackedStringArray({ "Worker thread" });
+		result["values"] = Array::make(text(thread.str()));
+		return result;
+	}
 	Array tasks;
 	constexpr std::string_view prefix = ir::async_protocol::DEBUG_LOCAL;
 	for (const auto &wait : vm::AsyncDebug(paused->vm).suspended()) {
@@ -258,6 +342,7 @@ Dictionary AS3Language::_debug_get_globals(int32_t, int32_t) {
 }
 
 String AS3Language::_debug_parse_stack_level_expression(int32_t p_level, const String &p_expr, int32_t, int32_t) {
+	if (auto *view = WorkerInspector::visible()) return view->value(p_level, p_expr);
 	const auto index = frame_at(p_level);
 	if (!index) return {};
 	const String expression = p_expr.strip_edges();

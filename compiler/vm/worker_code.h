@@ -18,11 +18,20 @@ public:
 	virtual Interpreter &machine() = 0;
 };
 
+// Installed only for an interpreted source-debug session. The host can inspect a parked worker
+// until its shutdown token changes or the debugger continues the request.
+class WorkerDebugger {
+public:
+	virtual ~WorkerDebugger() = default;
+	virtual void attach(Interpreter &, const std::atomic<bool> &p_shutdown, const uint64_t &p_request) = 0;
+};
+
 // A mailbox may finish an earlier message after its owner switches programs.
 struct WorkerImage {
 	std::shared_ptr<const ir::Module> module;
 	std::shared_ptr<const void> library;
 	std::shared_ptr<const std::vector<uint8_t>> packed{}; // Shared across browser ports for one edit.
+	std::shared_ptr<WorkerDebugger> debugger{};
 };
 
 struct WorkerCode {

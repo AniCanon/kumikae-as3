@@ -39,6 +39,7 @@ class PooledJobs {
 	Jobs &owner_;
 	WorkPool &pool_;
 	const ir::Module &module_;
+	std::shared_ptr<WorkerDebugger> debugger_;
 	uint32_t timeout_;
 	std::chrono::milliseconds slice_;
 	uint64_t order_ = 0;
@@ -58,7 +59,7 @@ class PooledJobs {
 	void pump(bool p_reap);
 
 public:
-	PooledJobs(Jobs &p_owner, WorkPool &p_pool, const ir::Module &p_module, uint32_t p_timeout);
+	PooledJobs(Jobs &p_owner, WorkPool &p_pool, const ir::Module &p_module, uint32_t p_timeout, std::shared_ptr<WorkerDebugger> p_debugger);
 	~PooledJobs();
 	void post(Object *p_task, WorkerBytes p_input);
 	void cancel(Object *p_task);

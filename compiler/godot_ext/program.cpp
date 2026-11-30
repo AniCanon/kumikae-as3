@@ -261,7 +261,8 @@ Project &Project::get() {
 	if (!program->native_) {
 		program->interpreter_ = new_interpreter(*program->module_, program->host_);
 	}
-	program->interpreter().set_worker_module({ program->module_, program->native_ ? program->native_->worker_library() : nullptr });
+	program->interpreter().set_worker_module({ program->module_, program->native_ ? program->native_->worker_library() : nullptr, {},
+			debug ? make_worker_debugger(*program->module_) : nullptr });
 	program->valid_ = program->interpreter().start();
 	publish_module(program->valid_ ? program->module_ : nullptr);
 #if !defined(KAS3_RUNTIME_ONLY)
@@ -297,6 +298,7 @@ void Project::collect_step() {
 	free_instances_freed_elsewhere();
 	free_detached();
 	if (program && program->valid_) {
+		poll_worker_debugger();
 		program->host().drain_signal_waits();
 		program->interpreter().drain_workers();
 		if (program->interpreter().has_scheduled_work()) program->interpreter().drain_tasks(Engine::get_singleton()->get_time_scale());
@@ -368,7 +370,7 @@ static bool move_onto(vm::Interpreter &p_running, const ir::Module &p_old, Godot
 	// vector of vectors needs two: the inner one is met only once the outer one has its class.)
 	for (;;) {
 		auto fresh = new_interpreter(*r_module, p_host);
-		fresh->set_worker_module({ r_module, {} });
+		fresh->set_worker_module({ r_module, {}, {}, source_debug_enabled() ? make_worker_debugger(*r_module) : nullptr });
 		std::string missing;
 		std::vector<uint8_t> lost;
 		{

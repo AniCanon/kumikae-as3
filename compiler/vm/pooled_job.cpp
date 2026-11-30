@@ -8,8 +8,8 @@
 
 namespace kas3::vm {
 
-PooledJobs::PooledJobs(Jobs &p_owner, WorkPool &p_pool, const ir::Module &p_module, uint32_t p_timeout) :
-		owner_(p_owner), pool_(p_pool), module_(p_module), timeout_(p_timeout), slice_(p_pool.slice()) {
+PooledJobs::PooledJobs(Jobs &p_owner, WorkPool &p_pool, const ir::Module &p_module, uint32_t p_timeout, std::shared_ptr<WorkerDebugger> p_debugger) :
+		owner_(p_owner), pool_(p_pool), module_(p_module), debugger_(std::move(p_debugger)), timeout_(p_timeout), slice_(p_pool.slice()) {
 	for (unsigned i = 0; i < pool_.capacity(); ++i) lanes_.emplace_back(*this);
 	vacant_ = lanes_.size();
 }
@@ -80,7 +80,11 @@ void PooledJobs::execute(void *p_context) {
 	const auto began = std::chrono::steady_clock::now();
 	while (auto *request = lane.current) {
 		if (!lane.stopped.load(std::memory_order_relaxed)) {
-			if (!lane.session) lane.session = std::make_unique<WorkerSession>(jobs.module_, ir::NONE, jobs.timeout_, &lane.stopped);
+			if (!lane.session) {
+				WorkerImage image;
+				image.debugger = jobs.debugger_;
+				lane.session = std::make_unique<WorkerSession>(jobs.module_, ir::NONE, jobs.timeout_, &lane.stopped, WorkerCode{}, std::move(image));
+			}
 			request->reply = lane.session->execute(1, request->input);
 		}
 		request->input = {};

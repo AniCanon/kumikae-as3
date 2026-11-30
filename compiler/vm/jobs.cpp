@@ -14,7 +14,7 @@ namespace vm {
 Jobs::Jobs(Interpreter &p_owner) : owner_(p_owner) {
 	auto *pool = owner_.host_.source.work_pool();
 	limit_ = pool ? pool->capacity() : worker_capacity();
-	if (pool && limit_) pooled_ = std::make_unique<PooledJobs>(*this, *pool, owner_.worker_module(), owner_.time_limit());
+	if (pool && limit_) pooled_ = std::make_unique<PooledJobs>(*this, *pool, owner_.worker_module(), owner_.time_limit(), owner_.worker_image_.debugger);
 }
 
 Jobs::~Jobs() {
@@ -82,7 +82,7 @@ void Jobs::send() {
 		auto lane = std::find_if(lanes_.begin(), lanes_.end(), [](const auto &each) { return !each.retiring && !each.task; });
 		if (lane == lanes_.end()) {
 			if (lanes_.size() >= limit_) return;
-			auto transport = open_worker_transport(owner_.worker_module(), ir::NONE, owner_.time_limit());
+			auto transport = open_worker_transport(owner_.worker_module(), ir::NONE, owner_.time_limit(), {}, owner_.worker_image_);
 			lanes_.push_back({ std::move(transport), nullptr });
 			lane = std::prev(lanes_.end());
 		}
