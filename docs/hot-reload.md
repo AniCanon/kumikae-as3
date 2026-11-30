@@ -123,7 +123,7 @@ listeners, timers and groups. If an edit changes a waiting function, its awaiter
 and the log names the old function. A sequence or stream whose producer changed ends. A pending
 stream read receives `Cancelled`. An unchanged producer keeps its current position.
 
-Reload cancels outstanding `Task.run` jobs. A persistent `Worker` keeps its handle, request IDs and FIFO
+An accepted source edit cancels outstanding `Task.run` jobs after validating live instances, statics, listeners and mailboxes. A rejected edit lets those jobs finish on their original code. A persistent `Worker` keeps its handle, request IDs and FIFO
 mailbox. Messages posted before the edit finish on the old handler. Between messages, the worker
 moves its live handler fields onto the edited class. The next request runs the new `onMessage`.
 A long-running handler can finish on its own thread while the game continues.

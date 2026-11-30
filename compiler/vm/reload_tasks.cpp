@@ -111,6 +111,20 @@ bool Reload::tasks() {
 	return missing_.empty();
 }
 
+void Reload::cancel_jobs() {
+	if (!from_.has_jobs()) return;
+	const size_t previous = from_.tasks_ ? from_.tasks_->cancellations_.size() : 0;
+	from_.cancel_jobs_for_reload(); // Interrupt and join only after validation succeeds.
+	if (!from_.tasks_) return;
+	const auto &cancelled = from_.tasks_->cancellations_;
+	for (size_t i = previous; i < cancelled.size(); ++i) {
+		// The old executor may have been the only owner of an abandoned job. Everything
+		// visible to a script or awaited by a task already has a counterpart.
+		auto moved = moved_.find(cancelled[i]);
+		if (moved != moved_.end()) to_.cancel_task(moved->second);
+	}
+}
+
 void Reload::commit_task_waits() {
 	commit_workers();
 	if (!from_.tasks_) return;
@@ -158,7 +172,7 @@ void Reload::commit_task_waits() {
 		for (const auto &[frame, saved] : failures->cleanups) {
 			auto moved = moved_.find(frame);
 			if (moved != moved_.end() && own_field(moved->second, STATUS).i == PENDING) {
-				to_.failure_records().cleanups.emplace(moved->second, saved);
+				to_.heap_.failure_records(to_.host_.output).cleanups.emplace(moved->second, saved);
 			}
 		}
 		for (const auto &[frame, cause] : failures->causes) {

@@ -375,8 +375,11 @@ static bool move_onto(vm::Interpreter &p_running, const ir::Module &p_old, Godot
 		std::vector<uint8_t> lost;
 		{
 			vm::Reload moving(p_running, *fresh);
-			if (instances_can_move(moving) && listeners_can_move(moving) && moving.tasks() && moving.missing().empty()) {
-				moving.globals(statics); // Their constants take the new first values; their variables keep theirs.
+			const bool ready = instances_can_move(moving) && listeners_can_move(moving) && moving.tasks();
+			if (ready) moving.globals();
+			if (ready && moving.missing().empty()) {
+				moving.cancel_jobs();
+				moving.update_constants(statics);
 				move_instances(p_running, moving);
 				move_listeners(p_running, moving, Project::generation() + 1);
 				moving.commit_task_waits();
@@ -463,7 +466,6 @@ bool Project::reload_with_errors(std::string *r_errors) {
 		}
 		return false;
 	}
-	program->interpreter().cancel_jobs_for_reload();
 	free_instances_freed_elsewhere(); // Before the instances are looked through: their objects are gone.
 	Moved moved;
 	std::unique_ptr<vm::Interpreter> fresh;

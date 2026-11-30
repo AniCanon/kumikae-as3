@@ -324,7 +324,7 @@ bool Interpreter::call_within(uint32_t p_function, const Slot *p_arguments, size
 	return ok;
 }
 
-bool Interpreter::call(uint32_t p_function, const Slot *p_arguments, size_t p_count, Slot *r_result) {
+bool Interpreter::call(uint32_t p_function, const Slot *p_arguments, size_t p_count, Slot *r_result, Object *p_resuming) {
 	const Slot outer_error = pending_;
 	const bool outer_failing = failing_;
 	std::string outer_trace = std::move(trace_);
@@ -362,8 +362,17 @@ bool Interpreter::call(uint32_t p_function, const Slot *p_arguments, size_t p_co
 	// has an error in a listener come out of the dispatch that ran it. Only the first: a later listener's
 	// error, with one already carried, is reported here, where it happened.
 	const bool carry = !ok && (depth > 0 || direct_ > 0) && failing_ && !outer_failing && !outer_stopped && !aside;
+	if (!ok && p_resuming) {
+		// Time limits and debugger stops bypass every AS3 handler, including the generated TaskFail.
+		// Preserve the error before restoring the outer invocation and wake this task's awaiters.
+		const Slot value = failing_ ? pending_ : cancelled_value();
+		AsyncFailure origin{ trace_, thrown_at_.function, thrown_at_.file, thrown_at_.line };
+		task_scheduler().settle(p_resuming, true, value, &origin);
+		if (!failing_) drop_any(value);
+	}
 	if (!ok && !carry) {
-		report();
+		if (p_resuming && failing_) drop_any(pending_); // The failed task owns the report.
+		else report();
 	}
 	if (carried_.held) {
 		report_carried(); // Carried inside this call and taken back by nothing: reported here, as it would have been.

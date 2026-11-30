@@ -331,7 +331,7 @@ private:
 	bool catch_error(size_t p_depth);
 	std::string error_text(); // The error on its way out, as its report begins.
 	bool run(size_t p_depth, Slot *r_result);
-	bool call(uint32_t p_function, const Slot *p_arguments, size_t p_count, Slot *r_result = nullptr);
+	bool call(uint32_t p_function, const Slot *p_arguments, size_t p_count, Slot *r_result = nullptr, Object *p_resuming = nullptr);
 	// A call made from inside running code that is not an instruction of its own (an element's
 	// toString() while a vector is put into words). If it fails the error is left on its way out, for
 	// the code that is running to carry on unwinding: it is not reported here, as call() reports one.
@@ -446,10 +446,6 @@ public:
 	void free_kept(Object *p_object) { drop_object(p_object); }
 	// The heap its values live on, for whatever else runs the program over them (native code's host).
 	Heap &heap() { return heap_; }
-	TaskFailures &failure_records() {
-		if (!heap_.task_failures) heap_.task_failures = std::make_unique<TaskFailures>(host_.output);
-		return *heap_.task_failures;
-	}
 	// And what its library still asks of the interpreter itself (vm/library.h, Unmoved).
 	Unmoved &unmoved() { return asked_; }
 	using Left = LeftError; // An error one of those left on its way out (vm/native_code.h).

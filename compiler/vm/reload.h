@@ -114,11 +114,16 @@ public:
 	Object *object(Object *p_old);
 	// Rebuild timer, task-group and awaiter queues before the new interpreter becomes active.
 	bool tasks();
+	// After every root is validated, interrupt the old jobs and queue cancellation on their live
+	// counterparts in the new scheduler. During validation their executors and queues stay intact.
+	void cancel_jobs();
 	void commit_task_waits();
 	// Static fields and package variables, by name. A class whose static fields had been given their
 	// values is not given them again; one of its fields that is new starts empty. Of the classes named
 	// (those whose static fields' first values changed: ir::static_changes), the constants take the new code's.
 	void globals(const std::vector<std::string> &p_changed = {});
+	// Run the edited initializers only after the host accepts every live root.
+	void update_constants(const std::vector<std::string> &p_changed);
 	// After globals() and after every object alive has been moved: the objects whose constructors would
 	// give them other values now are updated in place. Those are the objects of the classes named (whose
 	// code that runs once changed: ir::run_once_changes) and of the classes whose constructor chain reads a
