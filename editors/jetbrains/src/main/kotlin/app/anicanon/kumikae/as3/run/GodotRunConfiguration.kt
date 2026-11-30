@@ -77,6 +77,20 @@ class GodotRunConfiguration(project: Project, factory: ConfigurationFactory, nam
     fun folder(): Path? = options.projectFolder.trim().ifEmpty { project.basePath.orEmpty() }
         .takeIf { it.isNotEmpty() }?.let(Path::of)
 
+    fun debugCommandLine(): GeneralCommandLine {
+        val root = folder() ?: throw ExecutionException("The Godot project folder is missing.")
+        val engine = godot() ?: throw ExecutionException("Install Godot to debug the game.")
+        val native = PluginFiles.native() ?: throw ExecutionException("The Kumikae debugger is missing from the plugin.")
+        val tools = native.resolve("tools")
+        val scene = GodotLaunch.debugArguments(root, options.scene).getValue("scene").toString()
+        return GeneralCommandLine(
+            "python3", "-I", "-u", tools.resolve("mobile_debug_adapter.py").toString(),
+            "--project", root.toString(), "--godot", engine.toString(), "--",
+            "python3", "-I", "-u", tools.resolve("desktop_debug_launch.py").toString(),
+            root.toString(), native.toString(), engine.toString(), scene,
+        ).withWorkDirectory(root.toFile())
+    }
+
     override fun checkConfiguration() {
         if (godot() == null) throw RuntimeConfigurationError("Godot was not found. Set its path in this configuration.")
         if (options.debugPort.isNotBlank() && options.debugPort.toIntOrNull() !in 1..65535) {
