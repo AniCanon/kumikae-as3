@@ -201,11 +201,14 @@ The first measurement starts at worker construction and ends when Godot observes
 
 Frame gaps measure wall time between scene callbacks, including the callback after delivery.
 
-One headless Chrome run on an Apple M5 Pro gave **118.90 ms inline** and **141.80 ms on the worker**
-for median delivery. The median paired difference was **+20.55 ms**. The worst observed frame gap
-was **129.20 ms inline** and **17.90 ms on the worker**. These figures cover one warmed worker,
-one tile size and one machine with other processes running.
+On an Apple M5 Pro, Chrome 158.0.8127.37 running a Godot 4.7.2 release export produced the following timings. Each hosting mode used one fresh browser profile.
 
+| Hosting | First one-byte worker reply | Median tile delivery, inline / worker | Worst frame gap, inline / worker |
+|---|---:|---:|---:|
+| Ordinary | 50.20 ms | 107.10 / 133.40 ms | 108.60 / 17.60 ms |
+| Cross-origin-isolated | 47.52 ms | 108.85 / 133.30 ms | 117.03 / 17.66 ms |
+
+For this 1 MiB tile, the extra time to receive a worker result bought shorter gaps between frames. The median paired delivery differences were +26.25 ms and +24.18 ms respectively. Cold timings are single observations and include six Godot frame callbacks in each run.
 
 ## General async frame reuse
 
