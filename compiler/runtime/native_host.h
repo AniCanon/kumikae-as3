@@ -204,6 +204,7 @@ struct Host final : vm::NativeCode {
 	void clear_globals() override;
 	Slot *global(uint32_t p_index) override { return &globals[p_index]; }
 	bool statics_given(uint32_t p_class) const override { return p_class < class_used.size() && class_used[p_class]; }
+	void mark_statics_given(uint32_t p_class) override { class_used[p_class] = 1; }
 	Host(const Host &) = delete;
 	Host &operator=(const Host &) = delete;
 

@@ -304,7 +304,12 @@ void Project::collect_step() {
 		if (program->interpreter().has_scheduled_work()) program->interpreter().drain_tasks(Engine::get_singleton()->get_time_scale());
 		program->interpreter().collect_step(COLLECTOR_WORK);
 	}
-	play::poll();
+#if !defined(KAS3_RUNTIME_ONLY)
+	const bool ready = play::pending_reload() && program && program->valid_ && program->interpreter_ && !program->running() &&
+			!program->interpreter_->has_jobs() && !program->interpreter_->heap().iterators.pending();
+	const std::string library = play::poll(ready);
+	if (!library.empty() && !source_debug_enabled()) program->install_native_edit(library);
+#endif
 }
 
 void Project::watch() {
@@ -409,6 +414,41 @@ static bool move_onto(vm::Interpreter &p_running, const ir::Module &p_old, Godot
 		}
 	}
 }
+
+void Project::install_native_edit(const std::string &p_library) {
+	// The source edit is already live. Use its exact module and never execute package initializers,
+	// rerun a constructor or cancel a job to switch execution back to generated code.
+	free_instances_freed_elsewhere();
+	std::string why;
+	auto compiled = NativeProgram::load(p_library, *module_, host_, time_limit(), remembers(), &why);
+	if (compiled) {
+		auto &target = compiled->interpreter();
+		target.set_worker_module({ module_, compiled->worker_library() });
+		vm::Reload moving(*interpreter_, target);
+		if (instances_can_move(moving) && listeners_can_move(moving) && moving.tasks()) {
+			moving.globals();
+			if (moving.missing().empty()) {
+				move_instances(*interpreter_, moving);
+				move_listeners(*interpreter_, moving, generation() + 1);
+				moving.commit_task_waits();
+				interpreter_->superseded();
+				native_ = std::move(compiled);
+				loads_++;
+			}
+		}
+		if (compiled) {
+			why = !moving.worker_error().empty() ? moving.worker_error() : "could not move a live object " + moving.missing();
+			target.superseded();
+		}
+	}
+	if (!native_) {
+		UtilityFunctions::push_warning(String("ActionScript: the edited scripts continue on the interpreter: ") + String::utf8(why.c_str()));
+		return;
+	}
+	interpreter_.reset();
+	host_.release_unused();
+	UtilityFunctions::print("ActionScript: the edited scripts run as native code.");
+}
 #endif
 
 void Project::reload() {
@@ -500,12 +540,15 @@ bool Project::reload_with_errors(std::string *r_errors) {
 	String message = String("ActionScript: reloaded ") + String::num_int64((int64_t)count) + " scripts.";
 	if (was_native) {
 		message += NativeProgram::linked() ? " The interpreter runs the edits. Rebuild the app to run them as native code."
-										   : " They ran as native code, which is not reloaded in a running game: the interpreter runs them from here on, and "
-											 "the next run is native again.";
+										   : " They ran as native code. The interpreter runs the edits.";
 	}
 	UtilityFunctions::print(message);
 	say_moved(moved);
-	if (!source_debug_enabled()) play::build_ahead(program->module_);
+	if (play::builds() && !source_debug_enabled() && !NativeProgram::linked() && NativeProgram::path().empty()) {
+		play::build_ahead(program->module_);
+	} else {
+		play::forget_reload();
+	}
 	for (const auto &[name, why] : moved.in_place.left) {
 		if (std::find(left_since_start.begin(), left_since_start.end(), name) == left_since_start.end()) {
 			left_since_start.push_back(name);
@@ -527,8 +570,8 @@ void Project::restart_scene() {
 	restart.asked = true;
 	restart.classes = std::move(left_since_start);
 	left_since_start.clear();
-	if (program && program->valid_ && !program->native_) {
-		restart.kept = kept_outside(*program->interpreter_, *program->module_, restart.classes);
+	if (program && program->valid_) {
+		restart.kept = kept_outside(program->interpreter(), *program->module_, restart.classes);
 	}
 	kas3::restart_scene(restart);
 }
@@ -550,6 +593,7 @@ void Project::reload_now() {
 }
 
 void Project::unload() {
+	play::forget_reload();
 	stop_watching();
 	forget_restart();
 	publish_module(nullptr);

@@ -34,6 +34,8 @@ std::string write_sources(const ir::Module &p_module, const std::filesystem::pat
 std::string library_for(const ir::Module &p_module);
 // Request the native library for an accepted edit. A newer edit supersedes the pending result.
 void build_ahead(std::shared_ptr<const ir::Module> p_module);
+// Cheap frame check before inspecting jobs and iterator cleanup.
+bool pending_reload();
 // Advance background builds. When the caller can install native code, return the newest edited
 // program's complete library once. A busy caller leaves the result available for a later frame.
 std::string poll(bool p_ready = true);

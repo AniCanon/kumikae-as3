@@ -79,7 +79,7 @@ void WorkerSession::reload(WorkerImage p_image, uint32_t p_handler) {
 	const auto &module = *p_image.module;
 	State &old = *state_;
 	auto fresh = std::make_unique<State>(module, old.timeout, old.shutdown, std::move(p_image), old.engine);
-	fresh->handler_vm = fresh->machine();
+	fresh->handler_vm = fresh->machine(fresh->image.handler);
 	if (fresh->handler_vm && p_handler < module.classes.size()) {
 		fresh->method = fresh->handler_vm->find_method(p_handler, "onMessage");
 		if (fresh->method != ir::NONE) {

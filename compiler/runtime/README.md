@@ -115,7 +115,8 @@ constructor called, so a program library written with `kas3c cpp --remember` tel
   `c->remembers` is set. No other constructor does, and a library written without the option has no such
   call: its C++ is the same to the byte.
 - **The record is the interpreter's own,** in the same room after the object's fields. A reload onto the
-  interpreter reads it as it reads the records it made itself.
+  interpreter reads it as it reads the records it made itself. Installing a library for the same source
+  preserves these records so a subsequent constructor edit can still update the object.
 - **Recycled objects keep their room.** A class whose constructor takes only numbers and Booleans is still
   recycled. A class that takes text is freed by the heap, which gives the text up. When a block is made
   into a new object, `made_object()` empties the fields and the record's first slot, which says nothing is

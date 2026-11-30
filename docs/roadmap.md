@@ -52,7 +52,7 @@ state of the project changes.
   functions, with what Godot returns checked against its declared type.
 - When you call a member by name on an attached script, you can call a function returned by a public getter.
 - **`[Export]` and `[Signal]`,** including `[Export]` fields typed as your own `Node` and `Resource` script classes.
-- **Hot reload** that keeps state and updates live objects in place. See [Hot reload](hot-reload.md).
+- **Hot reload** keeps state and updates live objects in place. Desktop Play installs the latest edit's generated library in the running game once it is ready and outstanding jobs finish. See [Hot reload](hot-reload.md).
 - **Memory:** reference counting, with a cycle collector that runs in short steps each frame.
 - **Worker hot reload** keeps persistent handlers, queued requests and callbacks across compatible script edits. [Reload behavior](hot-reload.md#waiting-functions-and-workers)
 - **iOS:** a signed release game on an iPhone and a native Simulator build passed the typed mailbox,
@@ -102,19 +102,18 @@ state of the project changes.
 ## Next
 
 1. **Extend native Godot export to Windows and Linux.**
-2. **Hot reload for native code.**
-3. **Godot's larger values inline:** `Vector3`, `Color` and the rest in vectors, fields and parameters.
-4. **Concurrency performance.** Reduce the cost of tiny jobs and memory per waiting task. Measure cold worker startup and frame gaps under contention on more
+2. **Godot's larger values inline:** `Vector3`, `Color` and the rest in vectors, fields and parameters.
+3. **Concurrency performance.** Reduce the cost of tiny jobs and memory per waiting task. Measure cold worker startup and frame gaps under contention on more
    devices. The [release benchmarks](../compiler/tests/bench/concurrency/README.md) cover
    steady-state Web delivery and paired desktop C# workloads.
-5. **A restart action in the IDE,** to go with hot reload.
-6. **Debugger.** Desktop AS3 breakpoints and locals cover the game thread, persistent worker handlers and pooled jobs. Suspended-task inspection and stepping across
+4. **A restart action in the IDE,** to go with hot reload.
+5. **Debugger.** Desktop AS3 breakpoints and locals cover the game thread, persistent worker handlers and pooled jobs. Suspended-task inspection and stepping across
    `await` and `yield` are available in Godot. Android and iOS support opted-in interpreter
    debug exports. Worker failure stacks identify the owner’s submission site. Extend device coverage. [Source debugger](godot.md#debug-as3-on-desktop).
-7. **Windows and Linux Godot builds.** The standalone compiler, interpreter and generated native
+6. **Windows and Linux Godot builds.** The standalone compiler, interpreter and generated native
    programs have run on ARM64 Linux with glibc, including persistent workers, job dispatch and async
    interface calls. The Linux Godot build and Windows runtime still need verification.
-8. **Consoles.** Console support lives in a separate repository, because console SDKs are confidential.
+7. **Consoles.** Console support lives in a separate repository, because console SDKs are confidential.
 
 ## Later
 

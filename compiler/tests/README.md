@@ -126,6 +126,9 @@ every run shares the test project.
   Godot's macOS export templates, and skips itself without them.
 - **`play_godot.py`** tests the extension building a program library on Play: a project played twice,
   edited between runs, with the setting off, with no compiler, and with a compiler that fails.
+  `play_reload_race.py` finishes an older compilation after a newer edit. `native_edit.py` checks a live
+  return to generated code with an outstanding job, worker requests, a signal wait, static state, closures,
+  and a subsequent constructor edit in a real Godot game.
 - **`timeout.gd`** runs on the interpreter and from a native start: a script stuck in a loop is stopped.
 - **Reload and restart** run from an interpreted start and from a native start.
 

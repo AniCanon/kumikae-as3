@@ -1,0 +1,10 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://driver.gd" id="Driver"]
+[ext_resource type="Script" path="res://NativeEdit.as" id="Game"]
+
+[node name="NativeEdit" type="Node"]
+script = ExtResource("Driver")
+
+[node name="Game" type="Node" parent="."]
+script = ExtResource("Game")

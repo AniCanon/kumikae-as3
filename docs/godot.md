@@ -481,8 +481,9 @@ Your scripts run on the interpreter, which needs no build step, or as native cod
 [hot reload](hot-reload.md).
 
 - **When you press Play.** On macOS the extension builds a program library by itself. The first run after
-  an edit starts on the interpreter while the library builds in the background, and the next run is native.
-  Builds are cached under `.godot/kas3`. This needs Xcode's command line tools. If there's no C++ compiler
+  an edit made between runs uses the interpreter on a cache miss and builds a library for the next run.
+  An edit you save during Play takes effect on the interpreter. The running game switches to the latest
+  edit's native library between script calls after active jobs finish. Builds are cached under `.godot/kas3`. This needs Xcode's command line tools. If there's no C++ compiler
   or a build fails, Godot prints one warning and the interpreter runs the scripts. The project setting
   `actionscript/native/play` turns the build off. On other systems it's off unless you turn it on.
 - **By hand.** Build a program library with `kas3c cpp` and put it in the project's `bin` folder. See

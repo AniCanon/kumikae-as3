@@ -26,18 +26,19 @@ public:
 	virtual void attach(Interpreter &, const std::atomic<bool> &p_shutdown, const uint64_t &p_request) = 0;
 };
 
+struct WorkerCode {
+	using Open = std::unique_ptr<NativeJob> (*)(const void *, const ir::Module &, const Host &, uint32_t, const std::atomic<bool> *);
+	const void *program = nullptr;
+	Open open = nullptr;
+};
+
 // A mailbox may finish an earlier message after its owner switches programs.
 struct WorkerImage {
 	std::shared_ptr<const ir::Module> module;
 	std::shared_ptr<const void> library;
 	std::shared_ptr<const std::vector<uint8_t>> packed{}; // Shared across browser ports for one edit.
 	std::shared_ptr<WorkerDebugger> debugger{};
-};
-
-struct WorkerCode {
-	using Open = std::unique_ptr<NativeJob> (*)(const void *, const ir::Module &, const Host &, uint32_t, const std::atomic<bool> *);
-	const void *program = nullptr;
-	Open open = nullptr;
+	WorkerCode handler{}; // Eligible handler in the pinned library at this FIFO boundary.
 };
 
 } // namespace kas3::vm

@@ -187,10 +187,6 @@ With a program library loaded, everything else in this folder works as before. T
 interpreter over the same module, in which each function's body is native code. A call from Godot runs the
 generated function itself. See [runtime/README.md](../runtime/README.md).
 
-One thing doesn't work under native code yet:
-
-- **Hot reload of native code.** An edit moves the running game onto the interpreter, with its state.
-
 Objects created as native code are updated in place by the reloads that follow, as the interpreter's own
 are, when the library was written with `kas3c cpp --remember`. The library Play builds always is. In a debug
 build the host then remembers each object's constructor arguments
@@ -210,8 +206,12 @@ run, and off elsewhere.
   `libkas3_program_<key>`, the extension loads it. No compiler runs.
 - **A build.** Without that library, the game starts on the interpreter and says so. The scripts are
   written as C++ on a thread, and the compiler runs beside the game at a lower priority. When it ends, the
-  game says the next run is native. If the game closes first, the compiler keeps running, so the next run
-  finds the library.
+  next run can load the finished library. If the game closes first, the compiler can finish independently.
+- **An edit during Play.** Apply the source edit on the interpreter. Once its build is available and jobs
+  and iterator cleanup have drained, verify the library against the running module and move the live
+  state to its native host between calls. Each open worker receives an ordered handoff at the tail of
+  its mailbox. Only the newest accepted edit can install a library. A build or load failure leaves the
+  current source running. A source-debug session keeps the interpreter.
 - **No path to this repository.** The extension carries the backend and the runtime's headers
   (`tools/embed_runtime.py`). The library is always built for the runtime that loads it, wherever the
   extension is installed.
@@ -227,7 +227,7 @@ run, and off elsewhere.
 - **Nothing waits for the compiler.** `play_build` starts it and checks once a frame whether it has ended.
 - **Where nothing is built:** in the editor, in a game run from a pack (an export, the iOS Simulator), on
   a system other than macOS and Linux, and in a project with a library given by hand. The Linux path is
-  written and hasn't been built or run.
+  available with the setting enabled. Live replacement has been exercised in Godot on macOS.
 
 `play_cache.h` and `toolchain.h` include nothing from Godot, so `tests/test_play_cache.cpp` tests the rules
 with folders of its own. `tests/play_godot.py` plays a project in Godot: twice, edited between runs, with
@@ -302,7 +302,8 @@ build. [Launch and inspect a scene](../../docs/godot.md#debug-as3-on-desktop).
 
 A script reload carries open worker mailboxes to the new interpreter. Godot checks their handler and
 callbacks before committing the edit. A mailbox running generated code holds the loaded program
-library until its current handler finishes and the replacement interpreter takes over.
+library until earlier messages finish and the replacement executor takes over. When desktop Play
+installs the edited library, eligible handlers switch back to generated code at the next mailbox handoff.
 
 A mobile debug preset with the `kas3_source_debug` feature saves the same debug-library IR in
 `res://.kas3/debug.kas3`. Its dedicated mobile library is built with `KAS3_RUNTIME_ONLY=ON`

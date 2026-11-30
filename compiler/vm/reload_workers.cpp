@@ -48,7 +48,7 @@ bool same_wire_layout(const ir::Module &before, const ir::Module &after) {
 bool Reload::prepare_workers() {
 	if (!from_.has_open_mailboxes()) return true;
 	const auto &old = *from_.workers_;
-	const auto &before = from_.module_, &after = to_.module_;
+	const auto &before = from_.worker_module(), &after = to_.worker_module();
 	std::unordered_set<uint32_t> checked;
 	for (const auto &fn : after.functions) {
 		for (const auto &in : fn.code) if (in.op == ir::Op::WorkerOpen) checked.insert(in.b);
@@ -102,8 +102,15 @@ void Reload::commit_workers() {
 		while (next->transport) ++next; // Static initialization may also have opened a new mailbox.
 		next->transport = std::move(entry.transport);
 		next->submissions = std::move(entry.submissions);
-		if (!next->closed) next->transport->reload(image, next->handler);
-		else if (!entry.closed) next->transport->close();
+		if (!next->closed) {
+			if (to_.native_) {
+				const auto method = to_.find_method(next->handler, "onMessage");
+				image.handler = to_.native_->handler_code(*image.module, next->handler, method);
+			}
+			next->transport->reload(image, next->handler);
+		} else if (!entry.closed) {
+			next->transport->close();
+		}
 		old.release(entry);
 		++next;
 	}

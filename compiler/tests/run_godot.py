@@ -27,6 +27,7 @@ import test_macos_export
 import test_mobile_debug_export
 import test_web_export
 import debugger_godot
+import native_edit
 import native_godot
 import play_godot
 
@@ -1092,6 +1093,14 @@ test_web_export.check_export(godot)
 test_macos_export.check_export(godot, project, check)
 
 native = native_godot.Runner(godot, project, tests, os.path.abspath(sys.argv[2]) if len(sys.argv) > 2 else None, check, counted=True)
+if (sys.platform == "darwin" or sys.platform.startswith("linux")) and native.able("native live edit"):
+    with tempfile.TemporaryDirectory() as where:
+        fixture = native.project(where, os.path.join(tests, "godot_native_edit"))
+        try:
+            native_edit.check_native_edit(godot, fixture)
+        except (AssertionError, subprocess.TimeoutExpired) as error:
+            check("native live edit", False, str(error))
+
 with tempfile.TemporaryDirectory() as where:
     fixture = native.project(where, os.path.join(tests, "godot_pool"))
     libraries = [None]

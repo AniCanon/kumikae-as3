@@ -24,6 +24,7 @@ std::string library_for(const ir::Module &) {
 }
 
 void build_ahead(std::shared_ptr<const ir::Module>) {}
+bool pending_reload() { return false; }
 std::string poll(bool) { return {}; }
 void forget_reload() {}
 void finish() {}
@@ -397,6 +398,8 @@ std::string library_for(const ir::Module &p_module) {
 	}
 	return std::string();
 }
+
+bool pending_reload() { return reload.has_value(); }
 
 void forget_reload() {
 	reload.reset();

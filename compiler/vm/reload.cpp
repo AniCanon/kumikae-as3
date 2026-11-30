@@ -149,10 +149,11 @@ std::optional<uint32_t> Reload::callback_target(Object *p_old) const {
 		return std::nullopt;
 	}
 	const ir::Function &before = from_.module_.functions[old];
-	if (ambiguous_functions_.count(before.name)) {
+	if (&from_.worker_module() != &to_.worker_module() && ambiguous_functions_.count(before.name)) {
 		// Sibling anonymous expressions share their printed name. A source position alone can
 		// identify a different sibling after insertion. Require a matching body.
-		target = matching_closure(before);
+		if (old >= from_.worker_module().functions.size()) return std::nullopt;
+		target = matching_closure(from_.worker_module().functions[old]);
 		if (target == ir::NONE) {
 			return std::nullopt;
 		}
@@ -189,22 +190,23 @@ std::optional<uint32_t> Reload::callback_target(Object *p_old) const {
 }
 
 uint32_t Reload::matching_closure(const ir::Function &p_before) const {
-	if (p_before.file >= from_.module_.files.size() || p_before.code.empty() || p_before.code.front().op == ir::Op::Native) {
+	const auto &before = from_.worker_module(), &after = to_.worker_module();
+	if (p_before.file >= before.files.size() || p_before.code.empty() || p_before.code.front().op == ir::Op::Native) {
 		return ir::NONE;
 	}
-	const std::string body = ir::print(from_.module_, p_before);
-	const std::string &file = from_.module_.files[p_before.file];
+	const std::string body = ir::print(before, p_before);
+	const std::string &file = before.files[p_before.file];
 	uint32_t target = ir::NONE;
 	size_t matches = 0, old_matches = 0;
-	for (const ir::Function &prior : from_.module_.functions) {
-		if (prior.name == p_before.name && prior.file == p_before.file && ir::print(from_.module_, prior) == body) {
+	for (const ir::Function &prior : before.functions) {
+		if (prior.name == p_before.name && prior.file == p_before.file && ir::print(before, prior) == body) {
 			++old_matches;
 		}
 	}
-	for (uint32_t i = 0; i < to_.module_.functions.size(); ++i) {
-		const ir::Function &candidate = to_.module_.functions[i];
-		if (candidate.name == p_before.name && candidate.file < to_.module_.files.size() &&
-				to_.module_.files[candidate.file] == file && ir::print(to_.module_, candidate) == body) {
+	for (uint32_t i = 0; i < after.functions.size(); ++i) {
+		const ir::Function &candidate = after.functions[i];
+		if (candidate.name == p_before.name && candidate.file < after.files.size() &&
+				after.files[candidate.file] == file && ir::print(after, candidate) == body) {
 			++matches;
 			target = i;
 		}
@@ -389,14 +391,16 @@ void Reload::globals(const std::vector<std::string> &p_changed) {
 	for (size_t i = 0; i < fresh.globals.size() && i < to_.globals_.size(); i++) {
 		const auto found = held.find(fresh.globals[i].name);
 		if (found != held.end() && old.globals[found->second].kind == fresh.globals[i].kind) {
-			to_.drop(fresh.globals[i].kind, to_.globals_[i]);
-			to_.globals_[i] = carry_into(fresh.globals[i].kind, fresh.globals[i].klass, fresh.globals[i].engine_type, global_of(from_, found->second));
+			Slot &target = to_.native_ ? *to_.native_->global(static_cast<uint32_t>(i)) : to_.globals_[i];
+			to_.drop(fresh.globals[i].kind, target);
+			target = carry_into(fresh.globals[i].kind, fresh.globals[i].klass, fresh.globals[i].engine_type, global_of(from_, found->second));
 		}
 	}
 	for (size_t i = 0; i < old.classes.size() && i < from_.class_used_.size(); i++) {
 		const auto named = classes_.find(old.classes[i].name);
 		if (named != classes_.end() && named->second < to_.class_used_.size()) {
 			to_.class_used_[named->second] = used_in(from_, i);
+			if (to_.native_ && to_.class_used_[named->second]) to_.native_->mark_statics_given(named->second);
 		}
 	}
 	changed_statics_ = p_changed;
@@ -484,6 +488,8 @@ std::vector<uint8_t> Reload::reached(const Interpreter &p_program, const std::ve
 }
 
 uint32_t Reload::function(uint32_t p_old) const {
+	// Installing generated code for the very same immutable program also preserves anonymous sibling indices.
+	if (&from_.worker_module() == &to_.worker_module() && p_old < to_.worker_module().functions.size()) return p_old;
 	if (p_old >= from_.module_.functions.size()) {
 		return ir::NONE;
 	}
