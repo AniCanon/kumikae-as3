@@ -2,6 +2,8 @@
 // the hierarchy above it is known.
 #include "names.h"
 
+#include <algorithm>
+
 namespace kas3 {
 
 bool Compilation::hierarchy_broken(Symbol *p_class) const {

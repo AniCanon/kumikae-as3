@@ -101,7 +101,7 @@ private:
 	void finish();
 	Object *advance(); // The next object of all_ for the pass under way, or null at its end.
 	void stop_walking();
-	bool seen(const Object *p_object) const { return (p_object->gc_state >> 2) == epoch_; }
+	bool seen(const Object *p_object) const { return (static_cast<uint32_t>(p_object->gc_state) >> 2) == epoch_; }
 	uint32_t found(const Object *p_object) const { return seen(p_object) ? p_object->gc_state & 3 : COUNTED; }
 	void touch(Object *p_object);
 	bool ask(uint64_t p_node, EngineNode *r_edges);

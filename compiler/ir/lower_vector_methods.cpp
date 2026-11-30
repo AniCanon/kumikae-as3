@@ -69,17 +69,17 @@ uint32_t Vectors::vector_call(Call *p_call) {
 	const std::optional<uint32_t> klass = l_.vector_class(callee->object->type);
 	const bool array = klass && l_.module_.classes[*klass].array;
 	const LibraryMethod *row = library_method(callee->name, array ? ON_ARRAY : ON_VECTOR);
-	std::optional<VectorMethod> method = row && row->does == Does::VecCall ? std::optional<VectorMethod>(static_cast<VectorMethod>(row->which)) : std::nullopt;
 	const uint32_t count = p_call->arguments.count;
 	for (std::string_view loop : { "forEach", "map", "filter", "some", "every" }) {
 		if (klass && callee->name == loop) {
 			return vector_each(p_call);
 		}
 	}
-	if (!klass || !method || (callee->name == "toString" && count)) {
+	if (!klass || !row || row->does != Does::VecCall || (callee->name == "toString" && count)) {
 		l_.refuse(callee->name_offset, "calling '" + std::string(callee->name) + "' on a Vector");
 		return l_.default_value(Kind::Obj, position);
 	}
+	VectorMethod method = static_cast<VectorMethod>(row->which);
 	const Kind element = l_.module_.classes[*klass].element;
 	auto [fixed, left_out, rest, result] = vector_shape(*row, element);
 	bool fits = rest || count <= fixed.size();
@@ -90,7 +90,7 @@ uint32_t Vectors::vector_call(Call *p_call) {
 		l_.refuse(callee->name_offset, "this call of '" + std::string(callee->name) + "' on a Vector");
 		return l_.default_value(Kind::Obj, position);
 	}
-	if ((*method == VectorMethod::IndexOf || *method == VectorMethod::LastIndexOf) && count > 0) {
+	if ((method == VectorMethod::IndexOf || method == VectorMethod::LastIndexOf) && count > 0) {
 		if (const std::optional<uint32_t> none = never_found(p_call, element)) {
 			return *none;
 		}
@@ -98,7 +98,7 @@ uint32_t Vectors::vector_call(Call *p_call) {
 		// other looks for the value as it is: one whose type is not known until it runs is handed over
 		// untyped, and one of the elements' own kind as that.
 		if (l_.natural(p_call->arguments[0]) == Kind::Any) {
-			method = search_untyped(*method, element);
+			method = search_untyped(method, element);
 		} else {
 			fixed[0] = element;
 		}
@@ -109,7 +109,7 @@ uint32_t Vectors::vector_call(Call *p_call) {
 		Expr *later = Lowerer::writer(p_call->arguments, i + 1, count);
 		// concat takes vectors of this very type: one of another, or an Array, is found out as it runs
 		// (AS3's TypeError #1034, as avmplus's castToThisType gives).
-		const bool checked = *method == VectorMethod::Concat && !array && p_call->arguments[i]->type != callee->object->type;
+		const bool checked = method == VectorMethod::Concat && !array && p_call->arguments[i]->type != callee->object->type;
 		// What is stored into a Vector.<Object>, or looked for in one, is an Object's value: undefined is null.
 		const Takes takes = i < fixed.size() ? row->fixed[i].kind : row->rest;
 		const Kind kind = i < fixed.size() ? fixed[i] : *rest;
@@ -132,7 +132,7 @@ uint32_t Vectors::vector_call(Call *p_call) {
 	}
 	// What pop(), shift() and removeAt() give is an element: one of Godot's says which type it is.
 	const uint32_t out = result == Kind::Void ? NONE : l_.engine_reg(result, callee->object->type->element);
-	l_.emit(Op::VecCall, position, out, static_cast<uint32_t>(*method), l_.arguments(std::move(list)));
+	l_.emit(Op::VecCall, position, out, static_cast<uint32_t>(method), l_.arguments(std::move(list)));
 	return out == NONE ? 0 : out;
 }
 

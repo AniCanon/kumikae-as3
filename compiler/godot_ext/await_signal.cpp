@@ -73,7 +73,7 @@ bool connect(vm::Interpreter &p_vm, vm::Object *p_recipient, void *p_signal, boo
 	wait->frame_field = p_field;
 	auto signal = static_cast<godot::Signal>(*value);
 	if (!watch_source(wait, signal)) return false;
-	if (signal.connect(listener(wait, true), p_stream ? 0 : godot::Object::CONNECT_ONE_SHOT) != godot::OK) {
+	if (signal.connect(listener(wait, true), p_stream ? godot::Object::ConnectFlags{} : godot::Object::CONNECT_ONE_SHOT) != godot::OK) {
 		unwatch_source(wait);
 		return false;
 	}

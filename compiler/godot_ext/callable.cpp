@@ -112,7 +112,7 @@ bool BoundMethod::less(const CallableCustom *p_a, const CallableCustom *p_b) {
 }
 
 uint32_t BoundMethod::hash() const {
-	uint64_t mixed = (uint64_t)(uintptr_t)key_object_ * 0x9E3779B97F4A7C15ull ^ (key_program_ * 0xC2B2AE3D27D4EB4Full) + key_function_;
+	uint64_t mixed = (uint64_t)(uintptr_t)key_object_ * 0x9E3779B97F4A7C15ull ^ (key_program_ * 0xC2B2AE3D27D4EB4Full + key_function_);
 	return (uint32_t)(mixed ^ (mixed >> 32));
 }
 

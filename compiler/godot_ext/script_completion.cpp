@@ -202,7 +202,7 @@ CompletionRange editor_word(std::string_view p_source, uint32_t p_caret) {
 	return word;
 }
 
-std::optional<String> word_edit_text(const Completion &p_item, const std::optional<CompletionRange> &p_word,
+std::optional<String> word_edit_text(const Completion &p_item, const CompletionRange *p_word,
 		std::string_view p_source) {
 	if (!p_word) return std::nullopt;
 	const auto &edit = *p_item.edit;
@@ -221,7 +221,7 @@ std::optional<String> word_edit_text(const Completion &p_item, const std::option
 	return text;
 }
 
-Array editor_options(const CompletionResult &p_result, const std::optional<CompletionRange> &p_word, std::string_view p_source) {
+Array editor_options(const CompletionResult &p_result, const CompletionRange *p_word, std::string_view p_source) {
 	Array options;
 	for (const Completion &item : p_result.items) {
 		if (item.additional_edit) continue;
@@ -276,8 +276,8 @@ Dictionary AS3Language::_complete_code(const String &p_code, const String &p_pat
 	const auto buffers = open_buffers(p_path, std::move(text));
 	const auto path = utf8(p_path);
 	const auto &source = buffers.files.at(path);
-	const auto word = buffers.single_caret ? std::optional{ editor_word(source, offset) } : std::nullopt;
-	const Array options = editor_options(editor_completion().complete(path, buffers.files, offset), word, source);
+	const CompletionRange word = buffers.single_caret ? editor_word(source, offset) : CompletionRange{};
+	const Array options = editor_options(editor_completion().complete(path, buffers.files, offset), buffers.single_caret ? &word : nullptr, source);
 	Dictionary result;
 	result["options"] = options;
 	result["force"] = false;

@@ -183,7 +183,9 @@ static bool add_listener(Signal &p_signal, const Callable &p_callable, bool p_co
 	}
 	if (!p_connected) {
 		bool deferred = p_count >= 2 && p_arguments[1].kind == ir::Kind::Bool && p_arguments[1].slot.b;
-		int64_t flags = (deferred ? Object::CONNECT_DEFERRED : 0) | (p_verb == "@addOnce" ? Object::CONNECT_ONE_SHOT : 0);
+		int64_t flags = 0;
+		if (deferred) flags |= Object::CONNECT_DEFERRED;
+		if (p_verb == "@addOnce") flags |= Object::CONNECT_ONE_SHOT;
 		if (p_signal.connect(p_callable, flags) != OK) {
 			*r_error = "Godot could not add the listener";
 			return false;

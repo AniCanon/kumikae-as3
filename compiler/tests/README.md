@@ -135,6 +135,12 @@ every run shares the test project.
 
 Every other run turns the Play build off with `KAS3_NATIVE_PLAY=0`.
 
+On headless ARM64 Linux, the native-edit and out-of-order build fixtures passed with Debian GCC 12.2
+and the official Godot 4.7.2 debug export template. To run a loose project with that template,
+place the executable beside `project.godot` and start it there. The fixtures use the
+`kas3_godot_counts` extension to verify generated code ran. Godot’s terminal debugger also stopped and stepped
+inside a mailbox handler’s `onMessage` method and a function submitted to `Task.run`.
+
 ### The first editor scan
 
 The first time Godot's editor scans a project that has an extension, and is told to quit at once
