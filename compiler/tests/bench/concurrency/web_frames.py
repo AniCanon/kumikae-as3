@@ -11,7 +11,11 @@ sys.path.insert(0, str(HERE.parents[1]))
 from test_web_worker_browser import browser_report, export
 
 
-def report(rows):
+def report(result):
+    latency, gap, frames, checksum = result["cold"]
+    assert checksum == 65537 and latency > 0 and gap > 0 and frames > 0
+    print(f"Cold first one-byte reply {latency / 1000:.2f} ms, worst frame gap {gap / 1000:.2f} ms, {frames} frames")
+    rows = result["pairs"]
     checksums = [1557658620, 3910096382]
     assert len(rows) == 32
     for i, (index, worker, elapsed, gap, checksum) in enumerate(rows):
@@ -31,6 +35,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--godot", default="godot")
     parser.add_argument("--chrome", required=True)
+    parser.add_argument("--isolated", action="store_true", help="Serve the export with COOP and COEP headers.")
     parser.add_argument("side_module", type=Path)
     parser.add_argument("worker_js", type=Path)
     args = parser.parse_args()
@@ -40,6 +45,6 @@ if __name__ == "__main__":
         destination.mkdir()
         export(args.godot, root / "game", destination, args.side_module, args.worker_js,
                scripts=sorted((HERE / "web").iterdir()), scene="frames.tscn")
-        line = browser_report(args.chrome, destination, root / "profile", "TERRAIN_RESULT ")
+        line = browser_report(args.chrome, destination, root / "profile", "TERRAIN_RESULT ", isolated=args.isolated)
         print(line)
         report(json.loads(line.split("TERRAIN_RESULT ", 1)[1]))

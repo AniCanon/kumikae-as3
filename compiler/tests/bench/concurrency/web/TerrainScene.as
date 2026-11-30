@@ -13,9 +13,9 @@ package {
 			thread = new Worker.<TerrainRequest,Vector.<byte>>(Terrain, reply, failed);
 		}
 
-		public function submit(seed:uint, worker:Boolean):void {
+		public function submit(seed:uint, worker:Boolean, side:int = 1024):void {
 			resultReady = false;
-			var message:TerrainRequest = new TerrainRequest(seed, 1024);
+			var message:TerrainRequest = new TerrainRequest(seed, side);
 			if (worker) {
 				thread.post(message);
 			} else {

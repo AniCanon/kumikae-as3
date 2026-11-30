@@ -197,6 +197,8 @@ The release export uses the regular typed Worker API on a single-threaded Godot 
 The same AS3 handler generates a 1 MiB terrain tile inline and on one persistent browser worker.
 Four warmup pairs precede twelve measured pairs in alternating order. Both paths verify every
 output byte with an Adler-32 checksum after timing. Delivery ends when the scene sees the result.
+The first measurement starts at worker construction and ends when Godot observes a one-byte reply. It reports elapsed time, the longest gap between scene callbacks and the number of callbacks observed. This separates first use from the terrain runs below. Add `--isolated` to the benchmark command to measure a cross-origin-isolated page. Each invocation uses a fresh browser profile.
+
 Frame gaps measure wall time between scene callbacks, including the callback after delivery.
 
 One headless Chrome run on an Apple M5 Pro gave **118.90 ms inline** and **141.80 ms on the worker**
