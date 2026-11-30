@@ -48,7 +48,7 @@ replies in order. Eligible handlers use generated code. Godot prints
 `ActionScript: the edited scripts run as native code.` once the owner has switched.
 A failed build or unusable library leaves the edit running on the interpreter.
 
-Desktop Play builds by default on macOS and supports an opt-in Linux toolchain. A source-debug session
+Desktop Play builds by default on macOS. On ARM64 Linux, enable `actionscript/native/play` or set `KAS3_NATIVE_PLAY=1`. GCC 12.2 and headless Godot 4.7.2 passed the native reload and worker debugger checks. A source-debug session
 uses the interpreter. Packed exports and projects using a manually supplied program library need
 another build to run edited source as native code. [Native Play settings](godot.md#native-code)
 

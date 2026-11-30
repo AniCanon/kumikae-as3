@@ -181,7 +181,7 @@ Give the same files the extension reads, in sorted order: every `.as` file excep
 name starts with a dot, folders marked with `.gdignore`, and the project's test folders. Both must compile the same module. Leave
 `--remember` out for a library you ship.
 
-The flags for Linux are in `play_cache.h`. Neither Linux nor Windows has been built or run.
+The flags for Linux are in `play_cache.h`. Debian GCC 12.2 built both the extension and the generated program library for headless Godot 4.7.2 on ARM64 Linux.
 
 With a program library loaded, everything else in this folder works as before. The runtime's host keeps an
 interpreter over the same module, in which each function's body is native code. A call from Godot runs the
@@ -227,7 +227,7 @@ run, and off elsewhere.
 - **Nothing waits for the compiler.** `play_build` starts it and checks once a frame whether it has ended.
 - **Where nothing is built:** in the editor, in a game run from a pack (an export, the iOS Simulator), on
   a system other than macOS and Linux, and in a project with a library given by hand. The Linux path is
-  available with the setting enabled. Live replacement has been exercised in Godot on macOS.
+  available with the setting enabled. Live replacement has been exercised in Godot on macOS and headless ARM64 Linux.
 
 `play_cache.h` and `toolchain.h` include nothing from Godot, so `tests/test_play_cache.cpp` tests the rules
 with folders of its own. `tests/play_godot.py` plays a project in Godot: twice, edited between runs, with
