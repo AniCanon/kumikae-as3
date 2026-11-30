@@ -371,6 +371,18 @@ check("a worker returns a private CPU image to the scene", run.returncode == 0 a
       "WORKER_IMAGE ok" in output, output[-1800:])
 
 
+with tempfile.TemporaryDirectory() as folder:
+    mesh_path = os.path.join(folder, "triangle.tres")
+    run = subprocess.run([godot, "--headless", "--path", project, "--quit-after", "600",
+                          "res://worker_mesh.tscn", "--", mesh_path], capture_output=True, text=True, timeout=30)
+    saved = ""
+    if os.path.isfile(mesh_path):
+        with open(mesh_path, encoding="utf-8") as mesh:
+            saved = mesh.read()
+    check("worker geometry creates and saves a mesh on its owner", run.returncode == 0 and
+          "WORKER_MESH saved true" in run.stdout and 'type="ArrayMesh"' in saved, run.stdout + run.stderr)
+
+
 # A persistent worker delivers replies in the language frame, including after an earlier message threw.
 run = subprocess.run([godot, "--headless", "--path", project, "--max-fps", "120", "res://worker_mailbox.tscn"],
                      capture_output=True, text=True, timeout=30)

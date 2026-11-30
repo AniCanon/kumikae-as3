@@ -77,6 +77,20 @@ and `AtomicInt` from `kumikae.concurrent`. Godot types such as `Image` and `Colo
 An `async` method begins on the caller’s thread. Move expensive calculations into a job or a worker
 handler to keep the game responsive. [Waiting, streams and cancellation](language.md#async-functions-and-streams).
 
+### Build geometry in a job
+
+Generate the packed vertices in a static worker function. A game script can await that job and use the result with Godot’s rendering and resource APIs on the main thread. The [runnable triangle example](../compiler/tests/godot_project/WorkerMesh.as) also checks the surface length and saves the mesh to disk.
+
+```as3
+var vertices:PackedVector3Array = await Task.run(buildTriangle);
+var arrays:GodotArray = new GodotArray();
+arrays.resize(Mesh.ARRAY_MAX);
+arrays[Mesh.ARRAY_VERTEX] = vertices;
+var mesh:ArrayMesh = new ArrayMesh();
+mesh.addSurfaceFromArrays(Mesh.PRIMITIVE_TRIANGLES, arrays);
+var result:int = ResourceSaver.save(mesh, path);
+```
+
 ### Keep a worker alive
 
 A `Worker.<Input,Output>` constructs one handler in a private execution context. Declare an

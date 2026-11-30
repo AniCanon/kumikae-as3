@@ -270,7 +270,8 @@ The pathfinding methods in `core/math/a_star.cpp` operate on a worker-created gr
 
 `ResourceSaver` can run custom saver or editor filesystem callbacks, and `ArrayMesh` construction and
 surface changes call the rendering server. Those operations stay on the owning thread. Pass packed
-vertex and index arrays back to the caller when building a mesh.
+vertex and index arrays back to the caller when building a mesh. The [triangle example](../tests/godot_project/WorkerMesh.as)
+builds its vertices in a job, awaits them on the owner and saves the resulting mesh as a Godot resource.
 
 ### Godot's worker pool
 
