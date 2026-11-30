@@ -145,6 +145,7 @@ Godot's Web export. The extension itself is ~841 KiB raw / ~266 KiB Brotli. Pass
 `bin/web/libkas3_godot_compiler.wasm` with the in-browser compiler and the `web_reload` hot-reload C API
 (`kas3_web_reload`, `kas3_web_last_error`, `kas3_web_reset_sources`). Select that binary with
 `web.wasm32 = "res://bin/web/libkas3_godot_compiler.wasm"` in the project descriptor.
+[Calling the Web reload API](../../docs/hot-reload.md#editing-a-running-web-export)
 
 Export a project with Godot 4.7's **Web** preset with `variant/extensions_support=true` and
 `variant/thread_support=false`; scripts run on the interpreter in the browser without requiring

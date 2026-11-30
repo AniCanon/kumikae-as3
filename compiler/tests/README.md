@@ -361,7 +361,18 @@ Linux it exercises aligned upper-half heap addresses for all five pointer kinds,
 `test_worker_reload` covers owner rollback, multiple queued edits, handler recovery and request IDs.
 `test_worker_reload_values` keeps an old handler executing while the owner reloads, then verifies cyclic
 DTOs, moved fields and the shared atomic cell. The Godot runner edits a temporary copy of
-`godot_worker_reload` while a worker has outstanding replies.
+`godot_worker_reload` while a worker has outstanding replies. To run that scene in an exported Web game,
+build the desktop and compiler-enabled Web extensions, then run:
+
+```sh
+python3 compiler/tests/test_web_game_reload.py --chrome "<Chrome executable>" \
+  compiler/tests/godot_project/bin/web/libkas3_godot_compiler.wasm \
+  compiler/build-web-compiler/kas3_worker.js
+```
+
+The stock release template runs on ordinary and cross-origin-isolated pages. Pass `--debug` for
+the debug template. The test edits the handler through `kas3_web_reload`, checks a rejected edit's
+diagnostic, and verifies delivery of the earlier replies, retained handler state and request IDs.
 
 ### Mobile source debugger
 

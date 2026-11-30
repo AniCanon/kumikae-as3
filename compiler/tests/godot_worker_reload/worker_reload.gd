@@ -8,13 +8,17 @@ func _ready() -> void:
 	probe.open()
 	var ids := [probe.send(2), probe.send(-1)]
 	var edited := original.replace("v1/", "v2/").replace("n * 1", "n * 3")
-	var writer := FileAccess.open(file, FileAccess.WRITE)
-	writer.store_string(edited)
-	writer.close()
-	for index in Engine.get_script_language_count():
-		var language := Engine.get_script_language(index)
-		if language is AS3Language:
-			language.reload_scripts()
+	if OS.has_feature("web"):
+		if !JavaScriptBridge.get_interface("workerReload").replaceSource(file, edited):
+			return
+	else:
+		var writer := FileAccess.open(file, FileAccess.WRITE)
+		writer.store_string(edited)
+		writer.close()
+		for index in Engine.get_script_language_count():
+			var language := Engine.get_script_language(index)
+			if language is AS3Language:
+				language.reload_scripts()
 	ids.append(probe.send(3))
 	probe.close()
 	var expires := Time.get_ticks_msec() + 5000

@@ -13,7 +13,8 @@ import threading
 from test_web_export import check_process
 
 
-def export(godot, project, destination, side_module, worker_js, debug=False, scripts=None, scene="worker_mailbox.tscn"):
+def export(godot, project, destination, side_module, worker_js, debug=False, scripts=None, scene="worker_mailbox.tscn",
+           web_library="libkas3_godot.wasm"):
     fixture = Path(__file__).parent / "godot_project"
     (project / ".godot").mkdir(parents=True)
     (project / ".godot/extension_list.cfg").write_text("res://kas3.gdextension\n")
@@ -25,7 +26,10 @@ def export(godot, project, destination, side_module, worker_js, debug=False, scr
     for path in (fixture / "bin").iterdir():
         if path.is_file():
             shutil.copy2(path, project / "bin")
-    shutil.copy2(side_module, project / "bin/web/libkas3_godot.wasm")
+    if web_library != "libkas3_godot.wasm":
+        descriptor = project / "kas3.gdextension"
+        descriptor.write_text(descriptor.read_text().replace("bin/web/libkas3_godot.wasm", "bin/web/" + web_library))
+    shutil.copy2(side_module, project / "bin/web" / web_library)
     shutil.copy2(worker_js, project / "bin/web/kas3_worker.js")
     (project / "project.godot").write_text(
         f'config_version=5\n[application]\nconfig/name="Worker test"\nrun/main_scene="res://{scene}"\n'

@@ -138,6 +138,20 @@ reaches a removed class, each new request receives an error callback naming that
 keeps its last usable state so a later edit that restores the class can resume processing. On Web,
 hot reload requires the build that includes the compiler.
 
+### Editing a running Web export
+
+Build the Web extension with `compiler/tests/build_web.sh --compiler <godot-cpp>` and select
+`res://bin/web/libkas3_godot_compiler.wasm` for `web.wasm32` in the project's `.gdextension` file.
+After the game starts, its page can call `kas3_web_reload(path, source)` with the exported script's
+`res://` path and its replacement AS3 source. Both arguments are pointers to null-terminated UTF-8
+strings in the game's Wasm memory. The call returns 1 for an accepted edit. On failure it returns
+0 and `kas3_web_last_error()` gives a pointer to the diagnostic. The previous program and live
+workers continue. `kas3_web_reset_sources()` restores the sources packed with the game.
+
+In Godot 4.7's stock HTML shell, find the extension in `engine.rtenv.LDSO.loadedLibsByName` and call
+its `exports.kas3_web_reload`. Allocate and free the two strings using the same runtime. The browser
+test includes a complete JavaScript caller. [Web source reload example](../compiler/tests/test_web_game_reload.py)
+
 ## Limits
 
 - **Native code isn't reloaded yet.** Hot reload is a feature of the interpreter. If you edit a script
