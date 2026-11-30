@@ -83,7 +83,7 @@ A typed loop variable uses the same checked conversion as an assignment when a c
   The function table identifies these forwarders by index when you compare function values. Binary
   format version 1 permits an empty local table. The reader accepts older version-1 modules and
   recognizes an unflagged forwarder by its synthetic receiver or, with locals stripped, by its
-  receiver load and matching engine call. It rejects an unsupported format version.
+  receiver load and matching engine call. Packs produced for source debugging can use version 2, which also records writable locals, const declarations and the declared classes of object variables. Release packs continue to use version 1. The reader accepts both versions.
 - **Godot by name table.** An instruction that asks something of Godot names it by an index into
   `Module::engine_names`, never by text. Each entry is a copy of one line of the generated name table, so a
   back end finds Godot's method, property or operator once.

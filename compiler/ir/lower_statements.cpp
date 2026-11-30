@@ -79,7 +79,8 @@ void Statements::declare_locals(Node *p_body) {
 				}
 				const uint32_t local = l_.reg(clause.type ? l_.written_kind(clause.type, clause.offset, Kind::Any) : Kind::Any);
 				l_.locals_[clause.symbol] = local;
-				l_.fn().locals.push_back({ std::string(clause.name), local });
+				const uint32_t klass = l_.debugging_ && l_.kind_at(local) == Kind::Obj ? l_.declared_class(clause.type) : NONE;
+				l_.fn().locals.push_back({ std::string(clause.name), local, l_.debugging_ ? Local::Writable : Local::Unknown, klass });
 			}
 			return true;
 		}
@@ -99,7 +100,9 @@ void Statements::declare_locals(Node *p_body) {
 			}
 			uint32_t local = l_.engine_reg(kind, type);
 			l_.locals_[declarator.symbol] = local;
-			l_.fn().locals.push_back({ std::string(declarator.name), local });
+			const auto access = l_.debugging_ ? (static_cast<VarDecl *>(p_node)->is_const ? Local::Constant : Local::Writable) : Local::Unknown;
+			const uint32_t klass = l_.debugging_ && kind == Kind::Obj ? l_.declared_class(declarator.type) : NONE;
+			l_.fn().locals.push_back({ std::string(declarator.name), local, access, klass, l_.debugging_ && l_.starts_null_type(kind, type) });
 			// A Number starts as NaN. The rest start as zero, which is what a fresh register holds.
 			if (is_floating(kind)) {
 				l_.emit(Op::ConstF64, declarator.offset, local, l_.number(std::numeric_limits<double>::quiet_NaN()));

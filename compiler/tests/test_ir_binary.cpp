@@ -122,6 +122,33 @@ static void test_round_trip_program_and_execution() {
 	CHECK_EQ(run_program(decoded), std::string("9 true\n255\n16777216 16777217\nhi as3:2 60 boom\ndone\n"));
 }
 
+static void test_debug_local_metadata() {
+	Compilation compilation;
+	compilation.add("Main.as", "package { public class Main { public function run(arg:Main):void { const fixed:int = 2; var other:Main = arg; trace(fixed, other); } } }");
+	compilation.check();
+	ir::Module debug, release, read;
+	CHECK(ir::lower(compilation, &debug, ir::LowerMode::DebugLibrary));
+	CHECK(ir::lower(compilation, &release, ir::LowerMode::Library));
+	const auto bytes = ir::write_binary(debug);
+	CHECK(!ir::read_binary(bytes.data(), bytes.size(), &read));
+	unsigned verified = 0;
+	for (const auto &fn : read.functions) {
+		if (fn.name != "Main/run") continue;
+		for (const auto &local : fn.locals) {
+			if (local.name == "fixed") { CHECK(local.access == ir::Local::Constant); ++verified; }
+			if (local.name == "arg" || local.name == "other") {
+				CHECK(local.access == ir::Local::Writable && local.klass == fn.owner);
+				++verified;
+			}
+		}
+	}
+	CHECK_EQ(verified, 3u);
+	const auto legacy = ir::write_binary(release);
+	CHECK_EQ(legacy[4], 1u);
+	CHECK(!ir::read_binary(legacy.data(), legacy.size(), &read));
+	for (const auto &fn : read.functions) for (const auto &local : fn.locals) CHECK(local.access == ir::Local::Unknown);
+}
+
 static void test_native_fingerprint_tracks_sdk_constant_use() {
 	// Moving only the constant keeps every opcode and source line the same. A native image still
 	// belongs to the source map from which it was generated.
@@ -347,6 +374,7 @@ static void test_rejects_invalid_references() {
 
 int main() {
 	test_round_trip_program_and_execution();
+	test_debug_local_metadata();
 	test_round_trip_godot_script_metadata();
 	test_native_fingerprint_tracks_sdk_constant_use();
 	test_rejects_corrupt_or_truncated_modules();

@@ -64,7 +64,10 @@ void Bodies::parameters(FunctionDecl *p_function) {
 			if (parameter.symbol) {
 				l_.locals_[parameter.symbol] = local;
 			}
-			l_.fn().locals.push_back({ std::string(parameter.name), local });
+			const auto &classes = l_.fn().parameter_classes;
+			const uint32_t klass = l_.debugging_ && local < classes.size() ? classes[local] : NONE;
+			l_.fn().locals.push_back({ std::string(parameter.name), local, l_.debugging_ ? Local::Writable : Local::Unknown, klass,
+					l_.debugging_ && l_.starts_null_type(kind, l_.compilation_.type_of(parameter.type)) });
 		}
 	}
 	l_.fn().parameters = (uint32_t)l_.fn().registers.size();

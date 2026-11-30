@@ -234,7 +234,7 @@ bool function_valid(const Module &p_module, const Function &p_fn) {
 		}
 	}
 	for (const Local &local : p_fn.locals) {
-		if (local.reg >= p_fn.registers.size()) {
+		if (local.reg >= p_fn.registers.size() || (local.klass != NONE && (local.klass >= p_module.classes.size() || p_fn.registers[local.reg] != Kind::Obj))) {
 			return false;
 		}
 	}

@@ -446,27 +446,23 @@ bool Interpreter::use_class_now(uint32_t p_class) {
 	return true;
 }
 
-static std::optional<uint32_t> named_register(const Function &p_function, std::string_view p_name) {
-	for (const auto &local : p_function.locals) {
-		if (local.name == p_name && local.reg < p_function.registers.size()) return local.reg;
-	}
-	return {};
-}
-
 bool Interpreter::local_at(size_t p_frame, std::string_view p_name, Slot *r_value, Kind *r_kind) const {
 	if (p_frame >= frames_.size()) return false;
-	const auto reg = named_register(function_at(p_frame), p_name);
-	if (!reg) return false;
-	*r_value = stack_[frames_[p_frame].base + *reg];
-	*r_kind = function_at(p_frame).registers[*reg];
+	const auto &fn = function_at(p_frame);
+	const auto *var = fn.local(p_name);
+	if (!var) return false;
+	*r_value = stack_[frames_[p_frame].base + var->reg];
+	*r_kind = fn.registers[var->reg];
 	return true;
 }
 
 bool Interpreter::set_local_at(size_t p_frame, std::string_view p_name, Kind p_kind, Slot p_value) {
 	if (p_frame >= frames_.size() || p_name == "this") return false;
-	const auto reg = named_register(function_at(p_frame), p_name);
-	if (!reg || function_at(p_frame).registers[*reg] != p_kind) return false;
-	put(p_kind, stack_[frames_[p_frame].base + *reg], share(p_kind, p_value));
+	const auto &fn = function_at(p_frame);
+	const auto *var = fn.local(p_name);
+	if (!var || var->access != ir::Local::Writable || fn.registers[var->reg] != p_kind) return false;
+	if (p_kind == Kind::Obj && p_value.p && (var->klass == NONE || !is_class(static_cast<Object *>(p_value.p), var->klass))) return false;
+	put(p_kind, stack_[frames_[p_frame].base + var->reg], share(p_kind, p_value));
 	return true;
 }
 

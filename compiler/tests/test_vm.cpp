@@ -43,7 +43,7 @@ static const char *const PROGRAM =
 		"		trace(n);\n" // 6
 		"	}\n"
 		"	private function twice(value:int):int {\n" // 8
-		"		var result:int = value * 2;\n" // 9
+		"		const fixed:int = 2; var result:int = value * fixed;\n" // 9
 		"		return result;\n" // 10
 		"	}\n"
 		"}\n"
@@ -66,6 +66,7 @@ static bool on_statement(vm::Interpreter &p_interpreter, void *p_data) {
 		steps->seen += "(result=" + std::to_string(value.i) + ") ";
 		value.i = 37;
 		CHECK(!p_interpreter.set_local_at(top, "this", kind, value));
+		CHECK(!p_interpreter.set_local_at(top, "fixed", kind, value));
 		CHECK(!p_interpreter.set_local_at(top, "result", ir::Kind::Bool, value));
 		CHECK(p_interpreter.set_local_at(top, "result", kind, value));
 	}
@@ -211,7 +212,8 @@ static void test_statement_hook() {
 	compilation.check();
 	CHECK_EQ(compilation.format_diagnostics(false), std::string());
 	ir::Module module;
-	CHECK(ir::lower(compilation, &module));
+	CHECK(ir::lower(compilation, &module, ir::LowerMode::DebugLibrary));
+	for (uint32_t i = 0; i < module.classes.size(); ++i) if (module.classes[i].name == "Main") module.entry_class = i;
 
 	// With no hook the program just runs.
 	{
@@ -228,7 +230,7 @@ static void test_statement_hook() {
 		vm::Interpreter interpreter(module, host);
 		interpreter.set_statement_hook(on_statement, &steps);
 		CHECK(interpreter.run_program());
-		CHECK_EQ(steps.seen, std::string("Main:4 Main:5 Main/twice:9 (from 5) Main/twice:10 (result=2) (from 5) Main:6 "));
+		CHECK_EQ(steps.seen, std::string("Main:4 Main:5 Main/twice:9 (from 5) Main/twice:9 (from 5) Main/twice:10 (result=2) (from 5) Main:6 "));
 		CHECK_EQ(host.printed, std::string("37\n"));
 	}
 	// Returning false stops the program there, without an error.
@@ -255,7 +257,7 @@ static void test_statement_hook() {
 			}
 		}
 	}
-	CHECK_EQ(locals, std::string("this=r0 value=r1 result=r2 "));
+	CHECK_EQ(locals, std::string("this=r0 value=r1 fixed=r2 result=r3 "));
 }
 
 static void test_refused_program() {
