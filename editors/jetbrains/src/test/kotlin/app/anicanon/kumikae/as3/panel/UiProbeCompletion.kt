@@ -342,5 +342,5 @@ object UiProbeCompletion {
     internal fun edt(action: () -> Unit) = UiProbeDispatch.edt(action)
 
     internal fun await(name: String, state: () -> String = { "" }, condition: () -> Boolean) =
-        UiProbeDispatch.await(name, state, condition)
+        UiProbeDispatch.await(name, state, condition = condition)
 }

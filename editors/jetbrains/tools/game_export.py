@@ -11,6 +11,10 @@ import tempfile
 import threading
 import zipfile
 
+# Isolated Python excludes the script directory.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import mobile_launch
+
 
 def install_sigterm_handler():
     """Turn SIGTERM into SystemExit so context managers and finally blocks clean up."""
@@ -55,7 +59,12 @@ def update_preset_options(text, section, options, require_preset=False):
     lines = text.splitlines(keepends=True)
     if require_preset and not any(line.strip() == f"[{section}]" for line in lines):
         raise ValueError("The selected export preset is missing.")
-    header = f"[{section}.options]"
+    return update_section(text, section + ".options", options)
+
+
+def update_section(text, section, options):
+    lines = text.splitlines(keepends=True)
+    header = f"[{section}]"
     start = next((i + 1 for i, line in enumerate(lines) if line.strip() == header), None)
     if start is None:
         if lines and not lines[-1].endswith(("\n", "\r")):
@@ -66,7 +75,7 @@ def update_preset_options(text, section, options, require_preset=False):
     kept = [line for line in lines[start:end] if line.partition("=")[0].strip() not in options]
     if kept and not kept[-1].endswith(("\n", "\r")):
         kept[-1] += "\n"
-    lines[start:end] = kept + ["\n"] + [f"{k}={v}\n" for k, v in options.items()]
+    lines[start:end] = kept + [f"{k}={v}\n" for k, v in options.items()]
     return "".join(lines)
 
 
@@ -168,7 +177,8 @@ def preset_sections(stage):
             fields = sections.setdefault(line[1:line.index("]")], {})
             continue
         key, _, value = line.partition("=")
-        if key.strip() in ("name", "platform", "custom_features", "variant/extensions_support", "variant/thread_support"):
+        if key.strip() in ("name", "platform", "custom_features", "variant/extensions_support", "variant/thread_support",
+                           "command_line/extra_args"):
             try:
                 fields[key.strip()] = json.JSONDecoder().raw_decode(value.lstrip())[0]
             except json.JSONDecodeError:
@@ -176,13 +186,83 @@ def preset_sections(stage):
     return sections
 
 
+def mobile_project_settings(stage):
+    config = stage / "project.godot"
+    text = config.read_text()
+    text = update_section(text, "rendering", {"textures/vram_compression/import_etc2_astc": "true"})
+    application = re.search(r"(?ms)^\[application\][ \t]*\n(.*?)(?=^\[|\Z)", text)
+    if not application or not re.search(r'(?m)^[ \t]*config/icon[ \t]*=[ \t]*"[^"]+"', application[1]):
+        name = next((candidate for candidate in ("icon.svg", "icon.png", "assets/icon.svg", "assets/icon.png")
+                     if (stage / candidate).is_file()), None)
+        if not name:
+            stock = Path(__file__).with_name("projectIcon.svg")
+            if not stock.is_file():
+                stock = Path(__file__).resolve().parents[1] / "src/main/resources/projectIcon.svg"
+            with tempfile.NamedTemporaryFile(prefix="kumikae-debug-icon-", suffix=".svg", dir=stage, delete=False) as icon:
+                icon.write(stock.read_bytes())
+                name = Path(icon.name).name
+        text = update_section(text, "application", {"config/icon": json.dumps("res://" + name)})
+    config.write_text(text)
+
+
+def disable_editor_adb(stage, sections):
+    # Godot's editor owns and stops the shared ADB server if it sees a runnable Android preset.
+    # This private export invokes adb itself; concurrent Rider connections must survive its exit.
+    android = {key for key, fields in sections.items() if fields.get("platform") == "Android"}
+    cfg = stage / "export_presets.cfg"
+    section = None
+    lines = cfg.read_text().splitlines(keepends=True)
+    for index, line in enumerate(lines):
+        if line.strip().startswith("["):
+            section = line.strip()[1:-1]
+        elif section in android and re.match(r"^\s*runnable\s*=", line):
+            lines[index] = "runnable=false\n"
+    cfg.write_text("".join(lines))
+
+
+def select_library(stage, key, path, replace_platform=None):
+    descriptor = stage / "kas3.gdextension"
+    text = descriptor.read_text()
+    libraries = re.search(r"(?ms)^\[libraries\][ \t]*\n(.*?)(?=^\[|\Z)", text)
+    if not libraries:
+        raise ValueError("The AS3 extension descriptor needs a libraries section.")
+    def keep(line):
+        tags = set(line.partition("=")[0].strip().split("."))
+        return tags != set(key.split(".")) and replace_platform not in tags
+    kept = "".join(line for line in libraries[1].splitlines(keepends=True) if keep(line))
+    descriptor.write_text(text[:libraries.start(1)] + f'{key} = "{path}"\n' + kept + text[libraries.end(1):])
+
+
+def host_extension():
+    return {"darwin": ("macos", "libkas3_godot.dylib"), "win32": ("windows", "kas3_godot.dll"),
+                      "linux": ("linux", "libkas3_godot.so")}[sys.platform]
+
+
+def stage_debug_host(stage, kit):
+    platform, name = host_extension()
+    bundled = kit / name
+    if not bundled.is_file():
+        raise ValueError(f"The matching AS3 debugger needs the host extension {name} in the installed native kit.")
+    destination = stage / "bin" / name
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    if bundled.resolve() != destination.resolve():
+        shutil.copy2(bundled, destination)
+    # Godot prefers the library with the most matching tags (e.g. macos.editor.arm64).
+    select_library(stage, platform, "res://bin/" + name, replace_platform=platform)
+
+
 def stage_mobile_debug(stage, kit, platform, preset):
-    for fields in preset_sections(stage).values():
+    session = mobile_launch.debug_port() is not None
+    sections = preset_sections(stage)
+    for section, fields in sections.items():
         if fields.get("platform") == platform and fields.get("name") == preset:
-            features = fields.get("custom_features", "").split(",")
-            if "kas3_source_debug" in (feature.strip() for feature in features):
-                break
+            features = [f.strip() for f in fields.get("custom_features", "").split(",")]
+            if not session and "kas3_source_debug" not in features:
+                return
+            break
     else:
+        if session:
+            raise ValueError(f"Missing {platform} preset {preset}.")
         return
 
     if platform == "Android":
@@ -197,7 +277,7 @@ def stage_mobile_debug(stage, kit, platform, preset):
     expected = "res://bin/" + relative.as_posix()
     entries = re.findall(r'^\s*([\w.-]+)\s*=\s*"([^"]+)"', text, re.MULTILINE)
     existing = next((path for name, path in entries if set(name.split(".")) == set(key.split("."))), None)
-    if existing and existing != expected:
+    if not session and existing and existing != expected:
         return  # The project already selects its own source debugger.
     source = kit / relative
     destination = stage / "bin" / relative
@@ -210,14 +290,21 @@ def stage_mobile_debug(stage, kit, platform, preset):
         destination.parent.mkdir(parents=True, exist_ok=True)
         if source.resolve() != destination.resolve():
             shutil.copy2(source, destination)
-    elif not destination.exists():
+    elif session or not destination.exists():
         raise ValueError(f"The {platform} source debugger is missing. Install {relative} in the matching native kit.")
-    if not existing:
-        updated, count = re.subn(r"(?m)^\[libraries\][ \t]*$", f'[libraries]\n{key} = "{expected}"',
-                                 text, count=1)
-        if not count:
-            raise ValueError("The AS3 extension descriptor needs a libraries section.")
-        descriptor.write_text(updated)
+    if session:
+        disable_editor_adb(stage, sections)
+        mobile_project_settings(stage)
+        stage_debug_host(stage, kit)
+        enable_debug_feature(stage, section, fields)
+        if platform == "Android":
+            options = sections.get(section + ".options", {})
+            command = mobile_launch.android_command_line(options.get("command_line/extra_args", ""))
+            cfg = stage / "export_presets.cfg"
+            cfg.write_text(update_preset_options(cfg.read_text(), section, {
+                "permissions/internet": "true", "command_line/extra_args": json.dumps(command)}))
+    if session or not existing:
+        select_library(stage, key, expected, replace_platform=platform.lower() if session else None)
 
 
 def validate_web_preset(stage, preset):
@@ -231,13 +318,16 @@ def validate_web_preset(stage, preset):
     raise ValueError(f"Missing Web preset {preset}.")
 
 
-def stage_web_debug(stage, native, preset):
+def stage_web_debug(stage, native, preset, session=False):
     sections = preset_sections(stage)
     section = next((key for key, fields in sections.items()
                     if fields.get("platform") == "Web" and fields.get("name") == preset), None)
     if section is None:
         raise ValueError(f"Missing Web preset {preset}.")
-    for name in ("kas3_worker_debug_jspi.js", "kas3_worker_debug_asyncify.js", "libkas3_godot_debug.wasm"):
+    assets = ["kas3_worker_debug_jspi.js", "kas3_worker_debug_asyncify.js", "libkas3_godot_debug.wasm"]
+    if session:
+        assets.append("kas3_worker.js")
+    for name in assets:
         destination = stage / "bin/web" / name
         bundled = native / "web" / name
         if bundled.is_file():
@@ -246,18 +336,18 @@ def stage_web_debug(stage, native, preset):
                 shutil.copy2(bundled, destination)
         elif not destination.is_file():
             raise ValueError(f"The Web source debugger needs {name} in the matching Web kit.")
-    descriptor = stage / "kas3.gdextension"
-    text = descriptor.read_text()
-    key = "web.debug.kas3_source_debug.wasm32"
-    entry = f'{key} = "res://bin/web/libkas3_godot_debug.wasm"'
-    # Godot picks the first matching library. Normalize existing entries in the private export copy.
-    section_match = re.search(r"(?ms)^\[libraries\][ \t]*\n(.*?)(?=^\[|\Z)", text)
-    if not section_match:
-        raise ValueError("The AS3 extension descriptor needs a libraries section.")
-    kept = [line for line in section_match[1].splitlines(keepends=True)
-            if set(line.partition("=")[0].strip().split(".")) != set(key.split("."))]
-    descriptor.write_text(text[:section_match.start(1)] + entry + "\n" + "".join(kept) + text[section_match.end(1):])
-    features = [f.strip() for f in sections[section].get("custom_features", "").split(",") if f.strip()]
+    if session:
+        cfg = stage / "export_presets.cfg"
+        cfg.write_text(update_preset_options(cfg.read_text(), section, {
+            "variant/extensions_support": "true", "variant/thread_support": "false"}))
+        stage_debug_host(stage, native)
+    select_library(stage, "web.debug.kas3_source_debug.wasm32", "res://bin/web/libkas3_godot_debug.wasm",
+                   replace_platform="web" if session else None)
+    enable_debug_feature(stage, section, sections[section])
+
+
+def enable_debug_feature(stage, section, fields):
+    features = [f.strip() for f in fields.get("custom_features", "").split(",") if f.strip()]
     if "kas3_source_debug" in features:
         return
     features.append("kas3_source_debug")

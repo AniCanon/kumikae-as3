@@ -41,8 +41,18 @@ internal object UiProbeGameRun {
             try {
                 val root = checkNotNull(LocalFileSystem.getInstance().refreshAndFindFileByNioFile(folder))
                 val debugPort = System.getenv("KUMIKAE_DEBUG_PROBE_PORT")
-                if (debugPort != null || System.getenv("KUMIKAE_WEB_DEBUG_PROBE") == "1") {
+                val mobileDebug = System.getenv("KUMIKAE_MOBILE_DEBUG_PROBE") != null
+                if (mobileDebug || debugPort != null || System.getenv("KUMIKAE_WEB_DEBUG_PROBE") == "1") {
+                    val originals = if (mobileDebug) {
+                        listOf("project.godot", "export_presets.cfg", "kas3.gdextension")
+                            .map(folder::resolve).associateWith(Files::readString)
+                    } else {
+                        emptyMap()
+                    }
                     UiProbeDebugger.run(project, root, debugPort.orEmpty(), report)
+                    for ((path, content) in originals) {
+                        check(Files.readString(path) == content) { "Mobile Debug changed $path" }
+                    }
                     return
                 }
                 if (System.getenv("KUMIKAE_ARTWORK_UI_ONLY") == "1") {

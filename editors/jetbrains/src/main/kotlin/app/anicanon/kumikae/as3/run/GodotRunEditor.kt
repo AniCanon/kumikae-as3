@@ -48,7 +48,9 @@ internal class GodotRunEditor : SettingsEditor<GodotRunConfiguration>() {
                     edited { godot = it }
                 }, placeholder = "Find Godot automatically")
                 LabelledField("Project folder", folder, { edited { folder = it } }, placeholder = "Current project")
-                LabelledField("Godot debugger port", debugPort, { edited { debugPort = it } }, placeholder = "6006")
+                LabelledField("External Godot debugger port", debugPort, {
+                    edited { debugPort = it }
+                }, placeholder = "Automatic")
                 LabelledField("Scene", scene, { edited { scene = it } }, placeholder = "Project main scene")
             }
         }

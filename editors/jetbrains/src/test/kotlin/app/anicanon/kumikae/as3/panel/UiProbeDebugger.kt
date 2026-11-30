@@ -1,11 +1,17 @@
 package app.anicanon.kumikae.as3.panel
 
+import app.anicanon.kumikae.as3.run.AndroidRunConfiguration
 import app.anicanon.kumikae.as3.run.GodotRunConfiguration
 import app.anicanon.kumikae.as3.run.KumikaeRunType
+import app.anicanon.kumikae.as3.run.SimulatorRunConfiguration
 import app.anicanon.kumikae.as3.run.WebRunConfiguration
+import com.intellij.execution.ExecutionTarget
+import com.intellij.execution.ExecutionTargetManager
 import com.intellij.execution.RunManager
 import com.intellij.execution.executors.DefaultDebugExecutor
+import com.intellij.execution.impl.ConsoleViewImpl
 import com.intellij.execution.runners.ExecutionEnvironmentBuilder
+import com.intellij.execution.ui.RunContentManager
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.VirtualFile
@@ -15,7 +21,7 @@ import com.intellij.xdebugger.breakpoints.XLineBreakpointType
 import java.nio.file.Files
 import java.nio.file.Path
 
-/** Drives the desktop Game configuration and a real Godot editor through the IDE's debugger. */
+/** Runs the selected configuration through the IDE's debugger and inspects each stopped AS3 frame. */
 internal object UiProbeDebugger {
     private data class Stop(val line: Int, val breakpoint: Boolean = false)
 
@@ -41,6 +47,29 @@ internal object UiProbeDebugger {
                 Stop(line("trace(\"finished")),
             )
         }
+        val mobile = System.getenv("KUMIKAE_MOBILE_DEBUG_PROBE")
+        val kind = when {
+            mobile == "iOS" -> KumikaeRunType.Kind.SIMULATOR
+            mobile == "Android" -> KumikaeRunType.Kind.ANDROID
+            web -> KumikaeRunType.Kind.WEB
+            else -> KumikaeRunType.Kind.GAME
+        }
+        val manager = RunManager.getInstance(project)
+        val settings = manager.createConfiguration("AS3 debugger probe", KumikaeRunType.factory(kind))
+        var target: ExecutionTarget? = null
+        if (mobile != null) {
+            val id = Files.readString(root.toNioPath().parent.resolve("owned-device")).trim()
+            val prefix = when {
+                mobile == "Android" -> "kumikae.android."
+                System.getenv("KUMIKAE_IOS_PHYSICAL_PROBE") == "1" -> "kumikae.ios.physical."
+                else -> "kumikae.ios."
+            }
+            UiProbeDispatch.await("owned $mobile destination") {
+                target = ExecutionTargetManager.getTargetsToChooseFor(project, settings.configuration)
+                    .singleOrNull { it.id == prefix + id }
+                target != null
+            }
+        }
         UiProbeDispatch.edt {
             val type = XBreakpointType.EXTENSION_POINT_NAME.extensionList.single { it.id == "kumikae-as3-line" }
                 as XLineBreakpointType<*>
@@ -50,26 +79,28 @@ internal object UiProbeDebugger {
                     debugger.breakpointManager.addLineBreakpoint(type, source.url, stop.line, null)
                 }
             }
-            val manager = RunManager.getInstance(project)
-            val settings = manager.createConfiguration(
-                "AS3 debugger probe",
-                KumikaeRunType.factory(if (web) KumikaeRunType.Kind.WEB else KumikaeRunType.Kind.GAME),
-            )
-            if (web) {
-                (settings.configuration as WebRunConfiguration).options.preset = "Web"
-            } else {
-                (settings.configuration as GodotRunConfiguration).options.debugPort = port
+            when (val profile = settings.configuration) {
+                is WebRunConfiguration -> profile.options.preset = "Web"
+                is SimulatorRunConfiguration -> profile.options.preset = "iOS"
+                is AndroidRunConfiguration -> profile.options.preset = "Android"
+                is GodotRunConfiguration -> profile.options.debugPort = port
             }
-            val env = ExecutionEnvironmentBuilder.create(
-                DefaultDebugExecutor.getDebugExecutorInstance(),
-                settings,
-            ).build()
+            val builder = ExecutionEnvironmentBuilder.create(DefaultDebugExecutor.getDebugExecutorInstance(), settings)
+            val env = target?.let { builder.target(it).build() } ?: builder.build()
             env.runner.execute(env)
         }
+        val stopTimeout = if (mobile != null) 180L else 30L
         val observed = mutableListOf<String>()
         try {
             for ((index, expected) in stops.withIndex()) {
-                UiProbeDispatch.await("AS3 debugger at line ${expected.line + 1}") {
+                UiProbeDispatch.await("AS3 debugger at line ${expected.line + 1}", state = {
+                    val descriptor = RunContentManager.getInstance(project).allDescriptors.lastOrNull()
+                    val console = descriptor?.executionConsole as? ConsoleViewImpl
+                    val output = console?.editor?.document?.text.orEmpty()
+                    Files.writeString(report.resolve("debugger-console.txt"), output)
+                    "session=${debugger.currentSession?.sessionName}, exit=${descriptor?.processHandler?.exitCode}, " +
+                        "console=${output.takeLast(2000)}"
+                }, seconds = stopTimeout) {
                     val session = debugger.currentSession
                     val location = session?.currentStackFrame?.sourcePosition
                     session?.isSuspended == true && location?.file == source && location.line == expected.line
@@ -88,8 +119,18 @@ internal object UiProbeDebugger {
                     if (next.breakpoint) session.resume() else session.stepOver(false)
                 }
             }
+            if (mobile != null || (!web && port.isBlank())) {
+                UiProbeDispatch.edt { checkNotNull(debugger.currentSession).resume() }
+                UiProbeDispatch.await("AS3 debugger to resume") { debugger.currentSession?.isSuspended != true }
+            }
         } finally {
-            UiProbeDispatch.edt { debugger.currentSession?.stop() }
+            val session = debugger.currentSession
+            UiProbeDispatch.edt { session?.stop() }
+            if (session != null) {
+                UiProbeDispatch.await("debugger process to stop") {
+                    session.debugProcess.processHandler.isProcessTerminated
+                }
+            }
         }
     }
 }

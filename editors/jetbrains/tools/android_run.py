@@ -1,5 +1,4 @@
 """Export a Godot preset and follow the AS3 game on the chosen Android device."""
-import importlib.util
 import os
 from pathlib import Path
 import re
@@ -11,9 +10,9 @@ import time
 import zipfile
 
 
-spec = importlib.util.spec_from_file_location("game_export", Path(__file__).with_name("game_export.py"))
-module = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(module)
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import game_export as module
+from mobile_launch import android_reverse, debug_port
 
 _PACKAGE_RE = re.compile(r"^[A-Za-z][A-Za-z0-9_]*(?:\.[A-Za-z][A-Za-z0-9_]*)+$")
 _ACTIVITY_RE = re.compile(r"^[A-Za-z0-9_.$]+$")
@@ -73,7 +72,7 @@ def run(project, preset, serial, sdk, godot, runtime):
     abi = shell("getprop", "ro.product.cpu.abilist").split(",")
     if "arm64-v8a" not in abi:
         raise ValueError("Select an ARM64 Android device or emulator.")
-    versions = [p for p in (sdk / "build-tools").glob("*/aapt") if re.fullmatch(r"\d+(\.\d+)*", p.parent.name)]
+    versions = [p for p in (sdk / "build-tools").glob("*/aapt2") if re.fullmatch(r"\d+(\.\d+)*", p.parent.name)]
     if not versions:
         raise ValueError("Install Android SDK Build Tools to inspect the exported game.")
     aapt = max(versions, key=lambda p: tuple(map(int, p.parent.name.split("."))))
@@ -112,19 +111,32 @@ def run(project, preset, serial, sdk, godot, runtime):
             ).splitlines()
             component = resolved[-1].strip() if resolved else ""
         component = validate_component(package, component)
-        result = shell("am", "start", "-W", "-n", component, timeout=60)
-        print(result, flush=True)
-        if "Status: ok" not in result:
-            raise ValueError("Android could not launch this game.")
-        quoted_pkg = shlex.quote(package)
-        try:
-            while subprocess.run([*adb, "shell", "pidof", quoted_pkg], stdout=subprocess.DEVNULL, timeout=15).returncode == 0:
-                time.sleep(1)
-        finally:
+        with android_reverse(adb):
+            quoted_pkg = shlex.quote(package)
             try:
-                subprocess.run([*adb, "shell", "am", "force-stop", quoted_pkg], check=False, timeout=10, stderr=subprocess.DEVNULL)
-            except (OSError, subprocess.SubprocessError):
-                pass
+                # A startup AS3 breakpoint can suspend the activity before its first frame.
+                wait = ["-W"] if debug_port() is None else []
+                if not wait:
+                    print("Launching AS3 debugger on Android…", flush=True)
+                result = shell("am", "start", *wait, "-n", component, timeout=60)
+                print(result, flush=True)
+                if "Error" in result or (wait and "Status: ok" not in result):
+                    raise ValueError("Android could not launch this game.")
+                def running():
+                    return subprocess.run([*adb, "shell", "pidof", quoted_pkg], stdout=subprocess.DEVNULL, timeout=15).returncode == 0
+                if not wait:
+                    deadline = time.monotonic() + 15
+                    while not running():
+                        if time.monotonic() >= deadline:
+                            raise ValueError("The Android activity exited before the AS3 debugger connected.")
+                        time.sleep(0.1)
+                while running():
+                    time.sleep(1)
+            finally:
+                try:
+                    subprocess.run([*adb, "shell", "am", "force-stop", quoted_pkg], check=False, timeout=10, stderr=subprocess.DEVNULL)
+                except (OSError, subprocess.SubprocessError):
+                    pass
 
 
 if __name__ == "__main__":

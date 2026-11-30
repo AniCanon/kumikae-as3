@@ -1,7 +1,9 @@
 package app.anicanon.kumikae.as3.debugger
 
+import app.anicanon.kumikae.as3.run.AndroidRunConfiguration
 import app.anicanon.kumikae.as3.run.GodotLaunch
 import app.anicanon.kumikae.as3.run.GodotRunConfiguration
+import app.anicanon.kumikae.as3.run.SimulatorRunConfiguration
 import app.anicanon.kumikae.as3.run.WebRunConfiguration
 import com.intellij.execution.ExecutionException
 import com.intellij.execution.ExecutionResult
@@ -28,23 +30,19 @@ internal object GodotAdapter : DebugAdapterId("kumikae-as3-godot", "Godot (AS3)"
 internal class GameDebugArguments : DapLaunchArgumentsProvider {
     override fun isApplicable(executorId: String, profile: RunProfile): Boolean =
         executorId == DefaultDebugExecutor.EXECUTOR_ID &&
-            (profile is GodotRunConfiguration || profile is WebRunConfiguration)
+            (
+                profile is GodotRunConfiguration || profile is WebRunConfiguration ||
+                    profile is SimulatorRunConfiguration || profile is AndroidRunConfiguration
+                )
 
     override fun getLaunchArguments(project: Project, profile: RunProfile): LaunchRequestArguments {
-        if (profile is WebRunConfiguration) {
-            return LaunchRequestArguments(
-                GodotAdapter,
-                DapStartRequest.Launch,
-                emptyMap(),
-            )
+        val arguments = if (profile is GodotRunConfiguration && profile.options.debugPort.isNotBlank()) {
+            val folder = profile.folder() ?: throw ExecutionException("The Godot project folder is missing.")
+            GodotLaunch.debugArguments(folder, profile.options.scene)
+        } else {
+            emptyMap()
         }
-        val game = profile as GodotRunConfiguration
-        val folder = game.folder() ?: throw ExecutionException("The Godot project folder is missing.")
-        return LaunchRequestArguments(
-            GodotAdapter,
-            DapStartRequest.Launch,
-            GodotLaunch.debugArguments(folder, game.options.scene),
-        )
+        return LaunchRequestArguments(GodotAdapter, DapStartRequest.Launch, arguments)
     }
 }
 
@@ -61,19 +59,28 @@ internal class GodotAdapterProvider : DebugAdapterSupportProvider<GodotAdapter> 
             environment: ExecutionEnvironment,
             executionResult: ExecutionResult?,
             sessionId: String,
-        ) = try {
-            val profile = environment.runProfile
-            if (profile is WebRunConfiguration) {
-                CommandLineDebugAdapterHandle(profile.commandLine(true))
-            } else {
-                val port = (profile as GodotRunConfiguration).options.debugPort.toIntOrNull() ?: 6006
-                DebugAdapterSocketConnection("127.0.0.1", port)
-            }
-        } catch (error: IOException) {
-            throw ExecutionException(
-                "Open this project in Godot and check the debugger port in the Game configuration.",
-                error,
+        ) = when (val profile = environment.runProfile) {
+            is WebRunConfiguration -> CommandLineDebugAdapterHandle(profile.commandLine(true))
+
+            is SimulatorRunConfiguration -> CommandLineDebugAdapterHandle(
+                profile.debugCommandLine(environment.executionTarget),
             )
+
+            is AndroidRunConfiguration -> CommandLineDebugAdapterHandle(
+                profile.debugCommandLine(environment.executionTarget),
+            )
+
+            is GodotRunConfiguration -> if (profile.options.debugPort.isBlank()) {
+                CommandLineDebugAdapterHandle(profile.debugCommandLine())
+            } else {
+                try {
+                    DebugAdapterSocketConnection("127.0.0.1", profile.options.debugPort.toInt())
+                } catch (error: IOException) {
+                    throw ExecutionException("Cannot connect to the configured Godot debugger port.", error)
+                }
+            }
+
+            else -> throw ExecutionException("Unsupported Kumikae debug configuration: " + profile.name)
         }
     }
 }

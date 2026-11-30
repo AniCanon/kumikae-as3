@@ -11,7 +11,7 @@ plugins {
 }
 
 group = "app.anicanon.kumikae.as3"
-version = "0.2.11"
+version = "0.2.12"
 
 repositories {
     mavenCentral()
@@ -281,6 +281,11 @@ tasks.withType<PrepareSandboxTask>().configureEach {
     from(rootDir.resolve("tools")) {
         include(
             "ios-device.py",
+            "ios_simulator_debug.py",
+            "desktop_debug_launch.py",
+            "mobile_debug_*.py",
+            "mobile_debug_*.gd",
+            "mobile_launch.py",
             "android_run.py",
             "game_export.py",
             "web_game.py",
@@ -290,6 +295,9 @@ tasks.withType<PrepareSandboxTask>().configureEach {
             "tester_distribution.py",
             "store_*.py",
         )
+        into("${intellijPlatform.projectName.get()}/native/tools")
+    }
+    from(rootDir.resolve("src/main/resources/projectIcon.svg")) {
         into("${intellijPlatform.projectName.get()}/native/tools")
     }
     val androidRuntime = "compiler/build-android-arm64/out/libkas3_godot.so"

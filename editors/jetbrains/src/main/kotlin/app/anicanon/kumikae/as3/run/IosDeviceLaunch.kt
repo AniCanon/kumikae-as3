@@ -5,19 +5,17 @@ import app.anicanon.kumikae.as3.settings.GameTargets
 import app.anicanon.kumikae.as3.settings.IosTarget
 import com.intellij.execution.ExecutionException
 import com.intellij.execution.configurations.GeneralCommandLine
-import com.intellij.execution.process.KillableColoredProcessHandler
-import com.intellij.execution.process.ProcessTerminatedListener
 import java.nio.file.Files
 import java.nio.file.Path
 
 internal object IosDeviceLaunch {
-    fun start(
+    fun commandLine(
         folder: Path,
         device: IosDevice,
         target: IosTarget?,
         bundle: String,
         signedApp: String,
-    ): KillableColoredProcessHandler {
+    ): GeneralCommandLine {
         val native = PluginFiles.native() ?: throw ExecutionException("The plugin's iOS run tools are missing.")
         val script = native.resolve("tools/ios-device.py")
         val arguments = mutableListOf(
@@ -41,7 +39,6 @@ internal object IosDeviceLaunch {
                 "--library", native.resolve("ios").toString(),
             )
         }
-        return KillableColoredProcessHandler(GeneralCommandLine(arguments).withWorkDirectory(folder.toFile()))
-            .also(ProcessTerminatedListener::attach)
+        return GeneralCommandLine(arguments).withWorkDirectory(folder.toFile())
     }
 }

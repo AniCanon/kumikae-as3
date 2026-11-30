@@ -411,6 +411,8 @@ as its source and the AS3 stack trace. The game carries on.
 
 ## Debug AS3 on desktop
 
+In Rider, set a breakpoint in an AS3 file, select **Game** and press **Debug**. Rider launches Godot and connects the debugger.
+
 In Godot's Script editor, open an `.as` file and click the gutter beside an executable statement.
 For a run from the editor, add the following under `[actionscript]` in `project.godot`, then play the scene.
 
@@ -453,7 +455,9 @@ Native code exposes runtime diagnostics. Web debug exports support AS3 breakpoin
 
 A Web source-debug export lets you stop a typed worker inside `onMessage` or the AS3 function passed to `Task.run`. Set a breakpoint in the AS3 file, launch the debug preset with remote debugging enabled, and select the stopped worker in the desktop editor’s **Web Workers** tab. Inspect its source, stack, locals and fields, then Step Into, Over, Out or Continue. Another worker can finish its job and Godot can draw frames while the selected worker is stopped. A second message for the same worker waits in its mailbox.
 
-Add `kas3_source_debug` under **Export → Web → Features → Custom Features**. The independent JavaScript workers use the Web preset with **Extension Support** enabled and **Thread Support** disabled. Build the Web debugger kit with `compiler/tests/build_web.sh --source-debugger <godot-cpp checkout>`. For a manual installation, copy the kit’s Web Wasm libraries and worker scripts into `res://bin/web/` and put the more specific entry first in the project’s `.gdextension` file.
+In Rider, choose **Web** and press **Debug**. Rider prepares the worker debugger in a temporary export.
+
+To export directly from Godot, add `kas3_source_debug` under **Export → Web → Features → Custom Features**. The independent JavaScript workers use the Web preset with **Extension Support** enabled and **Thread Support** disabled. Build the Web debugger kit with `compiler/tests/build_web.sh --source-debugger <godot-cpp checkout>`. For a manual installation, copy the kit’s Web Wasm libraries and worker scripts into `res://bin/web/` and put the more specific entry first in the project’s `.gdextension` file.
 
 ```ini
 web.debug.kas3_source_debug.wasm32 = "res://bin/web/libkas3_godot_debug.wasm"
@@ -464,8 +468,9 @@ The debugger works on ordinary and cross-origin-isolated pages. During debug Pla
 
 ### Debug a mobile export
 
-Add `kas3_source_debug` to **Export → Features → Custom Features** in an Android or iOS preset.
-The JetBrains Android and iOS runners stage the matching debugger library for that preset when the native kit includes it. If you export directly from Godot, install the optional debugger library alongside the regular runtime and add the matching entry under `[libraries]` in your project’s `.gdextension` file.
+In Rider, place a breakpoint in an AS3 file, select **iOS** or **Android** and the destination, then press **Debug**. Rider uses the selected export preset in a temporary project, stages the matching runtimes and connects the game to the Debug window. You can set a breakpoint before launch to inspect scene initialization.
+
+To export directly from Godot, add `kas3_source_debug` to **Export → Features → Custom Features** in the selected preset. Install the matching debugger library alongside the regular runtime and add its entry under `[libraries]` in your project’s `.gdextension` file.
 
 ```ini
 android.debug.kas3_source_debug.arm64 = "res://bin/debug/android/arm64-v8a/libkas3_godot.so"
