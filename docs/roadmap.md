@@ -62,7 +62,7 @@ state of the project changes.
   passed the worker checks on Android 17 (API 37). On a physical Pixel 9 running Android 14, signed interpreter and native builds passed the persistent mailbox, cancellation and 160,000 indexed updates. Both demonstrated two simultaneous background jobs on the default pool and three with a tuned pool. A native worker preserved its state across an app
   pause and answered another message when the same process returned to the foreground.
 - **Web (WebAssembly):** `libkas3_godot.wasm` builds with Emscripten (`-Oz` + `wasm-opt -Oz`) as a slim
-  runtime-only GDExtension (~844 KiB raw / ~267 KiB Brotli) that loads the precompiled `res://.kas3/program.kas3`
+  runtime-only GDExtension (~845 KiB raw / ~268 KiB Brotli) that loads the precompiled `res://.kas3/program.kas3`
   binary IR packed automatically during Godot's Web export (plus an optional `--compiler` build with
   in-browser `kas3_web_reload` hot reload, and `compiler/tools/build_web_template.sh` for trimmed Godot Web
   templates). Claude Code starters include a Web export preset when the native kit supplies the Web runtime.
