@@ -170,7 +170,7 @@ uint32_t Operators::equality(Binary *p_binary) {
 			return engine_against_null(p_binary, a == Kind::Void ? right : left, kind);
 		}
 		if (!is_reference(kind)) {
-			l_.refuse(position, "comparing a number or a Boolean with null");
+			return any_equality(p_binary);
 		}
 		op = kind == Kind::Str ? Op::EqStr : Op::EqRef;
 	} else if (is_engine(a) || is_engine(b)) {
@@ -194,6 +194,9 @@ uint32_t Operators::equality(Binary *p_binary) {
 		return wide_equality(p_binary);
 	} else if ((Lowerer::is_numeric(a) && Lowerer::is_numeric(b)) || (!strict && (Lowerer::is_numeric(a) || a == Kind::Bool) && (Lowerer::is_numeric(b) || b == Kind::Bool))) {
 		kind = Kind::F64;
+	} else if ((a == Kind::Str || a == Kind::Bool || Lowerer::is_numeric(a)) &&
+			(b == Kind::Str || b == Kind::Bool || Lowerer::is_numeric(b))) {
+		return any_equality(p_binary);
 	} else {
 		l_.refuse(position, "comparing values of these two types");
 	}
