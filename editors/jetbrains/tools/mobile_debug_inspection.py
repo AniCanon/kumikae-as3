@@ -2,11 +2,10 @@
 from collections import deque
 from dataclasses import dataclass
 import json
-import struct
 import re
+import struct
 
 from mobile_debug_expression import MethodCall, evaluate, target
-
 
 
 PAGE_SIZE = 512
@@ -113,13 +112,20 @@ class LiveInspection:
             if count == 0:
                 return {"variables": []}
         start += ref.start
-        result = yield {"op": "list", "path": ref.path, "start": start,
-                        "count": min(count or PAGE_SIZE, PAGE_SIZE), "filter": filter_kind}
-        available = max(0, int(result.get("total", start + len(result["variables"]))) - start)
+        query = {"op": "list", "path": ref.path, "filter": filter_kind}
+        result = yield dict(query, start=start, count=min(count or PAGE_SIZE, PAGE_SIZE))
+        values = result["variables"]
+        available = max(0, int(result.get("total", start + len(values))) - start)
         amount = min(count or available, available)
-        if amount > PAGE_SIZE:
+        if amount > PAGE_SIZE and not args.get("count"):
             return self.ranges(ref.frame, ref.path, start, amount, filter_kind)
-        return {"variables": [self.variable(ref.frame, ref.path, item) for item in result["variables"]]}
+        # One DAP page may span several bounded game packets.
+        for offset in range(PAGE_SIZE, amount, PAGE_SIZE):
+            page = yield dict(query, start=start + offset, count=min(amount - offset, PAGE_SIZE))
+            values.extend(page["variables"])
+            if start + offset >= page.get("total", start + amount):
+                break
+        return {"variables": [self.variable(ref.frame, ref.path, item) for item in values]}
 
     def resolve(self, expression):
         try:
@@ -127,8 +133,12 @@ class LiveInspection:
             while True:
                 response = yield {"op": "read", "path": ("auto", *path)}
                 item = response["variable"]
-                if item.get("type") in ("int", "uint", "Int64", "UInt64"):
+                kind = item["type"]
+                if kind in ("byte", "int", "uint", "Int64"):
                     item["raw"] = int(item["value"])
+                elif kind in ("Number", "float") and "raw" not in item:
+                    # JSON has no representation for NaN or infinity; Godot sends their display text.
+                    item["raw"] = float(item["value"])
                 path = expression.send(item)
         except StopIteration as done:
             return done.value
@@ -150,12 +160,15 @@ class LiveInspection:
             keys = yield from self.resolve(target(args["expression"]))
             path = ("auto", *keys)
         item = yield from self.resolve(evaluate(args["value"]))
-        if "raw" not in item:
-            raise ValueError("Choose a scalar value for this AS3 assignment.")
-        value = item["raw"]
-        if item["type"] in ("float", "Number") and isinstance(value, str):
-            value = float(value)
-        value = wire_scalar(value)
+        if "raw" in item:
+            value = item["raw"]
+            if item["type"] in ("float", "Number") and isinstance(value, str):
+                value = float(value)
+            value = wire_scalar(value)
+        elif "path" in item:
+            value = {"path": wire_path(("auto", *item["path"]))}
+        else:
+            raise ValueError("Choose a value from this AS3 frame.")
         result = yield {"op": "write", "path": path, "value": value}
         body = self.display(frame, path, result["variable"])
         body.pop("presentationHint", None)

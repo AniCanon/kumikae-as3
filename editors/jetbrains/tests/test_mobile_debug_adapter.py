@@ -177,6 +177,7 @@ class MobileAdapterIntegration(unittest.TestCase):
         script = self.source.read_text().replace("import godot.Node;", "import godot.Node; import godot.ColorRect;")
         fields = """public var marker:int = 7;
         public var widget:ColorRect;
+        public var other:Node;
         public var scores:Vector.<int> = new Vector.<int>();"""
         setup = """widget = new ColorRect();
             widget.name = "Before";
@@ -208,6 +209,10 @@ class MobileAdapterIntegration(unittest.TestCase):
         self.assertIn("Before", watch("widget.getParent().getChild(0).name")["result"])
         self.client.request("setExpression", frameId=frame, expression="widget.color.a", value="0.25")
         self.assertEqual(float(watch("widget.color.a")["result"]), 0.25)
+        self.client.request("setExpression", frameId=frame, expression="delay", value="NaN")
+        self.assertEqual(watch("delay !== delay")["result"], "true")
+        self.client.request("setVariable", variablesReference=self_object["variablesReference"], name="other", value="widget")
+        self.assertIn("Before", watch("other.name")["result"])
         self.assertEqual(watch("saved + this.marker * 2")["result"], "24")
         self.client.request("setVariable", variablesReference=locals_ref, name="saved", value="this.marker + 30")
         self.client.request("setExpression", frameId=frame, expression="widget.name", value='"After"')

@@ -66,6 +66,15 @@ class InspectionTests(unittest.TestCase):
         self.result(1, variables=[{"name": "[5010]", "key": 5010, "value": "4", "type": "int"}], total=10000)
         self.assertEqual(self.replies[-1][0]["variables"][0]["evaluateName"], "a[5010]")
 
+    def test_requested_page_crossing_wire_limit_returns_real_children(self):
+        self.request("variables", variablesReference=self.locals, start=20, count=513)
+        self.result(1, variables=[{"name": f"item{i}", "type": "int", "value": str(i)} for i in range(20, 532)], total=1000)
+        request = self.sent[-1][2][0]
+        self.assertEqual((request["start"], request["count"]), (532, 1))
+        self.result(1, variables=[{"name": "item532", "type": "int", "value": "532"}], total=1000)
+        items = self.replies[-1][0]["variables"]
+        self.assertEqual((len(items), items[0]["evaluateName"], items[-1]["evaluateName"]), (513, "item20", "item532"))
+
     def test_multiple_frames_and_stops_route_to_the_matching_request(self):
         _, locals2 = self.make_stop(2, 30)
         self.request("variables", variablesReference=self.locals)

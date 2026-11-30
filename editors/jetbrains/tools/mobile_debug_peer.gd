@@ -25,6 +25,15 @@ func scalar(value: Variant) -> Variant:
 		return String(value.double).hex_decode().decode_double(0)
 	return value
 
+func decode_path(path: Array) -> void:
+	for i in path.size():
+		if path[i] is float:
+			path[i] = int(path[i])
+		elif path[i] is Dictionary:
+			var call_args: Array = path[i].args
+			for j in call_args.size():
+				call_args[j] = scalar(call_args[j])
+
 func receive_commands() -> void:
 	var available := control.get_available_bytes()
 	if available == 0:
@@ -50,14 +59,11 @@ func receive_commands() -> void:
 				if request.has(key):
 					request[key] = int(request[key])
 			if request.has("value"):
-				request.value = scalar(request.value)
-			for i in request.path.size():
-				if request.path[i] is float:
-					request.path[i] = int(request.path[i])
-				elif request.path[i] is Dictionary:
-					var call_args: Array = request.path[i].args
-					for j in call_args.size():
-						call_args[j] = scalar(call_args[j])
+				if request.value is Dictionary and request.value.has("path"):
+					decode_path(request.value.path)
+				else:
+					request.value = scalar(request.value)
+			decode_path(request.path)
 		if game and packets.put_var([message[0], int(message[1]), args]) != OK:
 			printerr("Could not send a debugger command to the game")
 			quit(1)
