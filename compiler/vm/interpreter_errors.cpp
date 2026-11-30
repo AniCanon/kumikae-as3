@@ -112,6 +112,17 @@ void Interpreter::keep_trace(Kept p_kept) {
 }
 
 void Interpreter::take_trace(uint32_t p_reg) {
+	const Frame &frame = frames_.back();
+	if (heap_.task_failures && ir::async_resume(module_.functions[frame.function].name)) {
+		auto *task = static_cast<Object *>(stack_[frame.base].p);
+		if (auto saved = heap_.task_failures->take_cleanup(task, p_reg)) {
+			trace_ = std::move(saved->origin.trace);
+			trace_lines_ = saved->lines;
+			thrown_at_ = { std::move(saved->origin.function), std::move(saved->origin.file), saved->origin.line, frame.function };
+			frames_.back().traced = true;
+			return;
+		}
+	}
 	for (size_t i = kept_traces_.size(); i-- > 0 && kept_traces_[i].depth == frames_.size();) {
 		if (kept_traces_[i].reg == p_reg) {
 			trace_ = std::move(kept_traces_[i].trace);
@@ -152,7 +163,10 @@ bool Interpreter::catch_error(size_t p_depth) {
 				if (!frame.traced) {
 					traced_frame(frame, &trace, &lines, &thrown);
 				}
-				if (handler.rethrows) keep_trace(Kept{ frames_.size(), handler.reg, std::move(trace), lines, std::move(thrown) });
+				if (handler.rethrows && ir::async_resume(function.name)) {
+					auto *task = static_cast<Object *>(stack_[frame.base].p);
+					failure_records().cleanups[task][handler.reg] = { { std::move(trace), std::move(thrown.function), std::move(thrown.file), thrown.line }, lines };
+				} else if (handler.rethrows) keep_trace(Kept{ frames_.size(), handler.reg, std::move(trace), lines, std::move(thrown) });
 				else task_scheduler().caught_failure = { std::move(trace), std::move(thrown.function), std::move(thrown.file), thrown.line };
 			}
 			frame.traced = false;

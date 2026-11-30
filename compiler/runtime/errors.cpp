@@ -170,6 +170,14 @@ void rethrow(Context *c, Slot p_any, uint32_t p_register, bool *r_traced) {
 			return;
 		}
 	}
+	auto &failures = host.interpreter->heap().task_failures;
+	if (failures && c->frames && c->frames->async_task) {
+		if (auto saved = failures->take_cleanup(c->frames->async_task, p_register)) {
+			host.await_failure(std::move(saved->origin));
+			host.trace_lines = saved->lines;
+			*r_traced = true;
+		}
+	}
 }
 
 bool catches(Context *c, uint32_t p_type) {
@@ -205,16 +213,28 @@ Slot caught(Context *c, uint32_t p_function, uint32_t p_line, uint32_t p_registe
 		if (!traced_here) {
 			traced(host, p_function, p_line, &kept.trace, &kept.lines, &kept.last_frame);
 		}
-		// A finally that catches again replaces what it kept: one left behind is never taken by another.
-		bool replaced = false;
-		for (size_t i = host.kept.size(); i-- > 0 && host.kept[i].depth == kept.depth && !replaced;) {
-			if (host.kept[i].reg == kept.reg) {
-				host.kept[i] = kept;
-				replaced = true;
+		if (c->frames && c->frames->function == p_function && c->frames->async_task) {
+			const auto &fn = host.module.functions[origin];
+			vm::AsyncFailure report{ std::move(kept.trace), std::string(ir::source_function(fn.name)) + "()",
+				fn.file < host.module.files.size() ? host.module.files[fn.file] : "?", static_cast<int32_t>(line) };
+			if (kept.await_site) {
+				report.function = std::move(kept.await_site->function);
+				report.file = std::move(kept.await_site->file);
+				report.line = kept.await_site->line;
 			}
-		}
-		if (!replaced) {
-			host.kept.push_back(std::move(kept));
+			host.interpreter->failure_records().cleanups[c->frames->async_task][p_register] = { std::move(report), kept.lines };
+		} else {
+			// A finally that catches again replaces what it kept: one left behind is never taken by another.
+			bool replaced = false;
+			for (size_t i = host.kept.size(); i-- > 0 && host.kept[i].depth == kept.depth && !replaced;) {
+				if (host.kept[i].reg == kept.reg) {
+					host.kept[i] = kept;
+					replaced = true;
+				}
+			}
+			if (!replaced) {
+				host.kept.push_back(std::move(kept));
+			}
 		}
 	}
 	if (p_mode == 2) {

@@ -39,7 +39,8 @@ Signature signature_of(const ir::Function &p_function) {
 
 FunctionWriter::FunctionWriter(const ir::Module &p_module, uint32_t p_function, ThunkTable &r_thunks, bool p_keeps_stack, const Facts *p_facts,
 		bool p_remembers) :
-		module_(p_module), index_(p_function), function_(p_module.functions[p_function]), thunks_(r_thunks), keeps_stack_(p_keeps_stack),
+		module_(p_module), index_(p_function), function_(p_module.functions[p_function]), thunks_(r_thunks), keeps_stack_(p_keeps_stack ||
+				(ir::async_resume(function_.name) && std::any_of(function_.handlers.begin(), function_.handlers.end(), [](const auto &h) { return h.rethrows; }))),
 		remembers_(p_remembers), facts_(p_facts) {
 	analyse();
 }
