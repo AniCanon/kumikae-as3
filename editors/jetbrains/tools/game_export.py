@@ -209,9 +209,13 @@ def select_library(stage, key, path, replace_platform=None):
     descriptor.write_text(text[:libraries.start(1)] + f'{key} = "{path}"\n' + kept + text[libraries.end(1):])
 
 
-def stage_debug_host(stage, kit):
-    platform, name = {"darwin": ("macos", "libkas3_godot.dylib"), "win32": ("windows", "kas3_godot.dll"),
+def host_extension():
+    return {"darwin": ("macos", "libkas3_godot.dylib"), "win32": ("windows", "kas3_godot.dll"),
                       "linux": ("linux", "libkas3_godot.so")}[sys.platform]
+
+
+def stage_debug_host(stage, kit):
+    platform, name = host_extension()
     bundled = kit / name
     if not bundled.is_file():
         raise ValueError(f"The matching AS3 debugger needs the host extension {name} in the installed native kit.")
@@ -289,13 +293,16 @@ def validate_web_preset(stage, preset):
     raise ValueError(f"Missing Web preset {preset}.")
 
 
-def stage_web_debug(stage, native, preset):
+def stage_web_debug(stage, native, preset, session=False):
     sections = preset_sections(stage)
     section = next((key for key, fields in sections.items()
                     if fields.get("platform") == "Web" and fields.get("name") == preset), None)
     if section is None:
         raise ValueError(f"Missing Web preset {preset}.")
-    for name in ("kas3_worker_debug_jspi.js", "kas3_worker_debug_asyncify.js", "libkas3_godot_debug.wasm"):
+    assets = ["kas3_worker_debug_jspi.js", "kas3_worker_debug_asyncify.js", "libkas3_godot_debug.wasm"]
+    if session:
+        assets.append("kas3_worker.js")
+    for name in assets:
         destination = stage / "bin/web" / name
         bundled = native / "web" / name
         if bundled.is_file():
@@ -304,7 +311,13 @@ def stage_web_debug(stage, native, preset):
                 shutil.copy2(bundled, destination)
         elif not destination.is_file():
             raise ValueError(f"The Web source debugger needs {name} in the matching Web kit.")
-    select_library(stage, "web.debug.kas3_source_debug.wasm32", "res://bin/web/libkas3_godot_debug.wasm")
+    if session:
+        cfg = stage / "export_presets.cfg"
+        cfg.write_text(update_preset_options(cfg.read_text(), section, {
+            "variant/extensions_support": "true", "variant/thread_support": "false"}))
+        stage_debug_host(stage, native)
+    select_library(stage, "web.debug.kas3_source_debug.wasm32", "res://bin/web/libkas3_godot_debug.wasm",
+                   replace_platform="web" if session else None)
     enable_debug_feature(stage, section, sections[section])
 
 

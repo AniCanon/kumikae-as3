@@ -51,12 +51,13 @@ class WebDebuggerTest(unittest.TestCase):
             game = root / "game"
             game.mkdir()
             (game / "kas3.gdextension").write_text("[libraries]\n")
-            (game / "export_presets.cfg").write_text('[preset.0]\nname="Web"\nplatform="Web"\n'
-                                                    '[preset.0.options]\nvariant/extensions_support=true\n')
+            preset = '[preset.0]\nname="Web"\nplatform="Web"\n[preset.0.options]\nvariant/thread_support=true\n'
+            (game / "export_presets.cfg").write_text(preset)
             kit = root / "kit/web"
             kit.mkdir(parents=True)
-            for name in ("libkas3_godot.wasm", "libkas3_godot_debug.wasm", "kas3_worker_debug_jspi.js", "kas3_worker_debug_asyncify.js"):
+            for name in ("kas3_worker.js", "libkas3_godot_debug.wasm", "kas3_worker_debug_jspi.js", "kas3_worker_debug_asyncify.js"):
                 (kit / name).touch()
+            (kit.parent / game_export.host_extension()[1]).touch()
             godot = root / "godot"
             godot.write_text('#!/bin/sh\nfor arg do product=$arg; done\necho "<head></head>" > "$product"\n'
                              'touch "$(dirname "$product")/libkas3_godot_debug.wasm"\n')
@@ -74,11 +75,13 @@ class WebDebuggerTest(unittest.TestCase):
                 while True:
                     packet = read_packet(process.stdout)
                     self.assertIsNotNone(packet)
+                    self.assertNotEqual(packet.get("event"), "terminated", "the vanilla Web preset failed to launch")
                     output = packet.get("body", {}).get("output", "")
                     if output.startswith("Web worker debugger: "):
                         with urlopen(output.split(": ", 1)[1].strip(), timeout=3) as reply:
                             self.assertIn(b"kumikae-worker-debug", reply.read())
                         break
+                self.assertEqual(preset, (game / "export_presets.cfg").read_text())
                 request(3, "disconnect")
                 while read_packet(process.stdout).get("event") != "terminated":
                     pass

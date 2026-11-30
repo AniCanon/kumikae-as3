@@ -21,7 +21,7 @@ This page is for someone using the plugin. To change it, read [ARCHITECTURE.md](
 | To run a game | Godot 4.7 |
 | For the Simulator | Xcode |
 
-The desktop Game configuration supports AS3 source debugging through an open Godot editor.
+Set an AS3 breakpoint, choose **Game**, **iOS**, or **Android** and press **Debug**. For a mobile target, select the simulator, emulator or device in the toolbar. The **Web** configuration supports breakpoints in browser workers.
 
 ## Build the plugin
 
@@ -102,14 +102,14 @@ appears in the Run window.
 | Godot | Found on the `PATH`, in `/opt/homebrew/bin` or `/usr/local/bin`, or in `/Applications` |
 | Project folder | This project |
 | Scene | The project's main scene |
-| Godot debugger port | 6006 |
+| External Godot debugger port | Automatic. Rider starts a debugger for this run. |
 
 Edit a script while the game runs and save. The game takes the new code and keeps its state. See
 [Hot reload](../../docs/hot-reload.md).
 
 ### Debug a desktop game
 
-Open the same project in Godot, set a breakpoint on an executable line in an `.as` file in Rider, select **Game**, and press **Debug**. The Godot editor launches the configured scene. If you changed the debug adapter port in Godot’s editor settings, enter the same number under **Game → Godot debugger port**.
+Set a breakpoint on an executable line in an `.as` file, select **Game**, and press **Debug**. Rider launches the configured scene with your breakpoints. To use a Godot editor you already have running as the debug adapter, enter its port under **Game → External Godot debugger port**.
 
 At a breakpoint, **Variables** shows the current invocation’s locals. **Step Over** on an `await` follows that invocation until it resumes, even if another call to the same function finishes first. The interpreter keeps these source locations and locals for the debug run. **Run** continues to use the normal playback configuration.
 
@@ -129,7 +129,7 @@ Install the matching Godot Web export templates and use a plugin kit with the We
 For an existing preset, enable **Extensions Support**, disable **Thread Support**, and include `*.as`.
 Use **Export Game** to create a release build for hosting.
 
-Set a breakpoint on an executable line in a worker’s `onMessage` or a static function passed to `Task.run`, select **Web**, and press **Debug**. The plugin enables `kas3_source_debug` in its temporary copy of the preset. In Rider’s **Debug** window select a worker to inspect its call stack, locals and members. **Pause**, **Step Into**, **Step Over**, **Step Out** and **Resume** apply to that worker while the game and its other workers can run. **Stop** disconnects the debugger and closes the local preview. Install the optional Web source debugger from the same build as the runtime. [Debug Web workers](../../docs/godot.md#debug-web-workers).
+Set a breakpoint on an executable line in a worker’s `onMessage` or a static function passed to `Task.run`, select **Web**, and press **Debug**. The plugin enables `kas3_source_debug` in its temporary copy of the preset. In Rider’s **Debug** window select a worker to inspect its call stack, locals and members. **Pause**, **Step Into**, **Step Over**, **Step Out** and **Resume** apply to that worker while the game and its other workers can run. **Stop** disconnects the debugger and closes the local preview. [Debug Web workers](../../docs/godot.md#debug-web-workers).
 
 To share an `AtomicInt` between browser workers, select **Enable cross-origin isolation** in the Web run configuration. This turns on COOP and COEP headers for the local preview. Leave it unchecked to test an ordinary static host. When publishing an isolated game, configure the production host to send the same headers.
 
@@ -153,7 +153,7 @@ application identifier from the preset, exports and builds the game, installs it
   the **AS3 execution** override (`Automatic`, `Interpreter`, or `Native`).
 - On macOS, the plugin bundles the AS3 runtimes and Simulator template when built alongside the compiler.
 
-For a mobile source-debug build, add `kas3_source_debug` to the preset’s **Custom Features**. The Android and iOS runners stage the matching optional debugger from the installed native kit. Attach a Godot remote debugger to inspect the running game. See [mobile debug exports and connection settings](../../docs/godot.md#debug-a-mobile-export).
+To debug, set a breakpoint in an executable AS3 statement, choose **iOS** or **Android** and the destination, then press **Debug**. Rider prepares a temporary debug export with the matching runtime, installs it and connects the debugger. Breakpoints set before launch can stop the first scene inside `_ready()`. Inspect the call stack and **Variables**, then **Step Over** to the next statement. See [mobile source debugging](../../docs/godot.md#debug-a-mobile-export).
 
 ## Release a mobile game
 

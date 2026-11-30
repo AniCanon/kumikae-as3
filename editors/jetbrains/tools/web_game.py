@@ -14,11 +14,15 @@ import game_export
 
 
 def export_stage(stage, native, godot, preset, output, debug_workers=False):
-    settings = game_export.validate_web_preset(stage, preset)
-    libraries = game_export.stage_web_runtime(stage, native)
-    if debug_workers or "kas3_source_debug" in (f.strip() for f in settings.get("custom_features", "").split(",")):
-        game_export.stage_web_debug(stage, native, preset)
+    if debug_workers:
+        game_export.stage_web_debug(stage, native, preset, session=True)
         libraries = {"libkas3_godot_debug.wasm"}
+    else:
+        settings = game_export.validate_web_preset(stage, preset)
+        libraries = game_export.stage_web_runtime(stage, native)
+        if "kas3_source_debug" in (f.strip() for f in settings.get("custom_features", "").split(",")):
+            game_export.stage_web_debug(stage, native, preset)
+            libraries = {"libkas3_godot_debug.wasm"}
     product = output / "index.html"
     game_export.run_export([godot, "--headless", "--path", str(stage), "--export-debug", preset, str(product)])
     if not product.is_file() or not any((output / name).is_file() for name in libraries):
