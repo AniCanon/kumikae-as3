@@ -100,12 +100,12 @@ void Project::before_shutdown() {
 	}
 }
 
-static bool load_precompiled(ir::Module *r_module, std::string *r_error) {
-	if (!FileAccess::file_exists(PRECOMPILED_MODULE)) {
-		*r_error = std::string("precompiled module ") + PRECOMPILED_MODULE + " is missing from the export";
+static bool load_precompiled(ir::Module *r_module, std::string *r_error, const char *p_path = PRECOMPILED_MODULE) {
+	if (!FileAccess::file_exists(p_path)) {
+		*r_error = std::string("precompiled module ") + p_path + " is missing from the export";
 		return false;
 	}
-	const PackedByteArray bytes = FileAccess::get_file_as_bytes(PRECOMPILED_MODULE);
+	const PackedByteArray bytes = FileAccess::get_file_as_bytes(p_path);
 	const std::optional<std::string> err = ir::read_binary(bytes.ptr(), static_cast<size_t>(bytes.size()), r_module);
 	if (err) {
 		*r_error = *err;
@@ -164,6 +164,12 @@ bool compile_scripts(std::vector<std::string> files, const String &root, ir::Mod
 #endif
 
 static bool load_project_module(ir::Module *r_module, std::string *r_errors) {
+#if defined(KAS3_MOBILE_SOURCE_DEBUGGER)
+	// An opted-in debug export can also play while disconnected. Only an active debugger gets a statement hook.
+	if (OS::get_singleton()->is_debug_build() && FileAccess::file_exists(MOBILE_DEBUG_MODULE)) {
+		return load_precompiled(r_module, r_errors, MOBILE_DEBUG_MODULE);
+	}
+#endif
 #if defined(KAS3_RUNTIME_ONLY)
 	return load_precompiled(r_module, r_errors);
 #else

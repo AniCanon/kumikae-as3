@@ -294,3 +294,9 @@ build. [Launch and inspect a scene](../../docs/godot.md#debug-as3-on-desktop).
 A script reload carries open worker mailboxes to the new interpreter. Godot checks their handler and
 callbacks before committing the edit. A mailbox running generated code holds the loaded program
 library until its current handler finishes and the replacement interpreter takes over.
+
+A mobile debug preset with the `kas3_source_debug` feature saves the same debug-library IR in
+`res://.kas3/debug.kas3`. Its dedicated mobile library is built with `KAS3_RUNTIME_ONLY=ON`
+and `KAS3_MOBILE_SOURCE_DEBUGGER=ON`. It loads that module from the pack and installs the hook
+only when the debug engine has an active debugger. The regular mobile library and release
+pack use the ordinary execution path. [Mobile debugging](../../docs/godot.md#debug-a-mobile-export).

@@ -24,6 +24,7 @@ import sys
 import tempfile
 
 import test_macos_export
+import test_mobile_debug_export
 import test_web_export
 import debugger_godot
 import native_godot
@@ -1086,6 +1087,7 @@ with tempfile.TemporaryDirectory() as edited:
     check("test folders: the folder the project names is left out",
           "VALUE the game's scripts run=6|6" in output and "have errors" not in output, output[-800:])
 
+test_mobile_debug_export.check(godot, extension, ["Android", "iOS"] if sys.platform == "darwin" else ["Android"])
 test_web_export.check_export(godot)
 test_macos_export.check_export(godot, project, check)
 

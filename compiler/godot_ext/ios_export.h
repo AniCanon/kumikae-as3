@@ -16,6 +16,7 @@ class AS3IOSExport : public godot::EditorExportPlugin {
 	std::vector<std::string> scripts_;
 	bool enabled_ = false;
 	bool debug_ = false;
+	bool mobile_debug_ = false;
 	bool ios_ = false;
 	bool web_ = false;
 	bool android_ = false;

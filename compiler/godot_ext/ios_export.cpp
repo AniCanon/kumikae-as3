@@ -249,12 +249,13 @@ void AS3IOSExport::_export_begin(const PackedStringArray &p_features, bool p_deb
 	android_ = p_features.has("android");
 	macos_ = p_features.has("macos");
 	web_ = p_features.has("web");
+	mobile_debug_ = p_debug && (ios_ || android_) && p_features.has(kas3::MOBILE_DEBUG_FEATURE);
 	enabled_ = false;
 	automatic_ = false;
 	if (ios_ || android_ || macos_) {
 		// Values 0 and 1 also preserve the choices saved by the old boolean option.
 		const int mode = get_option(OPTION);
-		enabled_ = mode == 1 || (mode == 2 && !p_debug);
+		enabled_ = !mobile_debug_ && (mode == 1 || (mode == 2 && !p_debug));
 		automatic_ = mode == 2;
 	}
 	debug_ = p_debug;
@@ -267,11 +268,11 @@ void AS3IOSExport::_export_file(const String &p_path, const String &, const Pack
 		skip(); // Added to the pack below only when its program opens a worker.
 		return;
 	}
-	if ((!web_ && !((ios_ || android_ || macos_) && enabled_)) || !p_path.ends_with(".as") || p_path.contains("/.") ||
+	if ((!web_ && !mobile_debug_ && !((ios_ || android_ || macos_) && enabled_)) || !p_path.ends_with(".as") || p_path.contains("/.") ||
 			kas3::excluded_script(p_path.utf8().get_data())) {
 		return;
 	}
-	if (web_) {
+	if (web_ || mobile_debug_) {
 		// Keep the script resource at its original path for scenes and the optional browser compiler.
 		// Loading each .as through scene customization would try to attach even plain AS3 classes.
 		Ref<FileAccess> source = FileAccess::open(p_path, FileAccess::READ);
@@ -282,7 +283,7 @@ void AS3IOSExport::_export_file(const String &p_path, const String &, const Pack
 		add_file(p_path, source->get_buffer(source->get_length()), false);
 		skip();
 	}
-	if (ios_ && scripts_.empty()) {
+	if (ios_ && enabled_ && scripts_.empty()) {
 		add_apple_embedded_platform_cpp_code(REGISTER_PROGRAM);
 		add_apple_embedded_platform_linker_flags("\"$(PROJECT_DIR)/$(PROJECT_NAME)/.kas3/$(PLATFORM_NAME).o\"");
 	}
@@ -292,7 +293,7 @@ void AS3IOSExport::_export_file(const String &p_path, const String &, const Pack
 // Godot flushes added files and shared objects after scene customization ends. At this point _export_file
 // has seen exactly the paths chosen by the preset, including its include/exclude filters and dependencies.
 bool AS3IOSExport::_begin_customize_scenes(const Ref<EditorExportPlatform> &, const PackedStringArray &) const {
-	return web_ || ((android_ || macos_) && enabled_);
+	return web_ || mobile_debug_ || ((android_ || macos_) && enabled_);
 }
 
 void AS3IOSExport::_end_customize_scenes() {
@@ -303,39 +304,41 @@ void AS3IOSExport::_end_customize_scenes() {
 		build_library();
 		return;
 	}
-	if (!web_) {
+	if (!web_ && !mobile_debug_) {
 		return;
 	}
 	kas3::ir::Module module;
 	std::string diagnostics;
-	if (!kas3::compile_scripts(std::move(scripts_), "res://", &module, &diagnostics)) {
+	if (!kas3::compile_scripts(std::move(scripts_), "res://", &module, &diagnostics, {}, mobile_debug_)) {
 		get_export_platform()->add_message(EditorExportPlatform::EXPORT_MESSAGE_ERROR, "ActionScript", String::utf8(diagnostics.c_str()));
 		return;
 	}
 	const std::vector<uint8_t> encoded = kas3::ir::write_binary(module);
-	for (const auto &function : module.functions) {
-		if (std::any_of(function.code.begin(), function.code.end(), [](const auto &instruction) {
-				return instruction.op == kas3::ir::Op::WorkerOpen || instruction.op == kas3::ir::Op::TaskRun ||
-						instruction.op == kas3::ir::Op::ParallelEachAsync;
-			})) {
-			const PackedByteArray worker = FileAccess::get_file_as_bytes(kas3::WEB_WORKER_KIT);
-			if (worker.is_empty()) {
-				get_export_platform()->add_message(EditorExportPlatform::EXPORT_MESSAGE_ERROR, "ActionScript",
-						"The Web worker runtime is missing. Install bin/web/kas3_worker.js from the matching Web kit.");
-				return;
+	if (web_) {
+		for (const auto &function : module.functions) {
+			if (std::any_of(function.code.begin(), function.code.end(), [](const auto &instruction) {
+					return instruction.op == kas3::ir::Op::WorkerOpen || instruction.op == kas3::ir::Op::TaskRun ||
+							instruction.op == kas3::ir::Op::ParallelEachAsync;
+				})) {
+				const PackedByteArray worker = FileAccess::get_file_as_bytes(kas3::WEB_WORKER_KIT);
+				if (worker.is_empty()) {
+					get_export_platform()->add_message(EditorExportPlatform::EXPORT_MESSAGE_ERROR, "ActionScript",
+							"The Web worker runtime is missing. Install bin/web/kas3_worker.js from the matching Web kit.");
+					return;
+				}
+				add_file(kas3::WEB_WORKER_PACKED, worker, false);
+				break;
 			}
-			add_file(kas3::WEB_WORKER_PACKED, worker, false);
-			break;
 		}
 	}
 	PackedByteArray bytes;
 	if (bytes.resize(static_cast<int64_t>(encoded.size())) != OK) {
-		get_export_platform()->add_message(EditorExportPlatform::EXPORT_MESSAGE_ERROR, "ActionScript", "No memory for the Web program.");
+		get_export_platform()->add_message(EditorExportPlatform::EXPORT_MESSAGE_ERROR, "ActionScript", "No memory for the compiled AS3 program.");
 		return;
 	}
 	std::memcpy(bytes.ptrw(), encoded.data(), encoded.size());
-	add_file(kas3::PRECOMPILED_MODULE, bytes, false);
-	get_export_platform()->add_message(EditorExportPlatform::EXPORT_MESSAGE_INFO, "ActionScript", "Packed precompiled AS3 module for Web.");
+	add_file(mobile_debug_ ? kas3::MOBILE_DEBUG_MODULE : kas3::PRECOMPILED_MODULE, bytes, false);
+	get_export_platform()->add_message(EditorExportPlatform::EXPORT_MESSAGE_INFO, "ActionScript", mobile_debug_ ? "Packed AS3 source debug module for mobile." : "Packed precompiled AS3 module for Web.");
 }
 
 // Android's library goes into the package for arm64-v8a; macOS's into the app's Frameworks, beside the
@@ -384,7 +387,7 @@ void AS3IOSExport::_end_generate_apple_embedded_project(const String &p_path, bo
 	const String destination = ProjectSettings::get_singleton()->globalize_path(p_path.get_basename()).path_join(".kas3");
 	kas3::ir::Module module;
 	std::string diagnostics;
-	const String error = kas3::compile_scripts(std::move(scripts_), "res://", &module, &diagnostics)
+	const String error = kas3::compile_scripts(std::move(scripts_), "res://", &module, &diagnostics, {}, mobile_debug_)
 			? build_ios_objects(module, destination, debug_)
 			: String::utf8(diagnostics.c_str());
 	if (!error.is_empty()) {
@@ -403,6 +406,7 @@ void AS3IOSExport::_export_end() {
 	android_ = false;
 	macos_ = false;
 	web_ = false;
+	mobile_debug_ = false;
 }
 
 void AS3ExportEditor::_enter_tree() {

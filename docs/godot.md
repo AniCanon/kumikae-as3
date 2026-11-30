@@ -436,8 +436,29 @@ Use `p name` or `p this.field` to read a value. AS3 object values show their cla
 
 Source debugging runs the main-thread interpreter from the desktop project folder. It keeps
 named locals available even when the program no longer reads them. Ordinary Play and exports use
-their usual optimizations. Native code, worker threads, Web and mobile currently expose runtime
-diagnostics only. Stepping across a hot reload and evaluating arbitrary AS3 expressions are outside the current debugger’s coverage.
+their usual optimizations. Mobile debug exports can use the same interpreter and debugger transport.
+Native code, worker threads and Web expose runtime diagnostics. Stepping across a hot reload and evaluating arbitrary AS3 expressions are outside the current debugger’s coverage.
+
+### Debug a mobile export
+
+Add `kas3_source_debug` to **Export → Features → Custom Features** in an Android or iOS preset.
+Install the optional debugger library alongside the regular runtime and put the matching entry
+in your project’s `.gdextension` file under `[libraries]`.
+
+```ini
+android.debug.kas3_source_debug.arm64 = "res://bin/debug/android/arm64-v8a/libkas3_godot.so"
+ios.debug.kas3_source_debug = "res://bin/debug/ios/kas3_godot.xcframework"
+```
+
+A debug export of that preset compiles the selected AS3 sources on the desktop, writes their
+source map and saved locals to `.kas3/debug.kas3`, and runs the result on the device interpreter.
+With **Deploy with Remote Debug** enabled, select a mobile device in Godot and deploy. Set an AS3
+breakpoint before launch so the device can stop during scene startup. Android can connect through
+Godot's ADB port forwarding. An iOS device needs a reachable Godot debugger endpoint. A tagged
+debug export can also run disconnected. A release export follows the preset's normal execution mode.
+
+The Android ARM64 emulator probe exercises the remote source stack, suspended sibling inspection
+and Step Over across `await`. [Build the optional libraries](../compiler/tests/README.md#mobile-source-debugger).
 
 ## Tests in a project
 

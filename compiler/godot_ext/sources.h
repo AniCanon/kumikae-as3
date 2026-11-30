@@ -11,6 +11,8 @@
 namespace kas3 {
 namespace ir { struct Module; }
 
+inline constexpr char MOBILE_DEBUG_FEATURE[] = "kas3_source_debug";
+inline constexpr char MOBILE_DEBUG_MODULE[] = "res://.kas3/debug.kas3";
 inline constexpr char PRECOMPILED_MODULE[] = "res://.kas3/program.kas3";
 
 // Lower a set of project scripts in the same order in a game and during export.

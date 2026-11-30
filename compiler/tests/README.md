@@ -359,3 +359,23 @@ scene runs once with debugging disabled. The `godot_extension` CTest runs this c
 `test_worker_reload_values` keeps an old handler executing while the owner reloads, then verifies cyclic
 DTOs, moved fields and the shared atomic cell. The Godot runner edits a temporary copy of
 `godot_worker_reload` while a worker has outstanding replies.
+
+### Mobile source debugger
+
+Build the optional debug runtimes from installed SDKs and a matching Godot 4.7 C++ bindings checkout.
+
+```sh
+ANDROID_NDK_HOME=/path/to/ndk compiler/tests/build_android_debugger.sh /path/to/godot-cpp
+compiler/tests/build_ios.sh /path/to/godot-cpp --source-debugger
+```
+
+The resulting files under `godot_project/bin/debug/` link the interpreter without the AS3 compiler.
+The desktop `godot_extension` suite checks real Android and iOS debug and release packs, including
+excluded source files. [Export preset and descriptor setup](../../docs/godot.md#debug-a-mobile-export).
+
+`mobile_debugger_peer.gd` receives the fixture from `debugger_godot.py` through Godot’s standard
+remote debugger. Run the peer in a separate minimal Godot project with
+`godot --headless -s mobile_debugger_peer.gd -- <port> 13,15,16`. A debug build of the fixture
+connects with `--remote-debug tcp://127.0.0.1:<port> --breakpoints res://DebugProbe.as:13`.
+On Android, forward that device port with `adb -s <serial> reverse --no-rebind tcp:<port> tcp:<port>`.
+The peer checks the same invocation at all three stops and its sibling’s retained locals.

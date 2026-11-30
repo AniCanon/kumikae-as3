@@ -16,6 +16,7 @@ if(KAS3_SANITIZE)
 endif()
 
 option(KAS3_WEB_THREADS "Build the Web Godot extension with pthreads" OFF)
+option(KAS3_MOBILE_SOURCE_DEBUGGER "Enable Godot source debugging in a dedicated mobile debug extension" OFF)
 option(KAS3_RUNTIME_ONLY "Build the Godot extension without the AS3 compiler front end (loads precompiled .kas3 modules)" OFF)
 if(EMSCRIPTEN)
     # Every static library linked into a Web GDExtension side module must match godot-cpp's side-module ABI,
@@ -172,6 +173,9 @@ if(KAS3_GODOT_CPP)
     endif()
     # godot-cpp's casts need run-time type information, so this glue has it; the interpreter does not.
     target_compile_options(kas3_godot_common PUBLIC -fno-exceptions -Wall -Wextra -Werror)
+    if(KAS3_MOBILE_SOURCE_DEBUGGER)
+        target_compile_definitions(kas3_godot_common PUBLIC KAS3_MOBILE_SOURCE_DEBUGGER=1)
+    endif()
     if(KAS3_RUNTIME_ONLY)
         target_compile_definitions(kas3_godot_common PUBLIC KAS3_RUNTIME_ONLY=1)
         target_link_libraries(kas3_godot_common PUBLIC godot-cpp kas3runtime kas3vm kas3ir_core)

@@ -1,7 +1,7 @@
 #include "source_debugger.h"
 #include "language.h"
 
-#if defined(IOS_ENABLED) || defined(__ANDROID__) || defined(__EMSCRIPTEN__) || defined(KAS3_RUNTIME_ONLY)
+#if defined(__EMSCRIPTEN__) || (!defined(KAS3_MOBILE_SOURCE_DEBUGGER) && (defined(IOS_ENABLED) || defined(__ANDROID__) || defined(KAS3_RUNTIME_ONLY)))
 // These targets use the runtime diagnostics and do not link the desktop statement hook or its inspector.
 using namespace godot;
 namespace kas3 {
@@ -31,6 +31,7 @@ TypedArray<Dictionary> AS3Language::_debug_get_current_stack_info() { return {};
 #include <godot_cpp/classes/dir_access.hpp>
 #include <godot_cpp/classes/engine.hpp>
 #include <godot_cpp/classes/engine_debugger.hpp>
+#include <godot_cpp/classes/file_access.hpp>
 #include <godot_cpp/classes/os.hpp>
 #include <godot_cpp/classes/project_settings.hpp>
 
@@ -39,11 +40,15 @@ using namespace godot;
 namespace kas3 {
 
 bool source_debug_enabled() {
-	return !Engine::get_singleton()->is_editor_hint() && EngineDebugger::get_singleton()->is_active() &&
-			(OS::get_singleton()->get_cmdline_user_args().has("--kas3-debug") ||
+	if (Engine::get_singleton()->is_editor_hint() || !EngineDebugger::get_singleton()->is_active()) return false;
+#if defined(KAS3_MOBILE_SOURCE_DEBUGGER)
+	return OS::get_singleton()->is_debug_build() && FileAccess::file_exists(MOBILE_DEBUG_MODULE);
+#else
+	return (OS::get_singleton()->get_cmdline_user_args().has("--kas3-debug") ||
 			 OS::get_singleton()->get_environment("KAS3_DEBUG") == "1" ||
 			 static_cast<bool>(ProjectSettings::get_singleton()->get_setting("actionscript/debugger/enabled", false))) &&
 			DirAccess::dir_exists_absolute(ProjectSettings::get_singleton()->globalize_path(scripts_root()));
+#endif
 }
 
 namespace {

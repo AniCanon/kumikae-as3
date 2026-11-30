@@ -82,24 +82,28 @@ def check_yield(root, cmd, env, stream, asynchronous_pull=False):
     return result.stdout
 
 
+def make_project(root, extension):
+    (root / "bin").mkdir()
+    library = "libkas3_godot" + Path(extension).suffix
+    shutil.copy2(extension, root / "bin" / library)
+    (root / "kas3.gdextension").write_text(
+        '[configuration]\nentry_symbol="kas3_godot_init"\ncompatibility_minimum="4.7"\n'
+        f'[libraries]\nmacos="res://bin/{library}"\nlinux="res://bin/{library}"\nwindows="res://bin/{library}"\n')
+    (root / ".godot").mkdir()
+    (root / ".godot/extension_list.cfg").write_text("res://kas3.gdextension\n")
+    (root / "DebugProbe.as").write_text(SCRIPT)
+    (root / "project.godot").write_text(
+        'config_version=5\n[application]\nconfig/name="AS3 debugger"\nrun/main_scene="res://main.tscn"\n'
+        '[rendering]\nrenderer/rendering_method="gl_compatibility"\n')
+    (root / "main.tscn").write_text(
+        '[gd_scene load_steps=2 format=3]\n[ext_resource type="Script" path="res://DebugProbe.as" id="1"]\n'
+        '[node name="Probe" type="Node"]\nscript = ExtResource("1")\n')
+
+
 def check(godot, extension):
     with tempfile.TemporaryDirectory(prefix="kas3-debug-") as temporary:
         root = Path(temporary)
-        (root / "bin").mkdir()
-        library = "libkas3_godot" + Path(extension).suffix
-        shutil.copy2(extension, root / "bin" / library)
-        (root / "kas3.gdextension").write_text(
-            '[configuration]\nentry_symbol="kas3_godot_init"\ncompatibility_minimum="4.7"\n'
-            f'[libraries]\nmacos="res://bin/{library}"\nlinux="res://bin/{library}"\nwindows="res://bin/{library}"\n')
-        (root / ".godot").mkdir()
-        (root / ".godot/extension_list.cfg").write_text("res://kas3.gdextension\n")
-        (root / "DebugProbe.as").write_text(SCRIPT)
-        (root / "project.godot").write_text(
-            'config_version=5\n[application]\nconfig/name="AS3 debugger"\nrun/main_scene="res://main.tscn"\n'
-            '[rendering]\nrenderer/rendering_method="gl_compatibility"\n')
-        (root / "main.tscn").write_text(
-            '[gd_scene load_steps=2 format=3]\n[ext_resource type="Script" path="res://DebugProbe.as" id="1"]\n'
-            '[node name="Probe" type="Node"]\nscript = ExtResource("1")\n')
+        make_project(root, extension)
         lines = SCRIPT.splitlines()
         stop = next(i for i, line in enumerate(lines, 1) if "marker +=" in line)
         wait = next(i for i, line in enumerate(lines, 1) if "await Task" in line)
