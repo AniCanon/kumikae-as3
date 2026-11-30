@@ -491,7 +491,7 @@ Your scripts run on the interpreter, which needs no build step, or as native cod
 |---|---|---|
 | `actionscript/debugger/enabled` | `false` | Enables AS3 source breakpoints when a desktop game starts with Godot’s debugger attached |
 | `actionscript/native/play` | On, on macOS. Off elsewhere | Builds and runs native code when a game runs from its project folder |
-| `actionscript/limits/script_timeout_seconds` | `15` | How long a call from the engine can run before Error #1502 stops it. `0` means no limit |
+| `actionscript/limits/script_timeout_seconds` | `15` | Time limit for script calls, including worker handlers, jobs and parallel callbacks. `0` disables the time limit |
 | `actionscript/tests/folders` | `["res://tests"]` | The folders whose scripts are left out of the game |
 
 | Environment variable | What it does |

@@ -30,7 +30,7 @@ struct WorkerSession::State final : Output {
 
 	State(const ir::Module &p_module, uint32_t p_timeout, const std::atomic<bool> *p_shutdown, WorkerImage p_image,
 			std::shared_ptr<NoEngine> p_engine) :
-			image(std::move(p_image)), module(p_module), timeout(p_timeout ? p_timeout : Interpreter::FLASH_TIME_LIMIT),
+			image(std::move(p_image)), module(p_module), timeout(p_timeout),
 			shutdown(p_shutdown), engine(std::move(p_engine)), host(engine ? Host(*this, *engine, *engine) : Host(*this)) {}
 	~State() override {
 		if (handler) handler_vm->release_object(handler);

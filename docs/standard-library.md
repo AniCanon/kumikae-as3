@@ -142,7 +142,7 @@ class Counter implements CounterHandler {
 
 The two replies print `1 4` and `2 7`. A successful `post(message):uint` snapshots the input
 before returning its request ID. Posting a message a host cannot transfer, or posting after
-`close()`, throws on the caller. Callbacks run on the owner during Godot's frame update. `drain()` polls for completed replies
+`close()`, throws on the caller. Godot delivers up to 64 replies per frame on the owner, rotating among mailboxes with ready replies. `drain()` polls for completed replies
 when you drive the interpreter yourself. `close()` stops new posts and lets accepted messages finish.
 A thrown error reaches `onFailure` with its request ID and AS3 stack. The next message can still run.
 
