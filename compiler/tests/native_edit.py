@@ -4,15 +4,16 @@ from pathlib import Path
 import subprocess
 import threading
 
-from play_godot import cache, libraries, settled
+from play_godot import PATIENCE, cache, libraries, settled
 
 
 def check_native_edit(godot, project):
     path = Path(project)
     env = dict(os.environ, KAS3_NATIVE_PLAY="1", KAS3_NATIVE_COUNTS="1", KAS3_NATIVE_ALLOCATION_PROBE="NativeEdit/result")
     env.pop("KAS3_PROGRAM_LIBRARY", None)
+    env["KAS3_TEST_BUILD_SECONDS"] = str(PATIENCE)
     cmd = [godot, "--headless", "--path", project, "--max-fps", "240"]
-    warm = subprocess.run(cmd, env=dict(env, KAS3_WARM_NATIVE="1"), text=True, capture_output=True, timeout=60)
+    warm = subprocess.run(cmd, env=dict(env, KAS3_WARM_NATIVE="1"), text=True, capture_output=True, timeout=PATIENCE + 30)
     assert warm.returncode == 0 and "WARM 7" in warm.stdout and settled(project) and libraries(project), warm.stdout + warm.stderr
     original = (path / "NativeEdit.as").read_text()
     first_library = Path(cache(project)) / libraries(project)[0]
@@ -26,7 +27,7 @@ def check_native_edit(godot, project):
         reader = threading.Thread(target=observe)
         reader.start()
         try:
-            status = game.wait(timeout=60)
+            status = game.wait(timeout=PATIENCE + 30)
         finally:
             if game.poll() is None:
                 game.kill()
