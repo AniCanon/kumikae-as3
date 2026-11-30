@@ -173,6 +173,10 @@ Flash Player.
 `test_vm`, `test_runtime`, `test_library`, the `programs` group, and the sanitizer build. Every program in
 `tests/run/` must leave nothing alive when it ends.
 
+### Signal streams
+
+A signal stream grows its typed queue as emissions arrive. A positive capacity evicts the oldest unread value when full. The default queue uses the same storage and allocation limits as a VM vector.
+
 ### Async error traces
 
 Stream and sequence traces show one entry per AS3 activation. An unobserved stream failure reports the original AS3 throw site, including when a producer throws a primitive value. An Error crossing an await keeps its AS3 identity. While the awaiting function or a synchronous helper handles it, `getStackTrace()` includes the original stack followed by the `awaited at` lines on that path. Two functions awaiting the same failed task see their own paths. Reading the Error outside those contexts returns its original stack. `Cancelled.getStackTrace()` formats the current observation site on request.

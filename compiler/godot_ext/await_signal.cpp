@@ -52,11 +52,10 @@ std::optional<vm::Slot> payload(vm::Interpreter &p_vm, const ir::Field &p_field,
 	return p_kind == ir::Kind::Any ? vm::any::object(array) : result;
 }
 
-void fail(const Registration &p_wait, bool p_overflow) {
+void fail_conversion(const Registration &p_wait) {
 	auto &vm = *p_wait->vm;
-	const char *message = p_overflow ? "Signal stream backlog exceeded 65536 values." : "Cannot convert the emitted signal arguments.";
-	const auto klass = p_overflow ? vm.module().range_error_class : vm.module().type_error_class;
-	auto *object = vm::new_error(vm.heap(), klass, vm::new_string(message));
+	const char *message = "Cannot convert the emitted signal arguments.";
+	auto *object = vm::new_error(vm.heap(), vm.module().type_error_class, vm::new_string(message));
 	const auto error = object ? vm::any::object(object) : vm::any::string(vm::new_string(message));
 	if (p_wait->stream) vm.fail_stream(p_wait->recipient, error);
 	else if (p_wait->frame_field != ir::NONE) vm.deliver_frame_signal(p_wait->recipient, true, error);
@@ -114,7 +113,7 @@ void deliver(const Registration &p_wait, ArgumentView p_values) {
 	const auto &field = vm.module().classes[recipient->klass].fields[index];
 	const auto result = payload(vm, field, p_values);
 	if (!result) {
-		fail(p_wait, false);
+		fail_conversion(p_wait);
 	} else {
 		if (p_wait->stream) vm.emit_stream(recipient, *result);
 		else if (p_wait->frame_field != ir::NONE) vm.deliver_frame_signal(recipient, false, *result);
@@ -128,15 +127,13 @@ void deliver(const Registration &p_wait, ArgumentView p_values) {
 
 void flush(const Registration &p_wait) {
 	std::unique_ptr<std::deque<Arguments>> pending;
-	bool closed, overflow;
+	bool closed;
 	{
 		std::lock_guard<std::mutex> held(p_wait->mutex());
 		pending.swap(p_wait->pending);
 		closed = p_wait->closed;
-		overflow = p_wait->overflow;
 		p_wait->queued = false;
 	}
-	if (p_wait->recipient && overflow) fail(p_wait, true);
 	if (pending) for (const auto &values : *pending) deliver(p_wait, { nullptr, &values, values.size() });
 	if (p_wait->recipient && closed) {
 		if (p_wait->stream) p_wait->vm->end_stream(p_wait->recipient);

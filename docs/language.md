@@ -163,7 +163,7 @@ starts detached work. Godot cancels an attached script’s waiting tasks when it
 | `Task.any(tasks)` | The index of the first task to finish, including tasks that finished before the call. Other tasks keep running. |
 | `Task.results(tasks)` | A stream of results in completion order. Leaving the loop early cancels its outstanding inputs. |
 | `await signal` | Resumes with the signal payload. A signal with no arguments gives `null` when read dynamically, one gives the argument, and several give an `Array`. |
-| `signal.stream(n)` | A stream of emissions. A positive capacity keeps the most recent `n` buffered emissions. The default FIFO reports overflow at 65,536 buffered emissions. |
+| `signal.stream(n)` | A stream of emissions. A positive capacity keeps the most recent `n` buffered emissions. Omitting the capacity or passing zero retains unread emissions in arrival order and grows the buffer as needed. |
 
 Start both jobs before awaiting the group to give the pool two independent pieces of work.
 The position of each result matches the input task’s position.

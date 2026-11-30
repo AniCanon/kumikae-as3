@@ -77,5 +77,15 @@ package {
 			engineResults = (await sameNode(node)) === node && (await sameNode(null)) === null
 					&& later.x == 12 && later.y == 3;
 		}
+		public var orderedBursts:int;
+		public async function readBurst(source:Signal, gate:Signal, capacity:int, total:int):void {
+			var next:int = capacity > 0 ? total - capacity : 0;
+			for each await (var value:* in source.stream(capacity)) {
+				if (value == -1) { await gate; continue; }
+				if (value != next) return;
+				if (++next == total) { ++orderedBursts; break; }
+			}
+		}
+
 	}
 }

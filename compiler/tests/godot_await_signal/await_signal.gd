@@ -15,6 +15,10 @@ var saved_connections: Array
 var order_ok := false
 
 func _ready() -> void:
+	if "--stream-burst" in OS.get_cmdline_user_args():
+		set_process(false)
+		check_burst()
+		return
 	if "--reload-wait" in OS.get_cmdline_user_args():
 		set_process(false)
 		check_reload()
@@ -127,3 +131,21 @@ func save_script(path: String, text: String) -> void:
 	var file := FileAccess.open(path, FileAccess.WRITE)
 	file.store_string(text)
 	file.close()
+
+func check_burst() -> void:
+	const total := 65539
+	probe.readBurst(emitter.one, emitter.gate, 0, total)
+	probe.readBurst(emitter.one, emitter.gate, 65537, total)
+	emitter.one.emit(-1)
+	var thread := Thread.new()
+	thread.start(func():
+		for i in total:
+			emitter.one.emit(i))
+	thread.wait_to_finish()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	emitter.gate.emit()
+	var ok: bool = probe.orderedBursts == 2 and emitter.one.get_connections().is_empty()
+	print("STREAM_BURST ordered=%s" % ok)
+	emitter.free()
+	get_tree().quit(0 if ok else 1)

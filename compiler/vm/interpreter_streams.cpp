@@ -51,8 +51,8 @@ void Interpreter::stream_op(const ir::Function &, const ir::Instruction &p_in) {
 			return;
 		case Op::StreamSignal: {
 			const int32_t limit = r[p_in.c].i;
-			if (limit < 0 || limit > MAX_SIGNAL_BACKLOG) {
-				raise(module_.range_error_class, "Signal stream capacity is outside 0 to 65536.");
+			if (limit < 0) {
+				raise(module_.range_error_class, "Signal stream capacity must be nonnegative.");
 				return;
 			}
 			own_field(stream, LIMIT).i = limit;

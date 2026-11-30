@@ -19,8 +19,12 @@ bool StreamBuffers::enqueue(Object *p_stream, Slot p_value) {
 	}
 	if (!queue || count == queue->length) {
 		const uint32_t type = vm_.module().classes[p_stream->klass].fields[QUEUE].klass;
-		const uint32_t capacity = std::min(limit ? limit : UINT32_MAX, count > UINT32_MAX / 2 ? UINT32_MAX : std::max(4u, count * 2));
-		if (capacity <= count) return false;
+		if (count == MAX_VECTOR_LENGTH) {
+			vm_.out_of_memory();
+			return false;
+		}
+		const uint32_t maximum = limit ? std::min(limit, MAX_VECTOR_LENGTH) : MAX_VECTOR_LENGTH;
+		const uint32_t capacity = std::min(maximum, std::max(4u, count * 2));
 		Vector *grown = vector_new(vm_.library_, type, capacity, false);
 		if (!grown) return false;
 		for (uint32_t i = 0; i < count; ++i) {

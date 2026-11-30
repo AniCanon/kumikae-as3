@@ -1,7 +1,6 @@
 #include "signal_inbox.h"
 
 #include "program.h"
-#include "stream_protocol.h"
 
 #include <godot_cpp/variant/array.hpp>
 #include <godot_cpp/core/gdextension_interface_loader.hpp>
@@ -53,10 +52,9 @@ void call(void *p_data, const GDExtensionConstVariantPtr *p_args, GDExtensionInt
 	const bool main = on_main_thread();
 	// Dropping a queued Variant can free a Callable, which may reenter this inbox.
 	Arguments evicted;
-	std::unique_ptr<std::deque<Arguments>> overflowed;
 	{
 		std::lock_guard<std::mutex> held(wait->mutex());
-		if (wait->closed || wait->overflow || (wait->fired && !wait->stream)) return;
+		if (wait->closed || (wait->fired && !wait->stream)) return;
 		wait->fired = true;
 		if (!main) {
 			if (!wait->pending) wait->pending = std::make_unique<std::deque<Arguments>>();
@@ -64,11 +62,8 @@ void call(void *p_data, const GDExtensionConstVariantPtr *p_args, GDExtensionInt
 			if (wait->capacity > 0 && pending.size() >= static_cast<size_t>(wait->capacity)) {
 				evicted = std::move(pending.front());
 				pending.pop_front();
-			} else if (pending.size() >= ir::stream_protocol::MAX_SIGNAL_BACKLOG) {
-				overflowed = std::move(wait->pending);
-				wait->overflow = true;
 			}
-			if (!wait->overflow) pending.emplace_back(snapshot(args, p_count));
+			pending.emplace_back(snapshot(args, p_count));
 			wake_locked(wait);
 			return;
 		}

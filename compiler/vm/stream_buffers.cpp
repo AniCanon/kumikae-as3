@@ -76,12 +76,6 @@ void StreamBuffers::publish(Object *p_stream, Slot p_typed) {
 
 void StreamBuffers::emit(Object *p_stream, Slot p_any) {
 	if (!signals_.count(p_stream)) return;
-	if (!own_field(p_stream, LIMIT).i && own_field(p_stream, COUNT).u >= MAX_SIGNAL_BACKLOG) {
-		Object *error = new_error(vm_.heap(), vm_.module().range_error_class, new_string("Signal stream backlog exceeded 65536 values."));
-		fail(p_stream, any::object(error), true);
-		vm_.release_object(error);
-		return;
-	}
 	const auto &fields = vm_.module().classes[p_stream->klass].fields;
 	const auto &queue = vm_.module().classes[fields[QUEUE].klass];
 	Slot typed{};

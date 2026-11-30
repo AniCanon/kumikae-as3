@@ -39,7 +39,6 @@ struct Wait {
 	std::atomic<bool> closed{ false };
 	bool stream = false;
 	bool queued = false;
-	bool overflow = false;
 	bool fired = false;
 	std::mutex &mutex() const;
 	void retain() { references.fetch_add(1, std::memory_order_relaxed); }

@@ -345,6 +345,12 @@ with tempfile.TemporaryDirectory() as scratch:
           "AWAIT_SIGNAL ok=true inline=true deferred=true empty=true array=true cancelled=true typed=true streams=true" in output,
           output[-1800:])
 
+    burst = subprocess.run([godot, "--headless", "--path", fixture, "--max-fps", "120", "--quit-after", "135", "--", "--stream-burst"],
+                           capture_output=True, text=True, timeout=30)
+    output = burst.stdout + burst.stderr
+    check("foreign-thread signal streams retain bursts and honor large explicit capacities",
+          burst.returncode == 0 and "STREAM_BURST ordered=true" in output and "ERROR:" not in output, output[-1800:])
+
     reloaded = subprocess.run([godot, "--headless", "--path", fixture, "--quit-after", "30", "--", "--reload-wait"],
                               capture_output=True, text=True, timeout=30, env=dict(os.environ, KAS3_NATIVE_PLAY="0"))
     output = reloaded.stdout + reloaded.stderr

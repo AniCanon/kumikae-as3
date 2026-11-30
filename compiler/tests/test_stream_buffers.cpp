@@ -74,17 +74,38 @@ int main() {
 	signal.p = &host;
 	vm.set_field(s, stream::SIGNAL, signal);
 	auto *first = request(vm, s, 0);
-	for (int i = 0; i < stream::MAX_SIGNAL_BACKLOG + 2; ++i) vm.emit_stream(s, vm::any::integer(i));
-	auto *last = request(vm, s, 0);
-	CHECK_EQ(vm::own_field(last, task::STATUS).i, task::FAILED);
-	auto *error = static_cast<vm::Object *>(vm::any::pointer(vm::own_field(last, task::ERROR)));
-	CHECK(error && error->klass == module.range_error_class);
-	CHECK_EQ(vm::own_field(s, stream::COUNT).u, 0u);
+	constexpr int burst = 65539;
+	for (int i = 0; i < burst; ++i) vm.emit_stream(s, vm::any::integer(i));
+	CHECK_EQ(vm::own_field(s, stream::COUNT).u, uint32_t(burst - 1));
+	vm.end_stream(s);
+	bool ordered = true;
+	for (int i = 1; i < burst && ordered; ++i) {
+		auto *next = request(vm, s, 0);
+		ordered = vm::own_field(next, task::RESULT).b && vm::own_field(s, stream::CURRENT).i == i;
+		vm.release_object(next);
+	}
+	CHECK(ordered);
 	vm.release_object(first);
-	vm.release_object(last);
 	vm.release_object(s);
-	CHECK_EQ(host.connects, 4);
-	CHECK_EQ(host.drops, 4);
-	CHECK_EQ(host.errors.size(), size_t(1)); // The overflowed pull above deliberately has no AS3 await.
+	CHECK(host.errors.empty());
+	// A genuine allocation failure ends the stream and reaches its next reader.
+	s = vm.construct(buffered);
+	vm.set_field(s, stream::SIGNAL, signal);
+	first = request(vm, s, 0);
+	for (int i = 0; i < 5; ++i) vm.emit_stream(s, vm::any::integer(i));
+	vm::fail_allocations(1);
+	vm.emit_stream(s, vm::any::integer(5));
+	vm::fail_allocations(0);
+	CHECK(vm::own_field(s, stream::FAILED).b);
+	CHECK_EQ(vm::own_field(s, stream::COUNT).u, 0u);
+	auto *failed = request(vm, s, 0);
+	CHECK_EQ(vm::own_field(failed, task::STATUS).i, task::FAILED);
+	vm.release_object(failed);
+	vm.release_object(first);
+	vm.release_object(s);
+	CHECK_EQ(host.connects, 5);
+	CHECK_EQ(host.drops, 5);
+	CHECK_EQ(host.errors.size(), size_t(1));
+	if (!host.errors.empty()) CHECK(host.errors.front().find(vm::OUT_OF_MEMORY) != std::string::npos);
 	return check::finish();
 }
