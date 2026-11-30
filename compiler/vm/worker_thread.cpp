@@ -7,6 +7,7 @@
 #include <deque>
 #include <mutex>
 #include <thread>
+#include <variant>
 
 
 namespace kas3 {
@@ -15,8 +16,7 @@ namespace {
 
 struct Request {
 	uint32_t id;
-	WorkerBytes value;
-	WorkerImage next;
+	std::variant<WorkerBytes, WorkerImage> value;
 };
 
 class WorkerThread final : public WorkerTransport {
@@ -52,11 +52,11 @@ class WorkerThread final : public WorkerTransport {
 				request = std::move(queued_.front());
 				queued_.pop_front();
 			}
-			if (request.next.module) {
-				session.reload(std::move(request.next), request.id);
+			if (auto *image = std::get_if<WorkerImage>(&request.value)) {
+				session.reload(std::move(*image), request.id);
 				continue;
 			}
-			WorkerReply reply = session.execute(request.id, request.value);
+			WorkerReply reply = session.execute(request.id, std::get<WorkerBytes>(request.value));
 			std::lock_guard<std::mutex> lock(mutex_);
 			if (!shutdown_.load(std::memory_order_relaxed)) replies_.push_back(std::move(reply));
 		}
@@ -84,7 +84,7 @@ public:
 		{
 			std::lock_guard<std::mutex> lock(mutex_);
 			if (closed_) return false;
-			queued_.push_back({ p_id, std::move(p_value), {} });
+			queued_.push_back({ p_id, std::move(p_value) });
 		}
 		available_.notify_one();
 		return true;
@@ -93,7 +93,7 @@ public:
 		{
 			std::lock_guard<std::mutex> lock(mutex_);
 			if (closed_) return;
-			queued_.push_back({ p_handler, {}, std::move(p_image) });
+			queued_.push_back({ p_handler, std::move(p_image) });
 		}
 		available_.notify_one();
 	}
