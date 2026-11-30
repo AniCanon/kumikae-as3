@@ -5,6 +5,11 @@
 namespace kas3 {
 namespace vm {
 
+TaskFailures &Interpreter::failure_records() {
+	if (!heap_.task_failures) heap_.task_failures = std::make_unique<TaskFailures>(host_.output);
+	return *heap_.task_failures;
+}
+
 void TaskScheduler::remember_failure(Object *p_task, Slot p_value, AsyncFailure *p_origin) {
 	auto *error = any::tag(p_value) == AnyTag::Object ? static_cast<Object *>(any::pointer(p_value)) : nullptr;
 	if (error && ir::async_protocol::is_cancelled(vm_.module_.classes[error->klass])) return;
