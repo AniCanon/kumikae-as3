@@ -14,7 +14,6 @@ import com.intellij.openapi.project.Project
 import com.intellij.platform.dap.DapBreakpointsDescription
 import com.intellij.platform.dap.DapLaunchArgumentsProvider
 import com.intellij.platform.dap.DapStartRequest
-import com.intellij.platform.dap.DebugAdapterDescriptor
 import com.intellij.platform.dap.DebugAdapterId
 import com.intellij.platform.dap.DebugAdapterSupportProvider
 import com.intellij.platform.dap.LaunchRequestArguments
@@ -49,7 +48,7 @@ internal class GameDebugArguments : DapLaunchArgumentsProvider {
 internal class GodotAdapterProvider : DebugAdapterSupportProvider<GodotAdapter> {
     override val adapterId = GodotAdapter
 
-    override fun createDebugAdapterDescriptor(project: Project) = object : DebugAdapterDescriptor<GodotAdapter>() {
+    override fun createDebugAdapterDescriptor(project: Project) = object : GodotSessionDescriptor() {
         override val id = GodotAdapter
         override fun createVirtualFileResolver() = GodotSourceResolver(project, super.createVirtualFileResolver())
         override val breakpointsDescription =

@@ -112,6 +112,9 @@ internal object UiProbeDebugger {
                 val argument = if (web || worker) "value" else "id"
                 check("saved" in variables && argument in variables) { "Missing locals in ${variables.keys}" }
                 observed += "${source.name}:${expected.line + 1} locals=${variables.keys}"
+                if (System.getenv("KUMIKAE_INSPECTION_PROBE") == "1") {
+                    observed += UiProbeDebuggerInspection.verify(checkNotNull(debugger.currentSession), frame, index)
+                }
                 Files.write(report.resolve("debugger-stops.txt"), observed)
                 val next = stops.getOrNull(index + 1) ?: break
                 UiProbeDispatch.edt {
