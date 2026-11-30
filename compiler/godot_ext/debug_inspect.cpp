@@ -99,7 +99,10 @@ std::optional<InspectValue> element(vm::Interpreter &p_vm, vm::Vector *p_vector,
 			p_vm.heap().put(p_type.element, vm::slots_of(p_vector)[at], p_vm.heap().share(p_type.element, v));
 		}
 	}, p_type.element_type);
-	if (p_type.element_bare != ir::Bare::None) p_vm.discard(Kind::Val, held);
+	if (p_type.element_bare != ir::Bare::None) {
+		p_vm.discard(Kind::Val, held);
+		value.write = [store = std::move(value.write)](const Variant &v) { return v.get_type() != Variant::NIL && store(v); };
+	}
 	return value;
 }
 
@@ -108,6 +111,7 @@ std::optional<InspectValue> child(vm::Interpreter &p_vm, const InspectValue &p_p
 	if (!obj) return inspect_native_child(p_parent, p_key);
 	const auto &type = p_vm.module().classes[obj->klass];
 	if (type.element != Kind::Void) return element(p_vm, static_cast<vm::Vector *>(obj), type, p_key);
+	if (p_key.get_type() == Variant::DICTIONARY && !type.native_base.empty()) return inspect_native_child(slot(p_vm, vm::owner_field(obj), Kind::Ref), p_key);
 	if (p_key.get_type() != Variant::STRING) return {};
 	const std::string key = bytes(p_key);
 	if (type.table) {
@@ -130,7 +134,8 @@ std::optional<InspectValue> child(vm::Interpreter &p_vm, const InspectValue &p_p
 
 Dictionary describe(vm::Interpreter &p_vm, const InspectValue &p_value, const Variant &p_key) {
 	Dictionary result;
-	result["name"] = p_key.get_type() == Variant::INT ? "[" + p_key.stringify() + "]" : String(p_key);
+	if (p_key.get_type() == Variant::DICTIONARY) result["name"] = String(Dictionary(p_key).get("method", "")) + "()";
+	else result["name"] = p_key.get_type() == Variant::INT ? "[" + p_key.stringify() + "]" : String(p_key);
 	result["key"] = p_key;
 	result["type"] = p_value.type;
 	result["writable"] = static_cast<bool>(p_value.write);
@@ -186,6 +191,7 @@ class FrameInspection {
 
 	std::optional<InspectValue> resolve(const Variant &p_key) {
 		if (cursor_) return child(vm_, *cursor_, p_key);
+		if (p_key.get_type() == Variant::DICTIONARY && root_ != "locals") return member(p_key);
 		if (p_key.get_type() != Variant::STRING) return {};
 		if (root_ != "members") {
 			auto value = local(vm_, frame_, bytes(p_key));
@@ -252,7 +258,10 @@ public:
 		if (path_.is_empty() || path_.size() > 64 || (root_ != "auto" && root_ != "locals" && root_ != "members")) return error("Invalid AS3 variable path.");
 		for (int64_t i = 1; i < path_.size(); ++i) {
 			cursor_ = resolve(path_[i]);
-			if (!cursor_) return error("Unknown AS3 variable or property: " + path_[i].stringify());
+			if (!cursor_) {
+				if (path_[i].get_type() == Variant::DICTIONARY) return error("Unavailable native inspection query or invalid arguments: " + String(Dictionary(path_[i]).get("method", "")));
+				return error("Unknown AS3 variable or property: " + path_[i].stringify());
+			}
 		}
 		const String op = p_req.get("op", "");
 		if (op == "list") return list(p_req);
@@ -260,13 +269,9 @@ public:
 		if (op == "write") {
 			if (!cursor_->write) return error("This value is read-only.");
 			if (!p_req.has("value")) return error("Missing replacement value.");
-			Variant value = p_req["value"];
-			if (value.get_type() == Variant::DICTIONARY) {
-				const String encoded = Dictionary(value).get("integer", "");
-				if (!encoded.is_valid_int() || String::num_int64(encoded.to_int()) != encoded) return error("Invalid integer.");
-				value = encoded.to_int();
-			}
-			if (!cursor_->write(value)) return error("The replacement does not fit " + cursor_->type + ".");
+			const auto value = inspect_input(p_req["value"]);
+			if (!value) return error("Invalid replacement value.");
+			if (!cursor_->write(*value)) return error("The replacement does not fit " + cursor_->type + ".");
 			Dictionary read = p_req.duplicate();
 			read["op"] = "read";
 			return FrameInspection(vm_, frame_, path_).request(read);

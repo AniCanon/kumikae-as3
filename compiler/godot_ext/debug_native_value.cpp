@@ -19,6 +19,7 @@ String inspect_native_type(const Variant &p_value) {
 		auto *object = p_value.get_validated_object();
 		return object ? String(object->get_class()) : String("null");
 	}
+	if (p_value.get_type() == Variant::NIL) return "null";
 	return Variant::get_type_name(p_value.get_type());
 }
 
@@ -74,6 +75,7 @@ static std::optional<InspectValue> native_property(Object *p_object, const Strin
 std::optional<InspectValue> inspect_native_child(const InspectValue &p_parent, const Variant &p_key) {
 	Variant holder = p_parent.native;
 	const auto type = holder.get_type();
+	if (p_key.get_type() == Variant::DICTIONARY) return type == Variant::OBJECT ? inspect_query(holder.get_validated_object(), p_key) : std::nullopt;
 	if (type == Variant::OBJECT && p_key.get_type() == Variant::STRING) return native_property(holder.get_validated_object(), p_key);
 	bool valid = false;
 	Variant value;
@@ -87,7 +89,7 @@ std::optional<InspectValue> inspect_native_child(const InspectValue &p_parent, c
 		valid = valid && !oob;
 	} else if (p_key.get_type() == Variant::STRING && Variant::has_member(type, p_key)) {
 		value = holder.get_named(p_key, valid);
-	} else if (inspect_indexed(type) && String(p_key) == "length") {
+	} else if (inspect_indexed(type) && p_key.get_type() == Variant::STRING && String(p_key) == "length") {
 		return InspectValue{ nullptr, inspect_size(holder), "int", {} };
 	}
 	if (!valid) return {};

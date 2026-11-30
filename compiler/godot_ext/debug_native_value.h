@@ -15,6 +15,8 @@ struct InspectValue {
 	using Setter = std::function<bool(const godot::Variant &)>;
 	Setter write;
 };
+std::optional<godot::Variant> inspect_input(const godot::Variant &p_wire);
+std::optional<InspectValue> inspect_query(godot::Object *p_object, const godot::Dictionary &p_method);
 bool inspect_indexed(godot::Variant::Type p_type);
 int64_t inspect_size(const godot::Variant &p_value);
 godot::Array inspect_native_keys(const godot::Variant &p_value);
