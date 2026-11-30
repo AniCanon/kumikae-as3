@@ -37,7 +37,7 @@ func _ready() -> void:
 	# This edit compiles, but removes the construction site of a still-open mailbox.
 	apply_edit(path, edited.replace("new Worker.<int,int>(Accumulator, reply, failed)", "null"))
 	apply_edit(path, edited.replace("LiveOnlyInStatic", "DifferentStaticValue"))
-	var expires := Time.get_ticks_msec() + 30000
+	var expires := Time.get_ticks_msec() + OS.get_environment("KAS3_TEST_BUILD_SECONDS").to_int() * 1000
 	while library_count() < 2 and Time.get_ticks_msec() < expires:
 		await get_tree().process_frame
 	# Give the poller two intervals with the build ready and a job still in flight.

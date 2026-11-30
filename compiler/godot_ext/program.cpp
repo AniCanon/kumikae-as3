@@ -449,7 +449,6 @@ void Project::install_native_edit(const std::string &p_library) {
 		return;
 	}
 	interpreter_.reset();
-	host_.release_unused();
 	UtilityFunctions::print("ActionScript: the edited scripts run as native code.");
 }
 #endif
