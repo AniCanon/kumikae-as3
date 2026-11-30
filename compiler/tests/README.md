@@ -135,11 +135,11 @@ every run shares the test project.
 
 Every other run turns the Play build off with `KAS3_NATIVE_PLAY=0`.
 
-#The worker reload fixtures exercise queued mailbox replies and a gated `Task.run` job.
+The worker reload fixtures exercise queued mailbox replies and a gated `Task.run` job.
 The job finishes on the old program after an edit removes a class still held in a static field.
 A compatible edit cancels the next job and installs the new script.
 
-## The first editor scan
+### The first editor scan
 
 The first time Godot's editor scans a project that has an extension, and is told to quit at once
 (`--import`, or `--editor --quit`), Godot can crash as it exits, after the scan has done its work. The
