@@ -331,7 +331,7 @@ private:
 	bool catch_error(size_t p_depth);
 	std::string error_text(); // The error on its way out, as its report begins.
 	bool run(size_t p_depth, Slot *r_result);
-	bool call(uint32_t p_function, const Slot *p_arguments, size_t p_count, Slot *r_result = nullptr);
+	bool call(uint32_t p_function, const Slot *p_arguments, size_t p_count, Slot *r_result = nullptr, Object *p_resuming = nullptr);
 	// A call made from inside running code that is not an instruction of its own (an element's
 	// toString() while a vector is put into words). If it fails the error is left on its way out, for
 	// the code that is running to carry on unwinding: it is not reported here, as call() reports one.

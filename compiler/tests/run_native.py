@@ -199,9 +199,11 @@ def stopped(name):
     problems = []
     if ran.stdout != expected(base + ".out"):
         problems.append("--- output expected\n%s--- output\n%s" % (expected(base + ".out"), ran.stdout))
-    if not ran.stderr.startswith(expected(base + ".err", "no .err")):
+    error = expected(base + ".err", "no .err")
+    if (error and not ran.stderr.startswith(error)) or (not error and ran.stderr):
         problems.append("--- errors expected to begin with\n%s--- errors\n%s" % (expected(base + ".err"), ran.stderr[:600]))
-    if ran.returncode != 1:
+    status = expected_status(base) if os.path.exists(base + ".status") else 1
+    if ran.returncode != status:
         problems.append("exit %d" % ran.returncode)
     return ("failed", "\n".join(problems)) if problems else ("passed", "")
 

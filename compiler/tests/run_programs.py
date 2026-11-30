@@ -126,9 +126,10 @@ for path in sorted(glob.glob(os.path.join(stopped, "*.as"))):
     result = run("run", [os.path.basename(path)], stopped, {"KAS3_TIME_LIMIT_MS": "100"})
     compare(name + " output", result.stdout, path[:-3] + ".out")
     begins = open(path[:-3] + ".err").read()
-    check(name + " errors", begins.startswith("Error: Error #1502: ") and result.stderr.startswith(begins),
+    check(name + " errors", (begins.startswith("Error: Error #1502: ") and result.stderr.startswith(begins)) if begins else not result.stderr,
           "\n--- expected to begin with\n%s--- actual\n%s" % (begins, result.stderr[:600]))
-    check(name + " status", result.returncode == 1, "exit %d" % result.returncode)
+    status = expected_status(path[:-3]) if os.path.exists(path[:-3] + ".status") else 1
+    check(name + " status", result.returncode == status, "exit %d" % result.returncode)
 check("found the programs the time limit stops", len(glob.glob(os.path.join(stopped, "*.as"))) >= 5)
 
 # Everything else in the test tree: run it or refuse it, but never crash, hang or leak.
