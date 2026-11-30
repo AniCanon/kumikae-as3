@@ -102,7 +102,7 @@ files a static host could serve with that encoding. One MiB is 1,048,576 bytes.
 | Precompiled scripts, stock engine | 48.60 | 12.82 | 9.31 |
 | Precompiled scripts, custom 2D engine | 34.98 | 10.23 | 7.68 |
 
-In that comparison, the stock engine's `index.side.wasm` accounted for 42.04 MiB raw. Moving compilation to export time reduced the AS3 extension from 5,297,837 to 643,002 bytes and added 34,348 bytes to the game pack. With the concurrency runtime, the independent-memory AS3 extension measured 865,294 bytes after `wasm-opt -Oz` and 273,974 bytes with Brotli quality 11. Games that use workers also ship the matching worker JavaScript, which measured 565,294 bytes raw and 196,157 bytes with Brotli quality 11.
+In that comparison, the stock engine's `index.side.wasm` accounted for 42.04 MiB raw. Moving compilation to export time reduced the AS3 extension from 5,297,837 to 643,002 bytes and added 34,348 bytes to the game pack. With the concurrency runtime, the independent-memory AS3 extension measured 865,294 bytes after `wasm-opt -Oz` and 273,974 bytes with Brotli quality 11. Games that use workers also ship the matching worker JavaScript, which measured 565,310 bytes raw and 196,171 bytes with Brotli quality 11.
 The custom 2D template reduces the engine module to 29.90 MiB raw. See the
 [Web export instructions](godot.md#web-webassembly) for the features that template disables.
 
