@@ -5,14 +5,19 @@
 namespace kas3 {
 namespace vm {
 
-void TaskScheduler::remember_failure(Object *p_task, Slot p_value) {
+TaskFailures &Heap::failure_records(Output &p_output) {
+	if (!task_failures) task_failures = std::make_unique<TaskFailures>(p_output);
+	return *task_failures;
+}
+
+void TaskScheduler::remember_failure(Object *p_task, Slot p_value, AsyncFailure *p_origin) {
 	auto *error = any::tag(p_value) == AnyTag::Object ? static_cast<Object *>(any::pointer(p_value)) : nullptr;
 	if (error && ir::async_protocol::is_cancelled(vm_.module_.classes[error->klass])) return;
 	auto &failures = vm_.heap_.task_failures;
 	if (!failures) failures = std::make_unique<TaskFailures>(vm_.host_.output);
 	const bool source_error = error && vm_.is_class(error, vm_.module_.error_class);
 	const auto *inherited = source_error ? failures->trace(p_task, error) : nullptr;
-	AsyncFailure report = vm_.native_ ? vm_.native_->take_async_failure(p_value) : std::exchange(caught_failure, {});
+	AsyncFailure report = p_origin ? std::move(*p_origin) : vm_.native_ ? vm_.native_->take_async_failure(p_value) : std::exchange(caught_failure, {});
 	if (!source_error) {
 		auto [saved, inserted] = failures->causes.try_emplace(p_task, report);
 		if (!inserted) report = saved->second; // Task.all and Task.results carry the failing child's origin.

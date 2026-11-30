@@ -222,7 +222,7 @@ Slot caught(Context *c, uint32_t p_function, uint32_t p_line, uint32_t p_registe
 				report.file = std::move(kept.await_site->file);
 				report.line = kept.await_site->line;
 			}
-			host.interpreter->failure_records().cleanups[c->frames->async_task][p_register] = { std::move(report), kept.lines };
+			host.interpreter->heap().failure_records(host.output).cleanups[c->frames->async_task][p_register] = { std::move(report), kept.lines };
 		} else {
 			// A finally that catches again replaces what it kept: one left behind is never taken by another.
 			bool replaced = false;
