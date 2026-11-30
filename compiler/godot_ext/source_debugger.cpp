@@ -156,6 +156,7 @@ std::unique_ptr<WorkerStopView> capture_worker(void *p_data) {
 				language->_debug_get_stack_level_line(i), language->_debug_get_stack_level_locals(i, 0, 0), language->_debug_get_stack_level_members(i, 0, 0) });
 	}
 	view->globals = language->_debug_get_globals(0, 0);
+	view->stepping = session.step.pending;
 	paused = nullptr;
 	session.frames.clear();
 	return view;
@@ -168,8 +169,9 @@ bool worker_statement(vm::Interpreter &p_vm, void *p_data) {
 	const auto top = p_vm.depth() - 1;
 	if (session.worker->matches(p_vm.function_at(top).file, p_vm.line_at(top)) || session.reached()) {
 		session.thread = std::this_thread::get_id();
+		const auto next = session.worker->park(capture_worker, &session, *session.shutdown);
 		session.clear_step();
-		if (auto next = session.worker->park(capture_worker, &session, *session.shutdown)) {
+		if (next) {
 			session.begin_step(*next);
 			session.stepped_request = *session.request;
 		}

@@ -434,14 +434,20 @@ AS3 call, its file and line, its dependency, and the locals saved at that suspen
 Godot’s terminal debugger offers `bt`, `lv`, `mv`, `gv`, `n` and `c` for these operations.
 Use `p name` or `p this.field` to read a value. AS3 object values show their class name.
 
+Set a breakpoint inside an `onMessage` handler or the AS3 function passed to `Task.run` to inspect
+its parameters, locals and fields. Step Into, Step Over, Step Out and Continue apply to the selected
+worker request. **Globals → Worker thread** identifies the thread that reached the statement. A
+second worker that hits a breakpoint waits for its turn. Godot and Rider show each stop in the
+game’s debugger session. Other workers can keep running while you inspect the selected one.
+
 If a worker throws, read its failure callback’s stack or call `getStackTrace()` on the error caught
 from `await Task.run(...)`. The `at` frame identifies the AS3 code inside the worker.
 The `submitted at` frame identifies the owner’s call to `Worker.post` or `Task.run` for that request.
 
-Source debugging runs the main-thread interpreter from the desktop project folder. It keeps
+Source debugging runs the project and worker interpreters from the desktop project folder. It keeps
 named locals available even when the program no longer reads them. Ordinary Play and exports use
 their usual optimizations. Mobile debug exports can use the same interpreter and debugger transport.
-Native code, worker threads and Web expose runtime diagnostics. Stepping across a hot reload and evaluating arbitrary AS3 expressions are outside the current debugger’s coverage.
+Native code and Web expose runtime diagnostics. Interactive worker stepping requires a worker thread. The zero-thread cooperative fallback and synchronously joined `Parallel.each` groups expose runtime diagnostics. Stepping across a hot reload and evaluating arbitrary AS3 expressions are outside the current debugger’s coverage.
 
 ### Debug a mobile export
 

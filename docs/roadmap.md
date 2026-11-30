@@ -108,7 +108,7 @@ state of the project changes.
    devices. The [release benchmarks](../compiler/tests/bench/concurrency/README.md) cover
    steady-state Web delivery and paired desktop C# workloads.
 5. **A restart action in the IDE,** to go with hot reload.
-6. **Debugger.** Desktop AS3 breakpoints, locals, suspended-task inspection and stepping across
+6. **Debugger.** Desktop AS3 breakpoints and locals cover the game thread, persistent worker handlers and pooled jobs. Suspended-task inspection and stepping across
    `await` and `yield` are available in Godot. Android and iOS support opted-in interpreter
    debug exports. Worker failure stacks identify the owner’s submission site. Extend device coverage. [Source debugger](godot.md#debug-as3-on-desktop).
 7. **Windows and Linux Godot builds.** The standalone compiler, interpreter and generated native

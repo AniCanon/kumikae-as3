@@ -7,26 +7,43 @@
 namespace kas3 {
 namespace {
 thread_local const WorkerInspector *current = nullptr;
+bool showing = false;
+bool disconnected = false; // Only the game thread talks to Godot’s debugger.
+}
+
+bool source_break_open() { return showing; }
+
+bool source_break_available() {
+	return !disconnected && godot::EngineDebugger::get_singleton()->is_active();
 }
 
 std::optional<int> source_break() {
 	auto &engine = *godot::EngineDebugger::get_singleton();
-	if (!engine.is_active()) return {};
-	engine.set_lines_left(-1);
+	if (!source_break_available() || engine.is_skipping_breakpoints()) return {};
+	// Godot’s remote core writes -1 on Continue or 1 on Step. If the peer disconnects during
+	// a stop it returns without a command and keeps its debugger singleton alive.
+	constexpr int no_command = -2;
+	const bool remote = engine.has_capture("core");
+	engine.set_lines_left(remote ? no_command : -1);
 	engine.set_depth(-1);
+	showing = true;
 	engine.script_debug(AS3Language::singleton, true, false);
+	showing = false;
 	std::optional<int> next;
+	if (remote && engine.get_lines_left() == no_command) disconnected = true;
 	if (engine.get_lines_left() > 0) {
 		next = engine.get_depth();
-		engine.set_lines_left(-1);
-		engine.set_depth(-1);
 	}
+	engine.set_lines_left(-1);
+	engine.set_depth(-1);
 	return next;
 }
 
 const WorkerInspector *WorkerInspector::visible() { return current; }
 
 std::optional<int> WorkerInspector::show() {
+	// A breakpoint can be removed (including by Quit) while this worker waits behind another.
+	if (!stepping && (frames.empty() || !godot::EngineDebugger::get_singleton()->is_breakpoint(frames.front().line, frames.front().source))) return {};
 	current = this;
 	const auto next = source_break();
 	current = nullptr;

@@ -235,6 +235,8 @@ for index in Engine.get_script_language_count():
         language.dump_waiting_tasks()
 ```
 
+To inspect a running worker, set an AS3 breakpoint inside its `onMessage` handler or the function passed to `Task.run`. The debugger shows that worker’s parameters and locals. Step Over follows that request. [Debugging AS3 in Godot](godot.md#debug-as3-on-desktop).
+
 A failed job throws when you await it. In a `catch (error:Error)` block,
 `error.getStackTrace()` includes the originating AS3 frames and the awaits that propagated
 the error. A recursive async call contributes one frame for each AS3 invocation, including its

@@ -288,6 +288,14 @@ across suspension. For a sequence or stream, it retains the producer so later pu
 identifiable even when a stream creates a fresh task for each read. The resumed activation can
 have a different VM stack depth and different callers.
 
+The game thread copies enabled breakpoint locations from Godot into per-generation atomic flags.
+An opted-in mailbox or job interpreter checks those flags on its execution thread. At a stop the
+game thread borrows the parked VM to copy stack locations, locals and members. It releases the
+queue lock before presenting those values to Godot. A cancelled worker can exit while the editor
+still holds its snapshot. A worker’s step applies to the request that received the command, even
+when a later job reuses the same pooled interpreter. The editor uses its usual game-thread debug
+session and shows the execution thread ID in Globals.
+
 Debug-library lowering preserves source locals in typed task frame fields, including values that
 production liveness analysis discards. Debug runs bypass the native Play cache and its background
 build. [Launch and inspect a scene](../../docs/godot.md#debug-as3-on-desktop).
