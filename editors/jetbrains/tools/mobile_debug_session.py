@@ -101,6 +101,28 @@ class MobileSession:
                 self.variable(stop, item)
         return {"variables": values}
 
+    def evaluate(self, stop, groups, req):
+        expression = req["arguments"].get("expression", "").strip()
+        names = expression.split(".")
+        if names[0] == "this" and len(names) > 1:
+            groups, names = groups[1:2], names[1:]
+        candidates = (item for group in groups for item in group)
+        for name in names:
+            item = next((entry for entry in candidates if entry["name"] == name), None)
+            if item is None:
+                self.reply(req, error=f"No variable named {expression} is visible in this AS3 frame.")
+                return
+            if "variablesReference" not in item:
+                self.variable(stop, item)
+            candidates = self.references.get(item["variablesReference"], [])
+        self.reply(req, {"result": item["value"], "type": item["type"], "variablesReference": item["variablesReference"]})
+
+    def queue_values(self, thread, index, group, req):
+        stop = self.stops[thread]
+        stop.queue.append((index, group, req))
+        if len(stop.queue) == 1:
+            self.drain(thread, stop)
+
     def drain(self, thread, stop):
         while stop.queue:
             index, group, req = stop.queue[0]
@@ -108,7 +130,10 @@ class MobileSession:
                 self.wire("get_stack_frame_vars", thread, [index])
                 return
             stop.queue.popleft()
-            self.reply(req, self.present(stop, stop.values[index][group]))
+            if group is None:
+                self.evaluate(stop, stop.values[index], req)
+            else:
+                self.reply(req, self.present(stop, stop.values[index][group]))
 
     def receive(self, command, thread, data):
         if command == "connected":
@@ -185,10 +210,10 @@ class MobileSession:
                 self.reply(req, self.present(stop, value))
             else:
                 thread, index, group = value
-                stop = self.stops[thread]
-                stop.queue.append((index, group, req))
-                if len(stop.queue) == 1:
-                    self.drain(thread, stop)
+                self.queue_values(thread, index, group, req)
+        elif command == "evaluate" and args.get("frameId") in self.frames:
+            thread, index = self.frames[args["frameId"]]
+            self.queue_values(thread, index, None, req)
         elif command in ("continue", "stepIn", "next", "stepOut") and stop:
             action = {"continue": "continue", "stepIn": "step", "next": "next", "stepOut": "out"}[command]
             if command != "continue":

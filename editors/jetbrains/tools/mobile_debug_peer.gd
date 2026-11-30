@@ -10,6 +10,8 @@ var ready := false
 
 func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
+	# Godot's RemoteDebuggerPeerTCP accepts frames up to 8 MiB including the size header.
+	packets.input_buffer_max_size = (8 << 20) - 4
 	if listener.listen(0, args[1]) != OK or control.connect_to_host("127.0.0.1", args[0].to_int()) != OK:
 		printerr("Could not start the mobile debugger transport")
 		quit(1)
@@ -43,12 +45,13 @@ func receive_commands() -> void:
 
 func variable(name: String, value: Variant, budget: Array, depth: int) -> Dictionary:
 	var item := {"name": name, "type": type_string(typeof(value))}
-	if value is Array or value is Dictionary:
+	var indexed := value is Array or typeof(value) >= TYPE_PACKED_BYTE_ARRAY
+	if indexed or value is Dictionary:
 		item.value = "%s (%d)" % [item.type, value.size()]
 		var children := []
 		# The game can send deeply nested or cyclic values. Bound each preview's work.
 		if depth < 8:
-			for key: Variant in (value.size() if value is Array else value):
+			for key: Variant in (value.size() if indexed else value):
 				if budget[0] <= 0:
 					break
 				budget[0] -= 1
@@ -88,7 +91,7 @@ func _process(_delta: float) -> bool:
 	receive_commands()
 	if game:
 		game.poll()
-		while packets.get_available_packet_count() > 0:
+		for _packet in packets.get_available_packet_count():
 			var message: Variant = packets.get_var(false)
 			if message is Array and message.size() == 3:
 				handle(message)

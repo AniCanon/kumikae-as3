@@ -110,7 +110,8 @@ class Adapter:
             args = req.get("arguments", {})
             self.session.line_base = int(args.get("linesStartAt1", True))
             self.session.column_base = int(args.get("columnsStartAt1", True))
-            self.reply(req, {"supportsConfigurationDoneRequest": True, "supportsTerminateRequest": True})
+            self.reply(req, {"supportsConfigurationDoneRequest": True, "supportsTerminateRequest": True,
+                             "supportsEvaluateForHovers": True})
             self.event("initialized", {})
         elif command == "launch":
             self.launched = True
@@ -176,7 +177,10 @@ class Adapter:
                 try:
                     proc.wait(timeout=5)
                 except subprocess.TimeoutExpired:
-                    os.killpg(proc.pid, signal.SIGKILL)
+                    if os.name == "posix":
+                        os.killpg(proc.pid, signal.SIGKILL)
+                    else:
+                        proc.kill()
                     proc.wait()
         if self.link:
             self.link.close()
