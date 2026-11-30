@@ -9,7 +9,9 @@ import com.intellij.execution.ExecutionTarget
 import com.intellij.execution.ExecutionTargetManager
 import com.intellij.execution.RunManager
 import com.intellij.execution.executors.DefaultDebugExecutor
+import com.intellij.execution.impl.ConsoleViewImpl
 import com.intellij.execution.runners.ExecutionEnvironmentBuilder
+import com.intellij.execution.ui.RunContentManager
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.VirtualFile
@@ -91,7 +93,14 @@ internal object UiProbeDebugger {
         val observed = mutableListOf<String>()
         try {
             for ((index, expected) in stops.withIndex()) {
-                UiProbeDispatch.await("AS3 debugger at line ${expected.line + 1}", seconds = stopTimeout) {
+                UiProbeDispatch.await("AS3 debugger at line ${expected.line + 1}", state = {
+                    val descriptor = RunContentManager.getInstance(project).allDescriptors.lastOrNull()
+                    val console = descriptor?.executionConsole as? ConsoleViewImpl
+                    val output = console?.editor?.document?.text.orEmpty()
+                    Files.writeString(report.resolve("debugger-console.txt"), output)
+                    "session=${debugger.currentSession?.sessionName}, exit=${descriptor?.processHandler?.exitCode}, " +
+                        "console=${output.takeLast(2000)}"
+                }, seconds = stopTimeout) {
                     val session = debugger.currentSession
                     val location = session?.currentStackFrame?.sourcePosition
                     session?.isSuspended == true && location?.file == source && location.line == expected.line
