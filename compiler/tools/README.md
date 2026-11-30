@@ -30,7 +30,7 @@ the compiler sends these updates when the game reloads.
 
 The optional Web source debugger runs each AS3 mailbox or job in its existing dedicated worker.
 `web_worker_debug_main.js` keeps its message FIFO while a separate `MessagePort` delivers breakpoints
-and step commands. The JSPI and Asyncify builds preserve the suspended Wasm stack. The debugger
+and step commands. JSPI preserves the suspended Wasm stack in the browser engine. Asyncify instruments the debug kernel at build time to save and restore that stack. [Emscripten’s suspension mechanisms](https://emscripten.org/docs/porting/asyncify.html#differences-between-asyncify-and-jspi). The debugger
 checks the clock every 1,024 AS3 statements and yields to queued controls when 8 ms have elapsed.
 A snapshot copies up to 32 source frames and 128 values in total. Object fields are read directly,
 strings are limited to 512 UTF-8 bytes, and Int64 values are displayed as decimal strings.

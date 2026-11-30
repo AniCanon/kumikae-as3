@@ -460,7 +460,7 @@ web.debug.kas3_source_debug.wasm32 = "res://bin/web/libkas3_godot_debug.wasm"
 web.wasm32 = "res://bin/web/libkas3_godot.wasm"
 ```
 
-The debugger works on ordinary and cross-origin-isolated pages. During debug Play, the worker detects native WebAssembly JavaScript Promise Integration (JSPI) and uses Asyncify on older browsers. Pause takes effect at an AS3 statement where the worker can yield. When you step into a helper, its AS3 call stack belongs to the same request. To follow work submitted through `post`, set a breakpoint in the receiving handler. Release exports use the ordinary worker and runtime.
+The debugger works on ordinary and cross-origin-isolated pages. During debug Play, the runtime chooses native WebAssembly JavaScript Promise Integration (JSPI) when the browser supports it and uses Asyncify otherwise. Pause takes effect at an AS3 statement where the worker can yield. When you step into a helper, its AS3 call stack belongs to the same request. To follow work submitted through `post`, set a breakpoint in the receiving handler. Release exports use the ordinary worker and runtime.
 
 ### Debug a mobile export
 
