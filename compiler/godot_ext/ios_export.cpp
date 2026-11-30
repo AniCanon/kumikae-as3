@@ -249,6 +249,7 @@ void AS3IOSExport::_export_begin(const PackedStringArray &p_features, bool p_deb
 	android_ = p_features.has("android");
 	macos_ = p_features.has("macos");
 	web_ = p_features.has("web");
+	web_debug_ = web_ && p_debug && p_features.has(kas3::MOBILE_DEBUG_FEATURE);
 	mobile_debug_ = p_debug && (ios_ || android_) && p_features.has(kas3::MOBILE_DEBUG_FEATURE);
 	enabled_ = false;
 	automatic_ = false;
@@ -264,8 +265,9 @@ void AS3IOSExport::_export_begin(const PackedStringArray &p_features, bool p_deb
 }
 
 void AS3IOSExport::_export_file(const String &p_path, const String &, const PackedStringArray &) {
-	if (web_ && p_path == kas3::WEB_WORKER_KIT) {
-		skip(); // Added to the pack below only when its program opens a worker.
+	if (web_ && (p_path == kas3::WEB_WORKER.kit || p_path == kas3::WEB_DEBUG_JSPI.kit ||
+			p_path == kas3::WEB_DEBUG_ASYNCIFY.kit || p_path == kas3::WEB_DEBUG_LIBRARY)) {
+		skip(); // Worker scripts are packed below. Godot exports the matching extension as a shared library.
 		return;
 	}
 	if ((!web_ && !mobile_debug_ && !((ios_ || android_ || macos_) && enabled_)) || !p_path.ends_with(".as") || p_path.contains("/.") ||
@@ -309,7 +311,7 @@ void AS3IOSExport::_end_customize_scenes() {
 	}
 	kas3::ir::Module module;
 	std::string diagnostics;
-	if (!kas3::compile_scripts(std::move(scripts_), "res://", &module, &diagnostics, {}, mobile_debug_)) {
+	if (!kas3::compile_scripts(std::move(scripts_), "res://", &module, &diagnostics, {}, mobile_debug_ || web_debug_)) {
 		get_export_platform()->add_message(EditorExportPlatform::EXPORT_MESSAGE_ERROR, "ActionScript", String::utf8(diagnostics.c_str()));
 		return;
 	}
@@ -320,13 +322,17 @@ void AS3IOSExport::_end_customize_scenes() {
 					return instruction.op == kas3::ir::Op::WorkerOpen || instruction.op == kas3::ir::Op::TaskRun ||
 							instruction.op == kas3::ir::Op::ParallelEachAsync;
 				})) {
-				const PackedByteArray worker = FileAccess::get_file_as_bytes(kas3::WEB_WORKER_KIT);
-				if (worker.is_empty()) {
-					get_export_platform()->add_message(EditorExportPlatform::EXPORT_MESSAGE_ERROR, "ActionScript",
-							"The Web worker runtime is missing. Install bin/web/kas3_worker.js from the matching Web kit.");
-					return;
+				for (const auto *asset : { &kas3::WEB_WORKER, &kas3::WEB_DEBUG_JSPI, &kas3::WEB_DEBUG_ASYNCIFY }) {
+					if (!web_debug_ && asset != &kas3::WEB_WORKER) continue;
+					const auto &script = *asset;
+					const PackedByteArray worker = FileAccess::get_file_as_bytes(script.kit);
+					if (worker.is_empty()) {
+						get_export_platform()->add_message(EditorExportPlatform::EXPORT_MESSAGE_ERROR, "ActionScript",
+								String("Web export requires the matching worker kit file ") + script.kit);
+						return;
+					}
+					add_file(script.packed, worker, false);
 				}
-				add_file(kas3::WEB_WORKER_PACKED, worker, false);
 				break;
 			}
 		}
@@ -407,6 +413,7 @@ void AS3IOSExport::_export_end() {
 	macos_ = false;
 	web_ = false;
 	mobile_debug_ = false;
+	web_debug_ = false;
 }
 
 void AS3ExportEditor::_enter_tree() {

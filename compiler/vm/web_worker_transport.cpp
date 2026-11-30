@@ -16,7 +16,19 @@ EM_JS(int, browser_cores, (), {
 	return typeof Worker === 'function' ? (globalThis.navigator?.hardwareConcurrency || 2) : -1;
 });
 
-EM_JS(int, open_port, (const uint8_t *source, size_t length, const uint8_t *program, size_t size, uint32_t handler, uint32_t timeout), {
+// EM_JS stringifies its argument. Expand these two operations first so shipping workers carry
+// exactly the ordinary FIFO transport even when the kit also contains the debugger.
+#define KAS3_PORT_JS(...) EM_JS(__VA_ARGS__)
+#if defined(KAS3_WEB_SOURCE_DEBUGGER)
+#define KAS3_DEBUG_CLOSED(id) Module.kas3WorkerDebugger?.close(id);
+#define KAS3_SEND_OPEN const debug = Module.kas3WorkerDebugger?.open(id); \
+	worker.postMessage({program: bytes, handler, timeout, debug}, debug ? [bytes.buffer, debug.port] : [bytes.buffer]);
+#else
+#define KAS3_DEBUG_CLOSED(id)
+#define KAS3_SEND_OPEN worker.postMessage({program: bytes, handler, timeout}, [bytes.buffer]);
+#endif
+
+KAS3_PORT_JS(int, open_port, (const uint8_t *source, size_t length, const uint8_t *program, size_t size, uint32_t handler, uint32_t timeout), {
 	const state = Module['kas3WorkerPorts'] || (Module['kas3WorkerPorts'] = {next: 0, ports: new Map()});
 	let url;
 	let worker;
@@ -37,6 +49,7 @@ EM_JS(int, open_port, (const uint8_t *source, size_t length, const uint8_t *prog
 		const error = text.encode(message);
 		for (const request of port.pending) port.replies.push({id: request, error});
 		port.pending.clear();
+		KAS3_DEBUG_CLOSED(id)
 		worker.terminate();
 	};
 	worker.onerror = event => { event.preventDefault(); port.fail(event.message || 'Web worker failed'); };
@@ -47,6 +60,7 @@ EM_JS(int, open_port, (const uint8_t *source, size_t length, const uint8_t *prog
 		if (reply.closed) {
 			if (port.pending.size) port.fail('Web worker closed before replying');
 			else port.ended = true;
+			KAS3_DEBUG_CLOSED(id)
 			return;
 		}
 		if (port.pending.delete(reply.id)) {
@@ -55,8 +69,9 @@ EM_JS(int, open_port, (const uint8_t *source, size_t length, const uint8_t *prog
 	};
 	try {
 		const bytes = HEAPU8.slice(program, program + size);
-		worker.postMessage({program: bytes, handler, timeout}, [bytes.buffer]);
+		KAS3_SEND_OPEN
 	} catch (error) {
+		KAS3_DEBUG_CLOSED(id)
 		worker.terminate();
 		URL.revokeObjectURL(url);
 		state.ports.delete(id);
@@ -125,9 +140,10 @@ EM_JS(int, port_finished, (int port_id), {
 	return port.ended && port.head === port.replies.length;
 });
 
-EM_JS(void, release_port, (int port_id), {
+KAS3_PORT_JS(void, release_port, (int port_id), {
 	const ports = Module['kas3WorkerPorts'].ports;
 	const port = ports.get(port_id);
+	KAS3_DEBUG_CLOSED(port_id)
 	port.worker.terminate();
 	URL.revokeObjectURL(port.url);
 	ports.delete(port_id);

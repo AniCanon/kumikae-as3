@@ -8,6 +8,7 @@
 #include "script.h"
 #include "sources.h"
 #include "web_reload.h"
+#include "web_source_debug.h"
 
 #if !defined(KAS3_RUNTIME_ONLY)
 #include "builtins.h"
@@ -295,6 +296,7 @@ void Project::dump_waiting_tasks() {
 }
 
 void Project::collect_step() {
+	poll_web_worker_debug();
 	free_instances_freed_elsewhere();
 	free_detached();
 	if (program && program->valid_) {

@@ -14,7 +14,7 @@ from test_web_export import check_process
 
 
 def export(godot, project, destination, side_module, worker_js, debug=False, scripts=None, scene="worker_mailbox.tscn",
-           web_library="libkas3_godot.wasm"):
+           web_library="libkas3_godot.wasm", debug_workers=None):
     fixture = Path(__file__).parent / "godot_project"
     (project / ".godot").mkdir(parents=True)
     (project / ".godot/extension_list.cfg").write_text("res://kas3.gdextension\n")
@@ -31,12 +31,16 @@ def export(godot, project, destination, side_module, worker_js, debug=False, scr
         descriptor.write_text(descriptor.read_text().replace("bin/web/libkas3_godot.wasm", "bin/web/" + web_library))
     shutil.copy2(side_module, project / "bin/web" / web_library)
     shutil.copy2(worker_js, project / "bin/web/kas3_worker.js")
+    if debug_workers:
+        for name in ("kas3_worker_debug_jspi.js", "kas3_worker_debug_asyncify.js", "libkas3_godot_debug.wasm"):
+            shutil.copy2(debug_workers / name, project / "bin/web" / name)
+    extra = 'custom_features="kas3_source_debug"\n' if debug_workers else ''
     (project / "project.godot").write_text(
         f'config_version=5\n[application]\nconfig/name="Worker test"\nrun/main_scene="res://{scene}"\n'
         '[rendering]\nrenderer/rendering_method="gl_compatibility"\n')
     (project / "export_presets.cfg").write_text(
         '[preset.0]\nname="Web"\nplatform="Web"\nexport_filter="all_resources"\ninclude_filter="*.as"\nexclude_filter=""\n'
-        '[preset.0.options]\nvariant/extensions_support=true\nvariant/thread_support=false\n')
+        + extra + '[preset.0.options]\nvariant/extensions_support=true\nvariant/thread_support=false\n')
     for args in (["--editor", "--import"], ["--export-debug" if debug else "--export-release", "Web", str(destination / "index.html")]):
         done = subprocess.run([godot, "--headless", "--path", str(project), *args], capture_output=True, text=True, timeout=120)
         check_process(done)

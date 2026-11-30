@@ -1,0 +1,7 @@
+#include <emscripten.h>
+
+EM_JS(void, browser_debug_start, (int remote), {
+    @KAS3_WEB_DEBUG_JS@
+    installKumikaeWorkerDebugger(Module, !!remote);
+});
+

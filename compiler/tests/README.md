@@ -348,6 +348,7 @@ The tests also hold the benchmarks to the number of times native code falls back
 | `test_web_export.py [godot]` | Verifies script filters and inclusion of the worker runtime only for games that use it |
 | `test_web_worker_reload.py --chrome <executable> <kas3c> <worker.js>` | Runs two handler edits in a real browser worker and checks FIFO successes, failures and retained state |
 | `test_web_worker_browser.py --chrome <executable> <side-module.wasm> <worker.js>` | Exports a game and checks worker delivery, isolation, source traces and recovery in a real browser using the single-threaded Godot template |
+| `test_web_source_debug.py --chrome <executable> <Web kit directory>` | Exports the AS3 debugger game, steps through a mailbox helper, checks locals and Godot frame progress, and disconnects from a stopped job on ordinary and isolated pages |
 | `test_web_parallel_browser.py --chrome <executable> <side-module.wasm> <worker.js>` | Exports a two-vector AS3 loop, checks all 160,000 results and checks overlapping worker-side Wasm calls while Godot continues to process frames, with ordinary and isolated headers |
 | `build_web.sh <path to godot-cpp>` | Builds the Web extension and runs the wasm32 pointer, vector storage and stack checks with the Emscripten SDK's Node.js |
 | `build_ios.sh <path to godot-cpp>` | Builds the extension for iOS, for a device and the Simulator, as an `.xcframework` beside the test project. It needs Xcode, and signs nothing |

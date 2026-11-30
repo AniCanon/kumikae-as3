@@ -310,3 +310,5 @@ A mobile debug preset with the `kas3_source_debug` feature saves the same debug-
 and `KAS3_MOBILE_SOURCE_DEBUGGER=ON`. It loads that module from the pack and installs the hook
 only when the debug engine has an active debugger. The regular mobile library and release
 pack use the ordinary execution path. [Mobile debugging](../../docs/godot.md#debug-a-mobile-export).
+
+The dedicated Web debug extension enables `KAS3_WEB_SOURCE_DEBUGGER`. The export plugin packs debugger kernels only for a debug Web preset with `kas3_source_debug` and a program that opens a worker. Each worker gets a separate control port. The owner forwards stopped snapshots and commands asynchronously over Godot’s `kas3_web` message capture. Worker IDs identify the lane, request IDs identify messages, and stop IDs prevent an editor from resuming an old pause. The editor sends initial breakpoints before the first handler runs. Loss of the remote session releases pending stops. [Debug Web workers](../../docs/godot.md#debug-web-workers).

@@ -447,7 +447,20 @@ The `submitted at` frame identifies the owner’s call to `Worker.post` or `Task
 Source debugging runs the project and worker interpreters from the desktop project folder. It keeps
 named locals available even when the program no longer reads them. Ordinary Play and exports use
 their usual optimizations. Mobile debug exports can use the same interpreter and debugger transport.
-Native code and Web expose runtime diagnostics. Interactive worker stepping requires a worker thread. The zero-thread cooperative fallback and synchronously joined `Parallel.each` groups expose runtime diagnostics. Stepping across a hot reload and evaluating arbitrary AS3 expressions are outside the current debugger’s coverage.
+Native code exposes runtime diagnostics. Web debug exports support AS3 breakpoints in browser workers. [Debug Web workers](#debug-web-workers). The zero-thread cooperative fallback and synchronously joined `Parallel.each` groups expose runtime diagnostics. Stepping across a hot reload and evaluating arbitrary AS3 expressions are outside the current debugger’s coverage.
+
+### Debug Web workers
+
+A Web source-debug export lets you stop a typed worker inside `onMessage` or the AS3 function passed to `Task.run`. Set a breakpoint in the AS3 file, launch the debug preset with remote debugging enabled, and select the stopped worker in the desktop editor’s **Web Workers** tab. Inspect its source, stack, locals and fields, then Step Into, Over, Out or Continue. Another worker can finish its job and Godot can draw frames while the selected worker is stopped. A second message for the same worker waits in its mailbox.
+
+Add `kas3_source_debug` under **Export → Web → Features → Custom Features**. The independent JavaScript workers use the Web preset with **Extension Support** enabled and **Thread Support** disabled. Build the Web debugger kit with `compiler/tests/build_web.sh --source-debugger <godot-cpp checkout>`. For a manual installation, copy the kit’s Web Wasm libraries and worker scripts into `res://bin/web/` and put the more specific entry first in the project’s `.gdextension` file.
+
+```ini
+web.debug.kas3_source_debug.wasm32 = "res://bin/web/libkas3_godot_debug.wasm"
+web.wasm32 = "res://bin/web/libkas3_godot.wasm"
+```
+
+The debugger works on ordinary and cross-origin-isolated pages. During debug Play, the worker detects native WebAssembly JavaScript Promise Integration (JSPI) and uses Asyncify on older browsers. Pause takes effect at an AS3 statement where the worker can yield. When you step into a helper, its AS3 call stack belongs to the same request. To follow work submitted through `post`, set a breakpoint in the receiving handler. Release exports use the ordinary worker and runtime.
 
 ### Debug a mobile export
 
