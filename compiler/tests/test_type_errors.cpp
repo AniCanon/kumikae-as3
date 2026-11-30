@@ -65,6 +65,96 @@ static void test_fixed_arrays() {
 					UNRELATED("Other", "Base"), UNRELATED("Other", "Base"), UNRELATED("[]int", "Vector.<int>") });
 }
 
+static void test_sequences() {
+	expect(program("var numbers:Sequence.<int> = values(3); for each (var v:int in numbers) { trace(v); }",
+				   "function values(n:int):Sequence.<int> { if (n < 0) return; yield n; yield count; }"
+				   "function forwarded():Sequence.<int> { return values(1); }"), {});
+	expect(program("", "function values(n:int):Sequence.<int> { return /*!*/values(n); yield /*!*/label; }"),
+			{ "a sequence generator ends with a bare 'return'", UNRELATED("String", "int") });
+	expect(program("", "function /*!*/empty():Sequence.<int> { return; }"),
+			{ "'empty' is declared to return 'Sequence.<int>' but never returns a value" });
+	expect(program("var xs:Sequence.<int>; var ys:Sequence.<String> = /*!*/xs; var vs:Vector.<int> = /*!*/xs;"
+				   "for each (var s:String in /*!*/xs) {} for (var k:* in /*!*/xs) {}"
+				   "trace(/*!*/xs[0], xs./*!*/length); var invalid:Sequence.</*!*/void>;"),
+			{ UNRELATED("Sequence.<int>", "Sequence.<String>"), UNRELATED("Sequence.<int>", "Vector.<int>"),
+					UNRELATED("int", "String"), "iterate a Sequence with 'for each'",
+					"a Sequence has no index; iterate it with 'for each'", "'Sequence.<int>' has no member 'length'",
+					"a Sequence element must have a value" });
+	expect(program("", "function values():Sequence.<int> { yield /*!*/label = \"item\"; }"),
+			{ UNRELATED("String", "int") });
+	expect(program("var xs:Sequence.<int>; var ys:Sequence.<String>; xs = /*!*/ys = null;"
+				   "var nested:Vector.<Sequence.<int>> = new <Sequence.<int>>[/*!*/ys];"),
+			{ UNRELATED("Sequence.<String>", "Sequence.<int>"), UNRELATED("Sequence.<String>", "Sequence.<int>") });
+	expect("package { public class Main implements Values { public function values():Sequence.<int> { yield 1; } } }"
+		   "interface Values { function values():Sequence.<int>; }", {});
+	expect(program("var item:Sequence = new Sequence(); item.yield();", "", "class Sequence { public function yield():void {} }"), {});
+	expect(program("", "function outer():Sequence.<String> { function inner():Sequence.<int> { yield 1; } return /*!*/inner(); }"),
+			{ UNRELATED("Sequence.<int>", "Sequence.<String>") });
+}
+
+static void test_async_functions() {
+	expect(program("", "async function empty():Stream.<int> { return; }"), {});
+	expect("package { public class Main { public async function /*!*/Main() {} } }", { "a constructor cannot be async" });
+	expect(program("", "public async function get /*!*/text():String { return 'x'; } "
+				"public async function set /*!*/text(v:String):void {} "
+				"public async function /*!*/toString():String { return 'x'; }"),
+			{ "an accessor cannot be async", "an accessor cannot be async", "toString cannot be async" });
+	expect(program("", "public async function wrap():Stream.<int> { return /*!*/source(); } "
+				"public async function source():Stream.<int> { yield 1; }"),
+			{ "a stream generator ends with a bare 'return'" });
+	expect(program("var f:()=>int = /*!*/later;", "public async function later():int { return 3; }"),
+			{ "callback requires the exact signature '()=>int'" });
+	expect("package { public class Main implements Loader { public async function load():int { return 2; } "
+		   "public async function read():int { var t:Task.<int> = load(); return 1 + await t; } "
+		   "public async function idle():void { await Task.delay(0.5); } "
+		   "public function start():void { var task:Task = idle(); } } } interface Loader { async function load():int; }", {});
+	expect("package { public class Main { public async function bad():int { return /*!*/await \"no\"; } } }",
+			{ "await requires a Task or a Godot signal" });
+	expect("package { public class Main { public async function value():int { return /*!*/\"wrong\"; } } }",
+			{ UNRELATED("String", "int") });
+	expect("package { public class Main { public async function events():Stream.<int> { yield 1; await Task.delay(0); yield 2; } "
+		   "public async function read():void { for each await (var item:int in events()) { trace(item); } } } }", {});
+	expect("package { public class Main { var async:int; var await:int; function Task():void {} } }", {});
+}
+
+static void test_task_groups() {
+	const std::string head = "package { public class Main { public static function bake(size:int):int { return size; } "
+			"public async function run(tasks:Vector.<Task.<int>>):void { ";
+	const std::string tail = " } } }";
+	expect(head + "var v:Vector.<int> = await Task.all(tasks); var fastest:int = await Task.any(tasks); "
+			"var done:Stream.<int> = Task.results(tasks); var result:int = await Task.run(bake, 1);" + tail, {});
+	expect(head + "var v:String = /*!*/await Task.all(tasks); var n:String = /*!*/await Task.any(tasks);"
+			"Task.run(bake, /*!*/false); Task.all(/*!*/new <int>[1]);" + tail,
+			{ UNRELATED("Vector.<int>", "String"), UNRELATED("int", "String"), UNRELATED("Boolean", "int"),
+					"Task.all requires a Vector of tasks" });
+	expect(head + "Task.run(/*!*/function(n:int):int { return n; }, 1);" + tail,
+			{ "Task.run requires a named synchronous static method or package function" });
+}
+
+static void test_workers() {
+	const std::string head = "package { import kumikae.concurrent.Worker; public class Main { "
+			"function reply(id:uint, value:String):void {} function fail(id:uint, trace:String):void {} "
+			"function run():void { ";
+	const std::string tail = " } } } interface Handler { function onMessage(n:int):String; } "
+			"class Echo implements Handler { public function onMessage(n:int):String { return String(n); } }";
+	expect(head + "var w:Worker.<int,String> = new Worker.<int,String>(Echo,reply,fail);"
+			"var id:uint = w.post(2); w.drain(); w.close();" + tail, {});
+	expect(head + "var w:Worker.<int,String> = new Worker.<int,String>(Echo,reply,fail); w.post(/*!*/false);" + tail,
+			{ UNRELATED("Boolean", "int") });
+	expect(head + "new Worker.<String,String>(/*!*/Echo,reply,fail);" + tail,
+			{ "a worker handler must implement an interface declaring public onMessage(String):String" });
+	expect(head + "new Worker.<int,String>(Echo,/*!*/wrong,fail);" + tail + "function wrong(id:int,value:String):void {}",
+			{ "worker callback requires (uint, String)=>void" });
+	expect(head + "/*!*/new Worker.<*,String>(Echo,reply,fail);" + tail,
+			{ "'*' cannot be copied between worker interpreters" });
+	expect(head + "var wrong:Worker.<uint,String> = /*!*/new Worker.<int,String>(Echo,reply,fail);" + tail,
+			{ UNRELATED("Worker.<int, String>", "Worker.<uint, String>") });
+	expect(head + "/*!*/Worker.<int,String>(Echo,reply,fail);" + tail, { "construct a Worker with 'new'" });
+	expect(program("Task.run(job);", "private static function job():int { return /*!*/total; }"),
+			{ "worker code cannot access mutable global 'Main.total'" });
+	expect("package { public class Main { var value:Worker = new Worker(); } } class Worker {}", {});
+}
+
 static void test_callback_signatures() {
 	expect(program("var f:(int)=>String = /*!*/fn; f = /*!*/any; f = /*!*/function(x:String):int { return 1; };"
 				   "f = /*!*/function(x:int = 1):String { return label; }; f = /*!*/function(...args):String { return label; };"
@@ -526,6 +616,15 @@ static void test_places_take_no_null() {
 
 // What Godot's declarations say about creating and overriding.
 static void test_godot_classes() {
+	expect_godot("package { import godot.*; public class Main extends Node { public async function f():void { "
+			"var s:Stream.<Node> = childEnteredTree.stream(1); "
+			"for each await (var body:String in /*!*/childEnteredTree) {} "
+			"var bad:Stream.<int> = /*!*/childEnteredTree.stream(); } } }",
+			{ UNRELATED("Node", "String"), UNRELATED("Stream.<Node>", "Stream.<int>") });
+	expect_godot("package { import godot.*; public class Main extends Node { public async function f(n:Node):void { "
+			"var word:String = /*!*/await childEnteredTree; var count:int = /*!*/await Input.joyConnectionChanged; "
+			"var child:Node = await n.childEnteredTree; await n.treeEntered; } } }",
+			{ UNRELATED("Node", "String"), UNRELATED("Array", "int") });
 	expect_godot("package { import godot.*; public class Main extends Node {\n"
 				 "override public function _notification(what:int):void {}\n"
 				 "public function toString():String { return \"main\"; }\n"
@@ -576,6 +675,10 @@ int main() {
 					"an untyped float is a Number; use 'is Number' to test it or 'float(value)' to round it" });
 	test_conversions_accepted();
 	test_fixed_arrays();
+	test_sequences();
+	test_task_groups();
+	test_async_functions();
+	test_workers();
 	test_callback_signatures();
 	test_conversions_rejected();
 	test_cast_advice();

@@ -9,6 +9,7 @@ namespace kas3 {
 namespace ir {
 
 class Statements {
+	friend class Sequences; // Closing a suspended yield returns through its enclosing finally blocks.
 	Lowerer &l_;
 
 	void by_kind(Stmt *p_statement);
@@ -18,6 +19,8 @@ class Statements {
 	void for_loop(Stmt *p_statement);
 	void switch_statement(Stmt *p_statement);
 	void for_in_loop(ForIn *p_loop);
+	void sequence_loop(ForIn *p_loop);
+	void sequence_call(uint32_t p_sequence, uint32_t p_class, uint32_t p_slot, uint32_t p_result, uint32_t p_position);
 	void try_statement(Try *p_try);
 	void finally_on_error(TryBlock &p_block, uint32_t p_start, uint32_t p_end, uint32_t p_position);
 	void labeled(Labeled *p_labeled);

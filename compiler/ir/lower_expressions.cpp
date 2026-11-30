@@ -7,6 +7,7 @@
 #include "lower_library.h"
 #include "lower_operators.h"
 #include "lower_vectors.h"
+#include "lower_tasks.h"
 
 namespace kas3 {
 namespace ir {
@@ -16,7 +17,8 @@ bool Lowerer::is_null(const Expr *p_expression) {
 }
 
 bool Lowerer::gives_nothing(const Expr *p_expression) {
-	return p_expression->kind == NodeKind::Call && p_expression->type && p_expression->type->kind == Type::Void;
+	return (p_expression->kind == NodeKind::Call || p_expression->kind == NodeKind::Await) &&
+			p_expression->type && p_expression->type->kind == Type::Void;
 }
 
 void Lowerer::effect(Expr *p_expression) {
@@ -42,6 +44,7 @@ uint32_t Lowerer::expression(Expr *p_expression, Kind p_want) {
 		return is_floating(p_want) ? convert(out, p_want, p_expression->offset) : out;
 	}
 	uint32_t value = Expressions(*this).evaluate(p_expression, p_want);
+	if (async_ && scoped_calls_.count(p_expression)) emit(Op::TaskChild, p_expression->offset, value, value);
 	if (gives_nothing(p_expression)) {
 		// A call that gives nothing, used as a value: undefined, as in AS3.
 		value = reg(Kind::Any);
@@ -112,6 +115,11 @@ uint32_t Expressions::member_value(Expr *p_expression) {
 	uint32_t position = p_expression->offset;
 	Member *member = static_cast<Member *>(p_expression);
 	Symbol *symbol = member->resolved();
+	if (symbol && symbol->owner == l_.compilation_.builtin("Task") && member->name == "workers") {
+		const uint32_t out = l_.reg(Kind::I32);
+		l_.emit(Op::TaskWorkers, position, out);
+		return out;
+	}
 	if (const std::optional<uint32_t> klass = class_value(p_expression)) {
 		return *klass; // `flash.utils.Dictionary`, written with its package.
 	}
@@ -160,6 +168,17 @@ uint32_t Expressions::member_value(Expr *p_expression) {
 uint32_t Expressions::new_value(Expr *p_expression) {
 	uint32_t position = p_expression->offset;
 	New *made = static_cast<New *>(p_expression);
+	if (made->type && made->type->symbol && made->type->symbol->unit->is_builtin && made->type->symbol->name == "AtomicInt") {
+		uint32_t klass = NONE;
+		l_.class_index(made->type->symbol, &klass);
+		const uint32_t initial = made->arguments.count ? l_.expression(made->arguments[0], Kind::I32) : l_.default_value(Kind::I32, position);
+		const uint32_t result = l_.reg(Kind::Obj);
+		l_.emit(Op::AtomicNew, position, result, klass, initial);
+		return result;
+	}
+	if (made->type && made->type->kind == Type::Worker) {
+		return open_worker(made);
+	}
 	if (l_.is_vector(made->type)) {
 		return Vectors(l_).vector_new(made->type, made->arguments, made->callee->offset);
 	}
@@ -322,6 +341,8 @@ uint32_t Expressions::evaluate(Expr *p_expression, Kind p_want) {
 		return held->second;
 	}
 	switch (p_expression->kind) {
+		case NodeKind::Await:
+			return Tasks(l_).await(static_cast<Await *>(p_expression)->value, p_expression->type, p_expression->offset);
 		case NodeKind::NumberLit:
 			return l_.number_literal(p_expression, p_want);
 		case NodeKind::StringLit:

@@ -1,8 +1,11 @@
 #include "heap.h"
+#include "atomic_cell.h"
+#include "async_protocol.h"
 
 #include "any.h"
 #include "constructions.h"
 #include "held.h"
+#include "stream_buffers.h"
 #include "table.h"
 
 #include <cstdlib>
@@ -13,9 +16,21 @@ namespace vm {
 using ir::Kind;
 
 Heap::Heap(const ir::Module &p_module, EngineHandles &p_handles, EngineSource &p_source, Clock &p_clock) :
-		module(p_module), handles(p_handles), source(p_source), clock(p_clock), collector(*this) {
+		module(p_module), handles(p_handles), source(p_source), clock(p_clock), collector(*this), iterators(p_module) {
 	methods_.resize(module.classes.size());
 	for (size_t i = 0; i < module.classes.size(); i++) {
+		const auto &type = module.classes[i];
+		const bool frame = type.base != ir::NONE && type.name.compare(0, 6, "$task:") == 0;
+		const bool task = type.base == ir::NONE && (type.name == "Task" || type.name.compare(0, 6, "Task.<") == 0) &&
+				type.fields.size() == ir::async_protocol::COMPLETION_ORDER + 1 && type.fields.front().name == "$status" &&
+				type.fields.back().name == "$completedAt";
+		if ((frame || task) && !type.table && type.element == Kind::Void && type.native_base.empty() && type.constructor == ir::NONE) {
+			if (frame_bins_.empty()) frame_bins_.resize(module.classes.size());
+			frame_bins_[i].limit = task ? 1024 : 32;
+		}
+		if (type.built_in && type.name == ATOMIC_CLASS && type.fields.size() == 1 && type.fields[0].kind == ir::Kind::I64) {
+			atomic_class = static_cast<uint32_t>(i);
+		}
 		for (uint32_t method : module.classes[i].methods) {
 			const std::string &name = module.functions[method].name;
 			methods_[i][name.substr(name.rfind('/') == std::string::npos ? 0 : name.rfind('/') + 1)] = method;
@@ -175,12 +190,21 @@ void Heap::drop_object(Object *p_object) {
 	while (!dying_.empty()) {
 		Object *object = dying_.back();
 		dying_.pop_back();
+		if (iterators.defer(object)) continue;
+		if (iterators.owners && iterators.is_iterator(object->klass)) iterators.owners->disown(object);
 		const ir::Class &klass = module.classes[object->klass];
 		if (klass.counted && handles.keep(object)) {
 			continue; // The engine still holds its Godot object, and keeps it.
 		}
+		if (task_failures && (!task_failures->pending.empty() || !task_failures->traces.empty() || !task_failures->causes.empty() || !task_failures->cleanups.empty())) task_failures->released(object);
+		if (!task_cancellations.empty()) task_cancellations.erase(object);
+		if (object->klass == atomic_class) delete atomic_cell(object);
 		std::vector<Entry> taken = take_entries(klass, object);
-		each_held(klass, object, [this](Kind p_kind, Slot &p_slot) { let_go(p_kind, p_slot); });
+		each_held(klass, object, [this](Kind p_kind, Slot &p_slot) {
+			// Most untyped array elements are immediate. Clear them before the next release can reenter.
+			if (p_kind == Kind::Any && !any::holds(p_slot)) p_slot.bits = 0;
+			else let_go(p_kind, p_slot);
+		});
 		for (Entry &entry : taken) {
 			let_go(Kind::Any, entry.key);
 			let_go(Kind::Any, entry.value);
@@ -194,7 +218,7 @@ void Heap::drop_object(Object *p_object) {
 			if (constructions) {
 				constructions->forget(object);
 			}
-			free_object(object);
+			if (!keep_frame(object)) free_object(object);
 		}
 	}
 	freeing_ = false;

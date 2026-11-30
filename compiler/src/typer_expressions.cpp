@@ -18,7 +18,11 @@ const Type *Typer::index_type(Expr *p_expression) {
 	Index *index = static_cast<Index *>(p_expression);
 	const Type *object = expression(index->object);
 	const Type *key = expression(index->index);
-	if (object->typed_sequence()) {
+	if (object->kind == Type::Sequence) {
+		error(index->offset, "a Sequence has no index; iterate it with 'for each'");
+		return unknown_;
+	}
+	if (object->vector_or_fixed_array()) {
 		// Only a number reaches the elements; `v["length"]` is a property.
 		return numeric(key) ? object->element : (key->kind == Type::Unknown ? unknown_ : any_);
 	}
@@ -39,6 +43,14 @@ const Type *Typer::new_type(Expr *p_expression) {
 	list(create->arguments);
 	const Type *callee = expression(create->callee);
 	if (callee->kind == Type::ClassObject) {
+		if (callee->element->kind == Type::Worker) {
+			check_worker(create, callee->element);
+			return callee->element;
+		}
+		if (callee->element->symbol && callee->element->symbol == compilation_.worker_class()) {
+			error(create->offset, "Worker requires an input and an output type");
+			return unknown_;
+		}
 		if (abstract(callee->element)) {
 			error(name_offset(create->callee),
 					quoted(callee->element->symbol->name) + " can't be created with 'new'");
@@ -63,7 +75,7 @@ const Type *Typer::assign_type(Expr *p_expression) {
 		store(assign->value, target);
 		if (assign->target->kind == NodeKind::Index) {
 			const Type *holder = static_cast<Index *>(assign->target)->object ? static_cast<Index *>(assign->target)->object->type : nullptr;
-			no_null_place(assign->value, holder && holder->typed_sequence() ? holder->element : nullptr);
+			no_null_place(assign->value, holder && holder->vector_or_fixed_array() ? holder->element : nullptr);
 		}
 	}
 	if (target->kind == Type::Unknown) {
@@ -138,7 +150,7 @@ const Type *Typer::literal_type(Expr *p_expression) {
 			const Type *type = compilation_.type_of(literal->element_type);
 			const Type *element = literal->fixed_array ? type->element : type;
 			for (Expr *each : literal->elements) {
-				if (literal->fixed_array || element->contains_fixed_array() || (each && each->type && each->type->contains_fixed_array())) {
+				if (literal->fixed_array || element->contains_fixed_array_or_sequence() || (each && each->type && each->type->contains_fixed_array_or_sequence())) {
 					store(each, element);
 				}
 				no_null_place(each, element);
@@ -156,6 +168,21 @@ const Type *Typer::applied_type(TypeApply *p_apply) {
 		return compilation_.class_object_type(compilation_.type_of(p_apply->argument));
 	}
 	const Type *base = expression(p_apply->base);
+	if (base->kind == Type::ClassObject && base->element->symbol && base->element->symbol == compilation_.worker_class()) {
+		if (!p_apply->second_argument) {
+			error(p_apply->offset, "Worker requires an input and an output type");
+			return unknown_;
+		}
+		return compilation_.class_object_type(compilation_.worker_type(compilation_.type_of(p_apply->argument),
+				compilation_.type_of(p_apply->second_argument)));
+	}
+	if (p_apply->second_argument) {
+		error(p_apply->second_argument->offset, "only Worker takes two type arguments");
+		return unknown_;
+	}
+	if (base->kind == Type::ClassObject && base->element->kind == Type::Task) {
+		return compilation_.class_object_type(compilation_.task_type(compilation_.type_of(p_apply->argument)));
+	}
 	if (base->kind == Type::ClassObject && base->element->kind == Type::Vector) {
 		return compilation_.class_object_type(compilation_.vector_type(compilation_.type_of(p_apply->argument)));
 	}
@@ -189,6 +216,8 @@ const Type *Typer::compute(Expr *p_expression) {
 		case NodeKind::ObjectLit:
 		case NodeKind::VectorLit:
 			return literal_type(p_expression);
+		case NodeKind::Await:
+			return awaited(static_cast<Await *>(p_expression)->value, p_expression->offset);
 		case NodeKind::ThisExpr:
 			if (static_) {
 				return unknown_; // Reported by the names pass.

@@ -5,6 +5,8 @@
 #pragma once
 
 #include "runtime.h"
+#include "async_failure.h"
+#include "worker_code.h"
 
 #include <cstdint>
 #include <string>
@@ -16,6 +18,7 @@ namespace vm {
 // native code built as its functions were left, and where it was thrown.
 struct NativeError {
 	Slot error;
+	uint32_t last_frame = ir::NONE;
 	std::string trace;
 	size_t lines = 0;
 	std::string function;
@@ -56,6 +59,13 @@ struct NativeCode {
 	// A call from outside begins that no other is running inside, whoever made it (the host for the
 	// engine, or the interpreter for whoever holds it): the one whose time native code keeps.
 	virtual void call_began() {}
+	virtual WorkerCode worker_code(uint32_t) { return {}; }
+	WorkerCode handler_code(const ir::Module &p_module, uint32_t p_class, uint32_t p_method);
+	virtual uint32_t async_line(uint32_t) const { return 0; }
+	virtual Object *async_context() const { return nullptr; }
+	virtual void append_debug_stack(std::string &) const {}
+	virtual AsyncFailure take_async_failure(Slot) { return {}; }
+	virtual void await_failure(AsyncFailure) {}
 	// The static fields and package variables native code keeps are emptied: Interpreter::clear_globals().
 	virtual void clear_globals() = 0;
 	// Where native code keeps a static field or package variable (by its number in the module): what the
@@ -64,6 +74,7 @@ struct NativeCode {
 	// Whether native code has given a class's static fields their values, or the library has for it: what a
 	// reload onto another build asks, to give them to no class twice (vm/reload.h).
 	virtual bool statics_given(uint32_t p_class) const = 0;
+	virtual void mark_statics_given(uint32_t) {}
 	// Carries out a Native instruction of the function (by its number in the module): `p_what` and
 	// `p_register` are the instruction's second and third operands, which only the native side reads.
 	// p_registers are the frame's, valid until the native side calls anything; p_given is how many

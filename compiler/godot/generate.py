@@ -81,6 +81,8 @@ OBJECT_EXTRAS = [
 #   numListeners      the connections removeAll() would take away
 # A signal whose name is known only at run time is reached as any AS3 property is: `timer[name].add(f)`.
 SIGNAL_EXTRAS = [
+    ("stream", "Collects emissions until iteration ends. A positive capacity keeps that many recent values.",
+     "public native function stream(capacity:int = 0):Stream.<*>;"),
     ("add", "Registers a listener. Set deferred to true to call it at the end of the frame.",
      "public native function add(listener:Function, deferred:Boolean = false):void;"),
     ("addOnce", "Registers a listener that is removed after its first call.",
@@ -517,7 +519,13 @@ class Generator:
             name = naming.member(signal["name"])
             self.claim(owner, name, "the signal " + signal["name"], inherited)
             self.godot_names["%s.%s" % (as3_name, name)] += " signal"
+            arguments = signal.get("arguments", [])
+            payload = "Array" if arguments else "void"
+            if len(arguments) == 1:
+                arg = arguments[0]
+                payload, _ = self.type(arg["type"], arg.get("meta"), "%s.%s" % (owner, name))
             out.extend(self.docs.comment(signal, owner, "signal"))
+            out.append('[SignalResult(returns="%s")]' % payload)
             out.append("public %snative function get %s():Signal;" % (sealed, name))
 
         if static:

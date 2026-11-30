@@ -12,32 +12,9 @@ using ir::Op;
 bool Thunk::operator<(const Thunk &p_other) const {
 	const auto key = [](const Thunk &p_thunk) {
 		return std::tie(p_thunk.op, p_thunk.a, p_thunk.b, p_thunk.c, p_thunk.kinds, p_thunk.types, p_thunk.given, p_thunk.list, p_thunk.result, p_thunk.updated,
-				p_thunk.code_class, p_thunk.self);
+				p_thunk.code_class, p_thunk.self, p_thunk.source_line);
 	};
 	return key(*this) < key(p_other);
-}
-
-bool first_is_read(Op p_op) {
-	switch (p_op) {
-		case Op::VecSet:
-		case Op::VecSetLength:
-		case Op::VecSetFixed:
-		case Op::DynSet:
-		case Op::NullCheck:
-		case Op::AnyNullCheck:
-		case Op::Throw:
-		case Op::Rethrow:
-		case Op::CallbackThis:
-		case Op::SetField:
-		case Op::HostSet:
-		case Op::HostIndexSet:
-		case Op::Return:
-		case Op::JumpIf:
-		case Op::JumpIfNot:
-			return true;
-		default:
-			return false;
-	}
 }
 
 uint32_t changed_in_place(const ir::Function &p_function, const ir::Instruction &p_in) {
@@ -55,10 +32,11 @@ uint32_t changed_in_place(const ir::Function &p_function, const ir::Instruction 
 	}
 }
 
-ThunkUse ThunkTable::use(const ir::Function &p_function, const ir::Instruction &p_in) {
+ThunkUse ThunkTable::use(const ir::Function &p_function, const ir::Instruction &p_in, uint32_t p_line, const std::vector<uint32_t> &p_move_args) {
 	Thunk thunk;
 	ThunkUse use;
 	thunk.op = p_in.op;
+	thunk.source_line = p_line;
 	// What the operation may reach by name is what the function's own code may.
 	thunk.code_class = p_function.owner != NONE ? p_function.owner : p_function.written_in;
 	const auto type_of = [&](uint32_t p_register) {
@@ -119,6 +97,11 @@ ThunkUse ThunkTable::use(const ir::Function &p_function, const ir::Instruction &
 	thunk.a = mapped[0];
 	thunk.b = mapped[1];
 	thunk.c = mapped[2];
+	if (!p_move_args.empty()) {
+		// Native-only TaskRunTake has a second list of eligible argument positions.
+		thunk.c = static_cast<uint32_t>(thunk.list.size());
+		thunk.list.insert(thunk.list.end(), p_move_args.begin(), p_move_args.end());
+	}
 	use.thunk = number_of(thunk);
 	return use;
 }

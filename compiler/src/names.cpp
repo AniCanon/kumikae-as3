@@ -5,6 +5,7 @@
 
 #include "builtins.h"
 #include "incremental.h"
+#include "worker_effects.h"
 #include "parser.h"
 
 namespace kas3 {
@@ -185,7 +186,7 @@ void Compilation::check(bool p_through_syntax_errors) {
 
 bool Compilation::has_errors() const {
 	for (const Unit *unit : files_) {
-		if (unit->diagnostics.has_errors()) {
+		if (unit->has_errors()) {
 			return true;
 		}
 	}
@@ -195,7 +196,8 @@ bool Compilation::has_errors() const {
 std::string Compilation::format_diagnostics(bool p_warnings) const {
 	std::string result;
 	for (const Unit *unit : files_) {
-		result += unit->diagnostics.format(unit->source, p_warnings);
+		Diagnostics combined;
+		result += unit->reported(combined).format(unit->source, p_warnings);
 	}
 	return result;
 }
@@ -377,6 +379,24 @@ void Compilation::declare_definition(Unit &p_unit, Node *p_node, bool p_in_block
 void Compilation::declare_package_level(Unit &p_unit, Symbol *p_symbol, bool p_in_block) {
 	p_symbol->package = p_unit.package;
 	p_symbol->file_private = !p_in_block;
+	if (p_unit.is_builtin && p_unit.package->name == "kumikae.concurrent" && p_symbol->name == "Worker") {
+		worker_ = p_symbol;
+	}
+	if (p_unit.is_builtin && p_unit.package->name == "kumikae.concurrent" && p_symbol->name == "Cancelled") {
+		cancelled_ = p_symbol;
+	}
+	if (p_unit.is_builtin && p_symbol->name == "Task") {
+		task_ = p_symbol;
+		return;
+	}
+	if (p_unit.is_builtin && p_symbol->name == "Stream") {
+		stream_ = p_symbol;
+		return;
+	}
+	if (p_unit.is_builtin && p_symbol->name == "Sequence") {
+		sequence_ = p_symbol;
+		return;
+	}
 	if (p_unit.is_builtin && (p_symbol->name == "float" || p_symbol->name == "byte")) {
 		(p_symbol->name == "float" ? float_ : byte_) = p_symbol;
 		return;

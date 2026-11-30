@@ -1,4 +1,7 @@
 #include "function_writer.h"
+#include "ir_job_inputs.h"
+#include "async_handlers.h"
+#include "source_function.h"
 #include "repeated_read.h"
 
 #include "library_entries.h"
@@ -36,7 +39,8 @@ Signature signature_of(const ir::Function &p_function) {
 
 FunctionWriter::FunctionWriter(const ir::Module &p_module, uint32_t p_function, ThunkTable &r_thunks, bool p_keeps_stack, const Facts *p_facts,
 		bool p_remembers) :
-		module_(p_module), index_(p_function), function_(p_module.functions[p_function]), thunks_(r_thunks), keeps_stack_(p_keeps_stack),
+		module_(p_module), index_(p_function), function_(p_module.functions[p_function]), thunks_(r_thunks), keeps_stack_(p_keeps_stack ||
+				(ir::async_resume(function_.name) && std::any_of(function_.handlers.begin(), function_.handlers.end(), [](const auto &h) { return h.rethrows; }))),
 		remembers_(p_remembers), facts_(p_facts) {
 	analyse();
 }
@@ -213,8 +217,34 @@ void FunctionWriter::by_thunk(const Instruction &p_in) {
 	raw_thunk(p_in);
 }
 
+std::string FunctionWriter::job_thunk(const Instruction &p_in, uint32_t p_default) {
+	const auto fallback = std::to_string(p_default);
+	if (p_in.op != Op::TaskRun) return fallback;
+	const auto &list = function_.argument_lists[p_in.c];
+	std::vector<uint32_t> eligible;
+	for (uint32_t i = 0; i < list.size(); ++i) {
+		if (ir::numeric_job_argument(module_, p_in.b, i) && kind(list[i]) == Kind::Obj && owns(list[i])) eligible.push_back(i);
+	}
+	if (eligible.empty()) return fallback;
+	const auto used = ir::after_job(function_, pc_);
+	if (used.empty()) return fallback;
+	for (uint32_t i = 0; i < used.size(); ++i) {
+		// A later borrowed alias could refer to the same object without contributing a reference.
+		if (used[i] && (kind(i) == Kind::Obj || kind(i) == Kind::Any) && !owns(i)) return fallback;
+	}
+	eligible.erase(std::remove_if(eligible.begin(), eligible.end(), [&](uint32_t i) { return used[list[i]]; }), eligible.end());
+	if (eligible.empty()) return fallback;
+	auto take = p_in;
+	take.op = Op::TaskRunTake;
+	const auto target = std::to_string(thunks_.use(function_, take, 0, eligible).thunk);
+	if (eligible.size() != 1) return target; // Each vector has its own runtime ownership check.
+	const auto name = reg(list[eligible.front()]);
+	return name + " && " + name + "->references == 1 ? " + target + " : " + fallback;
+}
+
 void FunctionWriter::raw_thunk(const Instruction &p_in) {
-	const ThunkUse use = thunks_.use(function_, p_in);
+	const bool async = p_in.op == Op::TaskSignalWait || p_in.op == Op::TaskSignalRead || p_in.op == Op::TaskRead || p_in.op == Op::TaskWait || p_in.op == Op::TaskWaitScoped || p_in.op == Op::TaskFail || p_in.op == Op::CaughtStack;
+	const ThunkUse use = thunks_.use(function_, p_in, async ? line_of(module_, function_.file, p_in.position) : 0);
 	// One statement, the line it is at set inside it: it may be what follows an `else`.
 	line("{");
 	mark();
@@ -230,7 +260,7 @@ void FunctionWriter::raw_thunk(const Instruction &p_in) {
 	if (use.updated != NONE) {
 		line("Slot u = empty();");
 	}
-	line(std::string(use.result != NONE ? "const Slot o = " : "") + "thunk(c, " + std::to_string(use.thunk) + ", " + given +
+	line(std::string(use.result != NONE ? "const Slot o = " : "") + "thunk(c, " + job_thunk(p_in, use.thunk) + ", " + given +
 			(use.updated != NONE ? ", &u" : ", nullptr") + ");");
 	check();
 	if (use.updated != NONE) {
@@ -409,7 +439,8 @@ std::string FunctionWriter::prologue() const {
 		add("(void)deep;");
 	}
 	if (keeps_stack_) {
-		add("StackFrame frame = { " + std::to_string(index_) + ", 0, c->frames };");
+		const std::string task = ir::async_resume(function_.name) ? ", " + reg(0) : "";
+		add("StackFrame frame = { " + std::to_string(index_) + ", 0, c->frames" + task + " };");
 		add("c->frames = &frame;");
 	}
 	for (uint32_t i = 0; i < function_.parameters; i++) {
@@ -440,8 +471,9 @@ std::string FunctionWriter::handlers() const {
 		for (uint32_t each : chains_[i]) {
 			const ir::Handler &handler = function_.handlers[each];
 			const Kind held = kind(handler.reg);
+			const bool failed_task = ir::task_failure_handler(function_, handler);
 			const std::string error = "caught(c, " + std::to_string(index_) + ", line, " + std::to_string(handler.reg) + ", " +
-					(handler.rethrows ? "true" : "false") + ", &traced)";
+					(handler.rethrows ? "true" : failed_task ? "2" : "false") + ", &traced)";
 			const std::string target = again + (again.empty() ? "" : " ") + "goto L" + std::to_string(handler.target) + ";";
 			out += "\tif (catches(c, " + number(handler.type) + ")) {";
 			if (held == Kind::Obj || held == Kind::Any) {

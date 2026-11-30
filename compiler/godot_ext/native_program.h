@@ -18,7 +18,7 @@
 namespace kas3 {
 
 class NativeProgram {
-	SharedLibrary library_;
+	std::shared_ptr<SharedLibrary> library_ = std::make_shared<SharedLibrary>();
 	std::unique_ptr<rt::Host> host_;
 	std::vector<godot::StringName> names_; // The program's names, each built once; never moved once made.
 	std::vector<void *> singletons_; // The handles kept for the singletons it uses, and for the constants.
@@ -49,6 +49,7 @@ public:
 	NativeProgram(const NativeProgram &) = delete;
 	NativeProgram &operator=(const NativeProgram &) = delete;
 
+	std::shared_ptr<const void> worker_library() const { return library_; }
 	vm::Interpreter &interpreter() { return *host_->interpreter; }
 	// Godot calling a function of the scripts: the generated function itself where nothing of the
 	// interpreter's is in progress (rt::Host::enter).

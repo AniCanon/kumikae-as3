@@ -63,7 +63,7 @@ Json Server::hover(const Json &p_params) {
 		return Json();
 	}
 	Queries &queries = workspace_.queries();
-	std::string text = "```" + code_language_ + "\n" + queries.describe(found->symbol) + "\n```\n" + queries.context(found->symbol);
+	std::string text = "```" + code_language_ + "\n" + queries.describe_at(*unit, *found) + "\n```\n" + queries.context(found->symbol);
 	const auto docs = queries.documentation(found->symbol);
 	if (!docs.empty()) {
 		text += "\n\n" + docs;

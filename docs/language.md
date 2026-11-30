@@ -93,6 +93,169 @@ reaches the construct, with an error that says `is not supported by the interpre
 
 ## Additions to AS3
 
+### Sequence generators
+
+Write `Sequence.<T>` as the return type of a synchronous generator and
+`yield` each value of type `T`. The type is available without an import.
+
+```actionscript
+function neighbours(cell:int):Sequence.<int> {
+    yield cell - 1;
+    yield cell + 1;
+}
+
+function visit(cell:int):void {
+    for each (var neighbour:int in neighbours(cell)) {
+        trace(neighbour);
+    }
+}
+```
+
+A function becomes a generator when its own body contains a `yield`. In a generator,
+`return;` ends the sequence. An ordinary function can forward an existing sequence with
+`return neighbours(cell);`. An interface can declare a method that returns `Sequence.<int>`.
+
+Calling a generator creates the sequence. Its body first runs when the loop asks for a value.
+Leaving the loop through `break`, `return` or an exception runs the generator's pending `finally` blocks.
+If the last reference to a sequence or stream is dropped between yields, the scheduler closes it on its
+next drain. For a reference cycle, the next drain follows cycle detection. An async stream’s `finally`
+can itself await. A producer that was never started has no pending cleanup.
+
+### Async functions and streams
+
+An async function starts on the calling thread and returns a `Task` when it suspends or completes.
+Declare the result you want at the await site. An `async function score():int` gives its caller a
+`Task.<int>`. Tasks, streams and sequences are available without an import.
+
+```actionscript
+private async function score():int {
+    await Task.delay(0.25);
+    return 10;
+}
+
+private async function play():void {
+    try { trace(await score()); }
+    finally { trace("turn finished"); }
+}
+
+private async function waves():Stream.<int> {
+    yield 1;
+    await Task.delay(0.5);
+    yield 2;
+}
+
+private async function spawnWaves():void {
+    for each await (var wave:int in waves()) spawn(wave);
+}
+```
+
+Constructors, property getters and setters, and the instance method `toString` run synchronously.
+An async method returning `Stream.<T>` produces elements with `yield` and ends with a bare
+`return` or at the end of the body. To forward an existing stream, return it from a regular function.
+
+`Task.delay(seconds)` uses game time. A task can have several awaiters. A failed child throws at
+the caller's `await`. Calling `task.cancel()` delivers `Cancelled` at a suspension point on the
+next drain or at the next await in a running frame. Catch `Cancelled` explicitly or use `finally` for cleanup.
+When an async scope ends, it cancels pending tasks it started and kept in locals. Returning a task,
+storing it in a field, or passing it to another function lets it outlive that scope. A bare async call
+starts detached work. Godot cancels an attached script’s waiting tasks when its owner is freed.
+
+| Operation | Result |
+| --- | --- |
+| `Parallel.eachAsync(count, body)` | A Task for independent numeric updates. The owner publishes changes together after every range succeeds. |
+| `Task.run(work, ...args)` | A task for a synchronous named static or package function. The job receives an isolated snapshot of its arguments. |
+| `Task.all(tasks)` | Results in input order. The first observed failure cancels remaining work. |
+| `Task.any(tasks)` | The index of the first task to finish, including tasks that finished before the call. Other tasks keep running. |
+| `Task.results(tasks)` | A stream of results in completion order. Leaving the loop early cancels its outstanding inputs. |
+| `await signal` | Resumes with the signal payload. A signal with no arguments gives `null` when read dynamically, one gives the argument, and several give an `Array`. |
+| `signal.stream(n)` | A stream of emissions. A positive capacity keeps the most recent `n` buffered emissions. Omitting the capacity or passing zero retains unread emissions in arrival order and grows the buffer as needed. |
+
+Start both jobs before awaiting the group to give the pool two independent pieces of work.
+The position of each result matches the input task’s position.
+
+```actionscript
+private static function square(value:int):int { return value * value; }
+
+private async function collectScores():void {
+    var jobs:Vector.<Task.<int>> = new <Task.<int>>[Task.run(square, 3), Task.run(square, 4)];
+    var scores:Vector.<int> = await Task.all(jobs);
+    trace(scores[0], scores[1]); // 9 16
+}
+```
+
+Use a typed catch when cancellation is a normal outcome. `Cancelled` is a separate AS3 type.
+Cleanup in `finally` runs on both cancellation and ordinary completion.
+
+```actionscript
+private async function watch(delay:Task):void {
+    try { await delay; }
+    catch (stopped:Cancelled) { trace("stopped"); }
+    finally { trace("finished"); }
+}
+
+private function stopTimer():void {
+    var delay:Task = Task.delay(10);
+    watch(delay);
+    delay.cancel();
+}
+```
+
+A one-shot signal emitted on the owning thread resumes its awaiters inline. An emission from
+another thread reaches them on the owner during a game frame. Data from Godot’s API supplies the
+payload type for statically known signals. A stream starts listening on its first read.
+
+```actionscript
+private async function watchDoor(gate:Area2D):void {
+    for each await (var body:Node2D in gate.bodyEntered) trace(body.name);
+}
+```
+
+### Persistent typed workers
+
+A `Worker.<Input,Output>` keeps one handler alive across messages. The handler implements an
+ordinary AS3 interface with a public `onMessage(input:Input):Output` method. `worker.post(input)`
+returns a request ID. The worker processes messages in arrival order and delivers a reply or an AS3
+error trace to the owner for each request. The owner can continue drawing while it waits.
+
+The complete Godot scene example uses a custom `Points` message, a stateful handler and two
+callbacks. The same guide explains which values can cross a worker boundary and how to check a Web
+export’s capabilities. [Worker example and platform support](standard-library.md#keep-a-worker-alive).
+
+### Inspect waiting tasks and failures
+
+On desktop, Step Over follows an AS3 invocation across `await` and a sequence or stream producer across `yield`. At a breakpoint,
+**Globals → Suspended tasks** shows the source location, wait reason and saved locals for
+other waiting calls. [Enable source debugging](godot.md#debug-as3-on-desktop).
+
+In Godot's **Debugger → Monitors**, `Kumikae/Waiting Tasks` counts suspended frames,
+`Kumikae/Timers` counts scheduled delays, and `Kumikae/Running Jobs` counts dispatched jobs.
+To print where a waiting task suspended, call `dump_waiting_tasks()` on the AS3 language from
+GDScript. The output includes its AS3 function, file, line and dependency.
+
+```gdscript
+for index in Engine.get_script_language_count():
+    var language := Engine.get_script_language(index)
+    if language is AS3Language:
+        language.dump_waiting_tasks()
+```
+
+To inspect a running worker, set an AS3 breakpoint inside its `onMessage` handler or the function passed to `Task.run`. The debugger shows that worker’s parameters and locals. Step Over follows that request. [Debugging AS3 in Godot](godot.md#debug-as3-on-desktop).
+
+A failed job throws when you await it. In a `catch (error:Error)` block,
+`error.getStackTrace()` includes the originating AS3 frames and the awaits that propagated
+the error. A recursive async call contributes one frame for each AS3 invocation, including its
+original caller when an invocation suspends. A persistent worker passes its handler's failure stack to
+`onFailure(id, stack)`. With the AS3 source debugger enabled, both stacks include a `submitted at`
+line pointing to the owner’s `Task.run` or `Worker.post` call. For a failed job it appears between
+the worker’s throw site and the `awaited at` lines. Godot reports an unobserved task failure at its originating AS3
+source location. Catching `Cancelled` stays cheap. Calling `getStackTrace()` on it formats the
+stack where cancellation is observed.
+
+For a standalone timer test, run `KAS3_NOW=0 kas3c run ClockProbe.as`. With no jobs or open
+worker mailboxes, the scheduler advances to each timer deadline immediately, so a test can await
+a minute of game time in one run. The variable also fixes the time read by `Date` in milliseconds
+since the Unix epoch.
+
 ### Fixed-length typed arrays
 
 Use `[]T` to declare an array whose length is fixed when you create it. Allocate by length with

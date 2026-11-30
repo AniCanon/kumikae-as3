@@ -927,7 +927,18 @@ static void empty_override_recovery() {
 	}
 }
 
+static void async_context() {
+	const auto result = program("package { public class Main { public async function f():Stream.<int> { "
+			"for each await (var n:int in numbers) { yield await later(n); } } "
+			"function plain():void { var await:int = 1; var async:int = await; } } }");
+	CHECK_EQ(result.errors, std::string());
+	CHECK(result.tree.find("Await") != std::string::npos);
+	CHECK(result.tree.find("ForIn each await") != std::string::npos);
+	CHECK(result.tree.find("Yield") != std::string::npos);
+}
+
 int main() {
+	async_context();
 	empty_file();
 	empty_override_recovery();
 	package_with_class();

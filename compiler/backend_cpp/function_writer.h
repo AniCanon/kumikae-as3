@@ -246,6 +246,7 @@ class FunctionWriter {
 	void instruction(const ir::Instruction &p_in);
 	bool simple(const ir::Instruction &p_in); // function_simple.cpp: arithmetic, conversions, comparisons.
 	bool constant(const ir::Instruction &p_in);
+	bool task_read(const ir::Instruction &p_in);
 	bool object(const ir::Instruction &p_in); // function_objects.cpp: fields, globals, classes.
 	bool flow(const ir::Instruction &p_in); // Jumps, returns, throws.
 	bool call(const ir::Instruction &p_in); // function_calls.cpp
@@ -266,6 +267,7 @@ class FunctionWriter {
 	// facts themselves are being found): the call may then do anything. Asked only of a call (is_call()).
 	const FunctionFacts *called(uint32_t p_pc) const;
 	void by_thunk(const ir::Instruction &p_in);
+	std::string job_thunk(const ir::Instruction &p_in, uint32_t p_default);
 	void raw_thunk(const ir::Instruction &p_in); // The instruction's thunk, whatever the library has for it.
 	bool by_library(const ir::Instruction &p_in); // function_library.cpp: the library's function, called direct.
 	std::string_view parts(uint32_t p_register) const; // The value with parts the register holds inline, if it does.

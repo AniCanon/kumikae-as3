@@ -55,7 +55,7 @@ bool call_generated(Host &r_host, uint32_t p_function, const Slot *p_registers, 
 
 // A thunk's catch: an error the library raised is the context's now. With the context failing already,
 // this is what the interpreter raised in place of the error of a generated function (call_generated).
-void take_error(Host &r_host, Slot p_error) {
+void take_error(Host &r_host, Slot p_error, uint32_t p_function) {
 	if (r_host.context.failing && !r_host.carried) {
 		return;
 	}
@@ -64,7 +64,10 @@ void take_error(Host &r_host, Slot p_error) {
 	// An Error the library made took its stack from the interpreter's frames, which are the thunk's: where
 	// the program reads stacks, it is given the generated functions'.
 	Object *object = vm::any::tag(error) == vm::AnyTag::Object ? static_cast<Object *>(vm::any::pointer(error)) : nullptr;
-	if (r_host.program.keeps_stack && object && is_class(&r_host.context, object, r_host.program.known.error)) {
+	const uint32_t thunk = p_function - r_host.program.function_count;
+	const bool awaited = thunk < r_host.program.thunk_count && (r_host.program.thunks[thunk].op == static_cast<uint8_t>(ir::Op::TaskRead) ||
+			r_host.program.thunks[thunk].op == static_cast<uint8_t>(ir::Op::TaskSignalRead));
+	if (!awaited && r_host.program.keeps_stack && object && is_class(&r_host.context, object, r_host.program.known.error)) {
 		Str *&stack = field<Str *>(object, ir::ERROR_STACK);
 		put(&r_host.context, stack, vm::new_string(r_host.stack_text(object, false)));
 	}
@@ -73,6 +76,18 @@ void take_error(Host &r_host, Slot p_error) {
 }
 
 } // namespace
+
+uint32_t Host::async_line(uint32_t p_thunk) const {
+	const uint32_t index = p_thunk - program.function_count;
+	return index < program.thunk_count ? program.thunks[index].source_line : 0;
+}
+
+Object *Host::async_context() const {
+	for (auto *frame = context.frames; frame; frame = frame->below) {
+		if (frame->async_task) return frame->async_task;
+	}
+	return nullptr;
+}
 
 void Host::keep_extras(const Slot *p_extras, uint32_t p_count) {
 	drop_extras();
@@ -96,7 +111,7 @@ bool Host::run_native(uint32_t p_function, uint32_t p_what, uint32_t p_register,
 			context.stack_floor.store(vm::stack_floor(), std::memory_order_relaxed);
 			return p_function < program.function_count && call_generated(*this, p_function, p_registers, p_given, p_extras, r_result);
 		case NativeWhat::Caught:
-			take_error(*this, p_registers[p_register]);
+			take_error(*this, p_registers[p_register], p_function);
 			return true;
 		case NativeWhat::Updated:
 			if (updated) {
@@ -115,7 +130,7 @@ bool Host::run_native(uint32_t p_function, uint32_t p_what, uint32_t p_register,
 // script, through the interpreter): the error is the interpreter's to carry out and report there. Inside
 // a thunk it stays the context's, which the thunk's caller is waiting to find.
 void Host::set_aside() {
-	waiting.push_back(Waiting{ context.pending, std::move(trace), trace_lines, thrown_function, thrown_line });
+	waiting.push_back(Waiting{ context.pending, std::move(trace), trace_lines, thrown_function, thrown_line, last_frame, std::exchange(await_site, {}) });
 	context.pending = empty();
 	context.failing = false;
 	trace.clear();
@@ -131,6 +146,8 @@ void Host::restore() {
 	trace_lines = last.lines;
 	thrown_function = last.thrown_function;
 	thrown_line = last.thrown_line;
+	last_frame = last.last_frame;
+	await_site = std::move(last.await_site);
 	waiting.pop_back();
 }
 
@@ -143,7 +160,12 @@ bool Host::hand_over(vm::NativeError *r_error) {
 	r_error->error = context.pending;
 	r_error->trace = std::move(trace);
 	r_error->lines = trace_lines;
-	if (thrown_function != NONE) {
+	r_error->last_frame = last_frame;
+	if (await_site) {
+		r_error->function = await_site->function;
+		r_error->file = await_site->file;
+		r_error->line = await_site->line;
+	} else if (thrown_function != NONE) {
 		const ir::Function &function = module.functions[thrown_function];
 		r_error->function = function.name + "()";
 		r_error->file = function.file < module.files.size() ? module.files[function.file] : "?";
@@ -154,6 +176,7 @@ bool Host::hand_over(vm::NativeError *r_error) {
 	trace.clear();
 	trace_lines = 0;
 	thrown_function = NONE;
+	await_site.reset();
 	if (of_later_call) {
 		restore(); // The error that was on its way out before this call is again.
 	}

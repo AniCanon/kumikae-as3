@@ -2,6 +2,7 @@
 
 #include "number_text.h"
 #include "text_units.h"
+#include "worker_memory.h"
 
 #include <cmath>
 #include <cstdio>
@@ -20,10 +21,15 @@ namespace vm {
 static_assert(sizeof(float) == 4 && std::numeric_limits<float>::is_iec559, "float vectors require IEEE binary32");
 
 namespace {
-size_t strings_alive = 0;
-size_t objects_alive = 0;
-uint32_t failing_allocations = 0;
+thread_local size_t strings_alive = 0;
+thread_local size_t objects_alive = 0;
+thread_local uint32_t failing_allocations = 0;
 } // namespace
+
+void WorkerMemory::swap_current() {
+	std::swap(strings_alive, strings_);
+	std::swap(objects_alive, objects_);
+}
 
 void fail_allocations(uint32_t p_count) {
 	failing_allocations = p_count;
@@ -43,6 +49,16 @@ bool allocation_fails() {
 size_t live_strings() {
 	return strings_alive;
 }
+void leave_heap(size_t p_objects, size_t p_strings) {
+	objects_alive -= p_objects;
+	strings_alive -= p_strings;
+}
+
+void enter_heap(size_t p_objects, size_t p_strings) {
+	objects_alive += p_objects;
+	strings_alive += p_strings;
+}
+
 size_t live_objects() {
 	return objects_alive;
 }
@@ -215,7 +231,11 @@ Object *new_object(uint32_t p_class, size_t p_fields, Object *p_list) {
 	if (!memory) {
 		return nullptr;
 	}
-	Object *object = new (memory) Object();
+	return reuse_object(memory, p_class, p_list);
+}
+
+Object *reuse_object(void *p_memory, uint32_t p_class, Object *p_list) {
+	Object *object = new (p_memory) Object();
 	object->references = 1;
 	object->klass = p_class;
 	if (p_list) {
@@ -274,9 +294,13 @@ static void free_method_part(Object *p_object, char *p_block, Object *p_other) {
 	}
 }
 
-void free_object(Object *p_object) {
+void retire_object(Object *p_object) {
 	list_remove(p_object);
 	objects_alive--;
+}
+
+void free_object(Object *p_object) {
+	retire_object(p_object);
 	if (p_object->paired) {
 		char *block = reinterpret_cast<char *>(p_object) - METHOD_OFFSET;
 		free_method_part(p_object, block, reinterpret_cast<Vector *>(block));

@@ -37,6 +37,7 @@ struct StackFrame {
 	uint32_t function;
 	uint32_t line;
 	StackFrame *below;
+	Object *async_task = nullptr; // Borrowed receiver of a generated async resume.
 };
 
 // Objects let go of, kept to be the next ones made (rule 14: objects from free lists by size): for each

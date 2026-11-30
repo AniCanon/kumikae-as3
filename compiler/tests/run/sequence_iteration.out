@@ -1,0 +1,23 @@
+created
+start 1
+item 1
+item 2
+close 1
+start 5
+close 5
+early 5
+start 7
+close 7
+consumer
+start 8
+start 12
+nested 8 12
+close 12
+start 12
+nested 9 12
+close 12
+start 12
+nested 10 12
+close 12
+close 8
+local

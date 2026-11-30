@@ -24,7 +24,11 @@ import sys
 import tempfile
 
 import test_macos_export
+import test_mobile_debug_export
 import test_web_export
+import debugger_godot
+import debugger_web_editor
+import native_edit
 import native_godot
 import play_godot
 
@@ -50,7 +54,9 @@ def skip(reason):
     sys.exit(0)
 
 
-if not glob.glob(os.path.join(project, "bin", "libkas3_godot.*")):
+extension_suffix = ".dylib" if sys.platform == "darwin" else ".dll" if sys.platform == "win32" else ".so"
+extension = os.path.join(project, "bin", "libkas3_godot" + extension_suffix)
+if not os.path.isfile(extension):
     skip("the extension library is not built: configure with -DKAS3_GODOT_CPP=<godot-cpp checkout>")
 if not godot:
     skip("no godot on the PATH and KAS3_GODOT is not set")
@@ -65,6 +71,13 @@ def check(name, condition, detail=""):
     if not condition:
         failures.append("%s %s" % (name, detail))
 
+
+# The local Godot debugger drives two invocations of the same AS3 method across a real suspension.
+try:
+    debugger_godot.check(godot, extension)
+    debugger_web_editor.run(godot, extension)
+except (AssertionError, subprocess.TimeoutExpired) as error:
+    check("AS3 source debugger", False, str(error))
 
 # Godot learns of a project's extensions when the editor first scans it. Told to quit at once (--import),
 # Godot crashes as it exits after that first scan: its documentation thread for the new classes outlives
@@ -327,6 +340,87 @@ check("statics.gd: a call from a worker thread is refused and says so",
       "Statics/spin() was called by Godot from another thread" in output, output[-900:])
 check("statics.gd: no AS3 error", "Error #" not in output and "does not run" not in output and "Godot has no" not in output,
       output[-900:])
+
+with tempfile.TemporaryDirectory() as scratch:
+    fixture = os.path.join(scratch, "mailbox")
+    shutil.copytree(os.path.join(tests, "godot_worker_reload"), fixture)
+    shutil.copy(os.path.join(project, "kas3.gdextension"), fixture)
+    shutil.copytree(os.path.join(project, "bin"), os.path.join(fixture, "bin"))
+    os.makedirs(os.path.join(fixture, ".godot"))
+    shutil.copy(listed, os.path.join(fixture, ".godot"))
+    worker = subprocess.run([godot, "--headless", "--path", fixture, "--max-fps", "120", "--quit-after", "900"],
+                            capture_output=True, text=True, timeout=30, env=dict(os.environ, KAS3_NATIVE_PLAY="0"))
+    output = worker.stdout + worker.stderr
+    check("an open worker keeps queued results and handler state across a Godot script edit", worker.returncode == 0 and
+          "WORKER_RELOAD ids=[1, 2, 3] replies=v2/1/12 error/2 v2/3/21" in output, output[-1500:])
+    job = subprocess.run([godot, "--headless", "--path", fixture, "job_reload.tscn", "--max-fps", "120", "--quit-after", "1800"],
+                         capture_output=True, text=True, timeout=30, env=dict(os.environ, KAS3_NATIVE_PLAY="0"))
+    output = job.stdout + job.stderr
+    check("a refused edit preserves active jobs and an accepted edit cancels them", job.returncode == 0 and
+          "JOB_RELOAD after rejection=17 after acceptance=-1 version=2" in output, output[-1800:])
+
+with tempfile.TemporaryDirectory() as scratch:
+    fixture = os.path.join(scratch, "await_signal")
+    shutil.copytree(os.path.join(tests, "godot_await_signal"), fixture)
+    shutil.copy(os.path.join(project, "kas3.gdextension"), fixture)
+    shutil.copytree(os.path.join(project, "bin"), os.path.join(fixture, "bin"))
+    os.makedirs(os.path.join(fixture, ".godot"))
+    shutil.copy(listed, os.path.join(fixture, ".godot"))
+    run = subprocess.run([godot, "--headless", "--path", fixture, "--max-fps", "120", "--quit-after", "135"],
+                         capture_output=True, text=True, timeout=30)
+    output = run.stdout + run.stderr
+    check("Godot monitors count waits and print AS3 source locations", "ASYNC_MONITORS waiting=2 timers=1 jobs=0" in output and
+          "AwaitSignal/waitFor()[res://AwaitSignal.as:17] waiting for signal" in output and
+          "AwaitSignal/watchTimer()[res://AwaitSignal.as:11] waiting for timer" in output, output[-1800:])
+    check("signal awaits resume with their Godot payloads", run.returncode == 0 and "ERROR:" not in output and
+          "AWAIT_SIGNAL ok=true inline=true deferred=true empty=true array=true cancelled=true typed=true streams=true" in output,
+          output[-1800:])
+
+    burst = subprocess.run([godot, "--headless", "--path", fixture, "--max-fps", "120", "--quit-after", "135", "--", "--stream-burst"],
+                           capture_output=True, text=True, timeout=30)
+    output = burst.stdout + burst.stderr
+    check("foreign-thread signal streams retain bursts and honor large explicit capacities",
+          burst.returncode == 0 and "STREAM_BURST ordered=true" in output and "ERROR:" not in output, output[-1800:])
+
+    reloaded = subprocess.run([godot, "--headless", "--path", fixture, "--quit-after", "30", "--", "--reload-wait"],
+                              capture_output=True, text=True, timeout=30, env=dict(os.environ, KAS3_NATIVE_PLAY="0"))
+    output = reloaded.stdout + reloaded.stderr
+    check("live Godot signal registrations follow compatible frames and release edited waits", reloaded.returncode == 0 and
+          "RELOAD_WAIT moved=true dropped=true" in output, output[-1800:])
+
+    failed = subprocess.run([godot, "--headless", "--path", fixture, "--max-fps", "120", "--quit-after", "10", "--", "--unobserved"],
+                            capture_output=True, text=True, timeout=30)
+    output = failed.stdout + failed.stderr
+    check("an unobserved task opens its AS3 error location in Godot", "unobserved async test failure" in output and
+          "AwaitSignal/debugFailure() (res://AwaitSignal.as:61)" in output, output[-1800:])
+
+# An isolated worker operates on private math values and creates CPU Image pixels for the owner.
+run = subprocess.run([godot, "--headless", "--path", project, "--max-fps", "120", "res://worker_image.tscn"],
+                     capture_output=True, text=True, timeout=30)
+output = run.stdout + run.stderr
+check("a worker returns a private CPU image to the scene", run.returncode == 0 and "ERROR:" not in output and
+      "WORKER_IMAGE ok" in output, output[-1800:])
+
+
+with tempfile.TemporaryDirectory() as folder:
+    mesh_path = os.path.join(folder, "triangle.tres")
+    run = subprocess.run([godot, "--headless", "--path", project, "--quit-after", "600",
+                          "res://worker_mesh.tscn", "--", mesh_path], capture_output=True, text=True, timeout=30)
+    saved = ""
+    if os.path.isfile(mesh_path):
+        with open(mesh_path, encoding="utf-8") as mesh:
+            saved = mesh.read()
+    check("worker geometry creates and saves a mesh on its owner", run.returncode == 0 and
+          "WORKER_MESH saved true" in run.stdout and 'type="ArrayMesh"' in saved, run.stdout + run.stderr)
+
+
+# A persistent worker delivers replies in the language frame, including after an earlier message threw.
+run = subprocess.run([godot, "--headless", "--path", project, "--max-fps", "120", "res://worker_mailbox.tscn"],
+                     capture_output=True, text=True, timeout=30)
+output = run.stdout + run.stderr
+check("typed worker error recovery, transfer and close", run.returncode == 0 and
+      "WORKER_MAILBOX ok=true failed_id=1 reply_id=2 failures=1 replies=1 copy=true closed=true source=true" in output,
+      output[-1500:])
 
 # A script reached from Godot's worker threads: what would run AS3 there is refused, and said so; what Godot
 # frees there is freed on the main thread.
@@ -1001,10 +1095,45 @@ with tempfile.TemporaryDirectory() as edited:
     check("test folders: the folder the project names is left out",
           "VALUE the game's scripts run=6|6" in output and "have errors" not in output, output[-800:])
 
+test_mobile_debug_export.check(godot, extension, ["Android", "iOS"] if sys.platform == "darwin" else ["Android"])
 test_web_export.check_export(godot)
 test_macos_export.check_export(godot, project, check)
 
 native = native_godot.Runner(godot, project, tests, os.path.abspath(sys.argv[2]) if len(sys.argv) > 2 else None, check, counted=True)
+if (sys.platform == "darwin" or sys.platform.startswith("linux")) and native.able("native live edit"):
+    with tempfile.TemporaryDirectory() as where:
+        fixture = native.project(where, os.path.join(tests, "godot_native_edit"))
+        try:
+            native_edit.check_native_edit(godot, fixture)
+        except (AssertionError, subprocess.TimeoutExpired) as error:
+            check("native live edit", False, str(error))
+
+with tempfile.TemporaryDirectory() as where:
+    fixture = native.project(where, os.path.join(tests, "godot_pool"))
+    libraries = [None]
+    if native.able("native job pool"):
+        library = native.library("job pool", fixture, ["PoolProbe.as"], where, mark_job=True)
+        if library:
+            libraries.append(library)
+    settings = os.path.join(fixture, "project.godot")
+    with open(settings) as file:
+        configured = file.read()
+    for capacity, expected_workers in ((1, 1), (0, 0), (4, 1)):
+        with open(settings, "w") as file:
+            file.write(configured.replace("worker_pool/max_threads=1", "worker_pool/max_threads=%d" % capacity))
+        for library in libraries:
+            env = dict(os.environ)
+            env.pop("KAS3_PROGRAM_LIBRARY", None)
+            if library:
+                env["KAS3_PROGRAM_LIBRARY"] = library
+            result = subprocess.run([godot, "--headless", "--path", fixture, "--max-fps", "120", "--quit-after", "135",
+                                     *(["--", "--native-job"] if library else [])],
+                                    capture_output=True, text=True, timeout=30, env=env)
+            output = result.stdout + result.stderr
+            marker = "GODOT_POOL workers=%d queued=true result=%d parallel=14" % (expected_workers, 142 if library else 42)
+            check("engine job pool with %d threads and %d background workers (%s)" % (capacity, expected_workers, "native" if library else "VM"),
+                  result.returncode == 0 and marker in output and "ERROR:" not in output and
+                  (not library or native_godot.USED in output), output[-1800:])
 native.probe()
 native.workloads()
 native.frames()

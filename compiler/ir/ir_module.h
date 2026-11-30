@@ -223,6 +223,7 @@ struct Global {
 	// whether it is a constant, which is not written.
 	bool is_public = false;
 	bool is_const = false;
+	bool worker_constant() const { return is_const && (!is_held(kind) || kind == Kind::Str); }
 };
 
 struct Module {

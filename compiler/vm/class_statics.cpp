@@ -60,6 +60,7 @@ std::optional<bool> Interpreter::static_get(Object *p_object, const PropertyKey 
 		return raised ? std::optional<bool>(false) : std::nullopt;
 	}
 	if (const std::optional<uint32_t> field = static_member(*code, '.', "", p_key.name())) {
+		if (isolated_ && !worker_global(*field)) return false;
 		*r_value = to_any(module_.globals[*field].kind, native_ ? *native_->global(*field) : globals_[*field]);
 		return true;
 	}
@@ -92,6 +93,7 @@ std::optional<bool> Interpreter::static_set(Object *p_object, const PropertyKey 
 		return raised ? std::optional<bool>(false) : std::nullopt;
 	}
 	if (const std::optional<uint32_t> field = static_member(*code, '.', "", p_key.name())) {
+		if (isolated_ && !worker_global(*field)) return false;
 		const ir::Global &declared = module_.globals[*field];
 		if (declared.is_const) {
 			return refuse_write("1074", "Illegal write to read-only property ", p_key.name(), p_holder);

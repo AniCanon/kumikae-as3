@@ -57,6 +57,8 @@ import shutil
 import subprocess
 import sys
 
+from program_status import expected_status
+
 # What generated code is built with (the design's flags), and as strictly as our own.
 FLAGS = ["-std=c++17", "-O2", "-fno-exceptions", "-fno-rtti", "-ffp-contract=off", "-fno-unroll-loops", "-Wall", "-Wextra",
          "-Werror"]
@@ -176,8 +178,7 @@ def one(name):
     errors = said + ran.stderr
     if errors != expected(base + ".err"):
         problems.append("--- errors expected\n%s--- errors\n%s" % (expected(base + ".err"), errors))
-    fails = any(": warning: " not in line for line in expected(base + ".err").splitlines())
-    if ran.returncode != (1 if fails else 0):
+    if ran.returncode != expected_status(base):
         problems.append("exit %d" % ran.returncode)
     return ("failed", "\n".join(problems)) if problems else ("passed", "")
 
@@ -198,9 +199,11 @@ def stopped(name):
     problems = []
     if ran.stdout != expected(base + ".out"):
         problems.append("--- output expected\n%s--- output\n%s" % (expected(base + ".out"), ran.stdout))
-    if not ran.stderr.startswith(expected(base + ".err", "no .err")):
+    error = expected(base + ".err", "no .err")
+    if (error and not ran.stderr.startswith(error)) or (not error and ran.stderr):
         problems.append("--- errors expected to begin with\n%s--- errors\n%s" % (expected(base + ".err"), ran.stderr[:600]))
-    if ran.returncode != 1:
+    status = expected_status(base) if os.path.exists(base + ".status") else 1
+    if ran.returncode != status:
         problems.append("exit %d" % ran.returncode)
     return ("failed", "\n".join(problems)) if problems else ("passed", "")
 
@@ -234,8 +237,7 @@ def remembered(name):
         problems.append("--- output expected\n%s--- output\n%s" % (expected(base + ".out"), ran.stdout))
     if said + ran.stderr != expected(base + ".err"):
         problems.append("--- errors expected\n%s--- errors\n%s" % (expected(base + ".err"), said + ran.stderr))
-    fails = any(": warning: " not in line for line in expected(base + ".err").splitlines())
-    if ran.returncode != (1 if fails else 0):
+    if ran.returncode != expected_status(base):
         problems.append("exit %d" % ran.returncode)
     # That it was remembered at all: the host says how many constructions it was told of.
     counted = subprocess.run([os.path.join(out, "program")], capture_output=True, text=True, cwd=folder, timeout=120,
@@ -262,6 +264,14 @@ with concurrent.futures.ThreadPoolExecutor(max_workers=jobs) as pool:
 failures = ["%s\n%s" % (name, why) for name, (what, why) in outcomes.items() if what == "failed"]
 skipped = {name: why for name, (what, why) in outcomes.items() if what == "skipped"}
 passed = sum(1 for what, _ in outcomes.values() if what == "passed")
+
+# The owner always reports its native host. Only an eligible handler opens a second one.
+for name, hosts in (("worker_mailbox", 2), ("worker_fallback", 1), ("worker_shutdown", 2)):
+    if outcomes.get(name, ("", ""))[0] == "passed":
+        run = step(name + " with counted hosts", [os.path.join(work, name, "program")], 10, cwd=folder,
+                   env=dict(environment, KAS3_NATIVE_COUNTS="1"))
+        if run is None or run.returncode or run.stderr.count("kas3: counts thunks=") != hosts:
+            failures.append(name + ": expected %d native hosts, got %s" % (hosts, run.stderr[-600:] if run else "timeout"))
 
 if outcomes.get("append_string", ("", ""))[0] == "passed":
     failed_append = step("append_string with an allocation failure", [os.path.join(work, "append_string", "program"), "--fail-append"],

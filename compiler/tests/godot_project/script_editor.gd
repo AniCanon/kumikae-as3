@@ -24,6 +24,98 @@ func ask(code: CodeEdit, line: int, column: int, force := true) -> void:
 	code.set_caret_column(column)
 	code.request_code_completion(force)
 
+func check_concurrency(code: CodeEdit, highlighter: SyntaxHighlighter, keyword: Color) -> void:
+	code.text = """package {
+	import kumikae.concurrent.Worker;
+	public class Player {
+		private var worker:Worker.<int,String>;
+		private var await:int;
+		private async function items():Stream.<int> {
+			await Task.delay(0);
+			yield 1;
+		}
+		private async function read():void {
+			for each await (var item:int in items()) trace(item);
+			worker.po
+			Task.ru
+		}
+	}
+}"""
+	var settings := EditorInterface.get_editor_settings()
+	var flow: Color = settings.get_setting("text_editor/theme/highlighting/control_flow_keyword_color")
+	check(highlighter.get_line_syntax_highlighting(5).get(code.get_line(5).find("async"), {}).get("color") == keyword,
+		"async function modifier is highlighted")
+	for entry in [[6, "await"], [7, "yield"], [10, "await"]]:
+		var column := code.get_line(entry[0]).find(entry[1])
+		check(highlighter.get_line_syntax_highlighting(entry[0]).get(column, {}).get("color") == flow,
+			"%s is highlighted as control flow" % entry[1])
+	var legacy := code.get_line(4).find("await")
+	check(not highlighter.get_line_syntax_highlighting(4).has(legacy), "await is still a valid AS3 field name")
+	ask(code, 11, code.get_line(11).length())
+	check(has_completion(code, "post", CodeEdit.KIND_FUNCTION), "typed worker completion offers post")
+	ask(code, 12, code.get_line(12).length())
+	check(has_completion(code, "run", CodeEdit.KIND_FUNCTION), "Task completion offers run")
+
+func check_concurrent_types(code: CodeEdit) -> void:
+	var source := "package {\nimport kumikae.concurrent.Worker;\npublic class Player {\n\tprivate var value:%s;\n}\n}"
+	for entry in [["Wor", "Worker", "Worker.<int,int>"], ["Ta", "Task.<T>", "Task.<int>"],
+			["St", "Stream", "Stream.<*>"], ["Seq", "Sequence", "Sequence.<*>"]]:
+		code.text = source % entry[0]
+		ask(code, 3, code.get_line(3).find(";"))
+		if has_completion(code, entry[1], CodeEdit.KIND_CLASS):
+			code.confirm_code_completion()
+			check(code.text == source % entry[2], "inserting %s supplies its type arguments" % entry[1])
+		else:
+			check(false, "generic type completion offers %s" % entry[1])
+	code.text = source.replace("import kumikae.concurrent.Worker;", "") % "Wor"
+	ask(code, 3, code.get_line(3).find(";"))
+	check(not has_completion(code, "Worker", CodeEdit.KIND_CLASS), "a completion needing a separate import is filtered")
+
+func check_handler_stub(code: CodeEdit) -> void:
+	var template := "package { /* 🎮 */\n\tpublic class Player implements Handler {\n\t\t%s\n\t}\n}\n" \
+		+ "interface Handler { function onMessage(value:int):String; }"
+	var stub := 'public function onMessage(value:int):String {\n\t\t\tthrow new Error("Not implemented");\n\t\t}'
+	for declaration in ["public function onM", "onM", "public function onMessage"]:
+		code.text = template % declaration
+		# The last case leaves an existing matching suffix to the right of the caret.
+		ask(code, 2, code.get_line(2).find("onM") + 3)
+		if has_completion(code, "onMessage", CodeEdit.KIND_FUNCTION):
+			code.confirm_code_completion()
+			check(code.text == template % stub, "accepting a typed handler inserts one indented declaration")
+		else:
+			check(false, "typed interface handler offered for '%s'" % declaration)
+	var async_template := template.replace("interface Handler { function", "interface Handler { async function")
+	code.text = async_template % "public function onM"
+	ask(code, 2, code.get_line(2).length())
+	check(not has_completion(code, "onMessage", CodeEdit.KIND_FUNCTION), "inserting async before function needs a second edit")
+	code.text = async_template % "public async function onM"
+	ask(code, 2, code.get_line(2).length())
+	if has_completion(code, "onMessage", CodeEdit.KIND_FUNCTION):
+		code.confirm_code_completion(true)
+		check(code.text == async_template % stub.replace("public function", "public async function"),
+			"replace-completion preserves an existing async modifier")
+	else:
+		check(false, "async interface method gets a stub with its modifiers in place")
+	var dollar_template := template.replace("onMessage", "on$Message")
+	code.text = dollar_template % "public function on$M"
+	ask(code, 2, code.get_line(2).length())
+	if has_completion(code, "on$Message", CodeEdit.KIND_FUNCTION):
+		code.confirm_code_completion()
+		check(code.text == dollar_template % stub.replace("onMessage", "on$Message"),
+			"a dollar sign before Godot's current word stays in the method name")
+	else:
+		check(false, "an AS3 method name containing a dollar sign gets a stub")
+	for declaration in ["function onM", "public function onMwrong"]:
+		code.text = template % declaration
+		ask(code, 2, code.get_line(2).find("onM") + 3)
+		check(not has_completion(code, "onMessage", CodeEdit.KIND_FUNCTION),
+			"a declaration needing another edit is not offered for '%s'" % declaration)
+	code.text = template % "public function onM"
+	code.add_caret(3, 0)
+	ask(code, 2, code.get_line(2).length())
+	check(not has_completion(code, "onMessage", CodeEdit.KIND_FUNCTION), "handler stubs need one caret")
+	code.remove_secondary_carets()
+
 func run() -> void:
 	var scripts := EditorInterface.get_script_editor()
 	await process_frame
@@ -41,6 +133,14 @@ func run() -> void:
 		quit(1)
 		return
 	var code := editor.get_base_editor() as CodeEdit
+	var location := code.text.split("\n").find("\t\t\tmoveAndSlide();")
+	check(location >= 0, "motion statement is in the AS3 buffer")
+	if location >= 0:
+		var source_location := "res://Player.as:%d" % (location + 1)
+		code.set_line_as_breakpoint(location, true)
+		check(scripts.get_breakpoints().has(source_location), "AS3 gutter registers a one-based Godot source breakpoint")
+		code.set_line_as_breakpoint(location, false)
+		check(not scripts.get_breakpoints().has(source_location), "AS3 gutter clears the source breakpoint")
 	var highlighter := code.syntax_highlighter
 	var settings := EditorInterface.get_editor_settings()
 	var keyword: Color = settings.get_setting("text_editor/theme/highlighting/keyword_color")
@@ -103,6 +203,9 @@ func run() -> void:
 	check(syntax.get(pattern, {}).get("color") == string_color, "an AS3 regular expression is colored as a literal")
 	check(syntax.get(division, {}).get("color") == symbol, "a division operator is colored as a symbol")
 
+	check_concurrency(code, highlighter, keyword)
+	check_handler_stub(code)
+	check_concurrent_types(code)
 	code.text = script.source_code + "// saved from the Script editor\n"
 	scripts.save_all_scripts()
 	check(FileAccess.get_file_as_string(script.resource_path).ends_with("// saved from the Script editor\n"),

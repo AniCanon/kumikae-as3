@@ -1,8 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1160 860" width="1160" height="860" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" role="img" aria-label="Kumikae AS3 Roadmap">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1160 1042" width="1160" height="1042" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" role="img" aria-label="Kumikae AS3 Roadmap">
 <title>Kumikae AS3 Roadmap</title>
 <defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#5F6368"/></marker></defs>
-<rect x="0.5" y="0.5" width="1159" height="859" rx="14" fill="#FFFFFF" stroke="#DADCE0"/>
-<defs><linearGradient id="rm-bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#0F1621"/><stop offset="100%" stop-color="#131C28"/></linearGradient><linearGradient id="rm-glow" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#34D399"/><stop offset="70%" stop-color="#34D399"/><stop offset="100%" stop-color="#F0447B"/></linearGradient></defs><rect x="0.5" y="0.5" width="1159" height="859" rx="16" fill="url(#rm-bg)" stroke="#28374B"/>
+<rect x="0.5" y="0.5" width="1159" height="1041" rx="14" fill="#FFFFFF" stroke="#DADCE0"/>
+<defs><linearGradient id="rm-bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#0F1621"/><stop offset="100%" stop-color="#131C28"/></linearGradient><linearGradient id="rm-glow" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#34D399"/><stop offset="70%" stop-color="#34D399"/><stop offset="100%" stop-color="#F0447B"/></linearGradient></defs><rect x="0.5" y="0.5" width="1159" height="1041" rx="16" fill="url(#rm-bg)" stroke="#28374B"/>
 <polygon points="1068.0,-8.0 1114.8,19.0 1114.8,73.0 1068.0,100.0 1021.2,73.0 1021.2,19.0" fill="none" stroke="#CED5DF" stroke-width="1.5" opacity="0.05"/>
 <polygon points="1126.0,48.0 1153.7,64.0 1153.7,96.0 1126.0,112.0 1098.3,96.0 1098.3,64.0" fill="none" stroke="#CED5DF" stroke-width="1.5" opacity="0.04"/>
 <g transform="translate(23, 12) scale(0.088)"><path fill="#CED5DF" fill-rule="evenodd" d="M504 249 730 375 730 404 648 448 686 403 587 431 535 498 537 505 512 505 579 391 677 380 531 298 568 384 513 476 526 402 504 307 483 402 496 477 441 384 479 298 332 381 430 391 498 505 364 505 309 419 311 570 309 601 364 517 498 517 430 629 332 638 486 727 441 636 496 543 483 618 504 712 526 618 513 543 568 636 531 727 677 639 579 629 512 518 537 518 537 524 663 553 699 604 699 520 730 483 730 644 504 775 279 644 279 375 Z M322 404 396 473 478 499 422 431 Z M322 616 422 589 478 523 396 548 Z M535 527 587 589 686 615 613 553 Z"/><path fill="#F0447B" d="M563 514 591 489 718 432 746 443 664 540 Z"/></g>
@@ -86,57 +86,57 @@
 <line x1="786" y1="452" x2="1103" y2="452" stroke="#233144" stroke-width="1"/>
 <text x="786" y="470" font-size="10.5" text-anchor="start" font-weight="normal" fill="#7E90A6">Done: Pressing Play runs native code with no</text>
 <text x="786" y="485" font-size="10.5" text-anchor="start" font-weight="normal" fill="#7E90A6">manual step.</text>
-<text x="40" y="532" font-size="11" text-anchor="start" font-weight="bold" fill="#F0447B">ACTIVE &amp; UPCOMING</text>
-<line x1="80" y1="645.0" x2="1080" y2="645.0" stroke="#2A394D" stroke-width="2" stroke-dasharray="5 4"/>
-<rect x="40" y="550" width="259" height="190" rx="12" fill="#192434" stroke="#F0447B" stroke-width="1.6"/>
-<polygon points="68.0,562.0 80.1,569.0 80.1,583.0 68.0,590.0 55.9,583.0 55.9,569.0" fill="#381628" stroke="#F0447B" stroke-width="1.4"/>
-<text x="68" y="580" font-size="10.5" text-anchor="middle" font-weight="bold" fill="#FF6B9A">07</text>
-<rect x="192.2" y="566" width="92.8" height="20" rx="10" fill="#381628" stroke="#F0447B" stroke-width="1"/>
-<text x="238.6" y="579.5" font-size="9.5" text-anchor="middle" font-weight="bold" fill="#FF6B9A">IN PROGRESS</text>
-<text x="56" y="608" font-size="14" text-anchor="start" font-weight="bold" fill="#F1F5F9">Mobile native exports</text>
-<text x="56" y="630" font-size="11.5" text-anchor="start" font-weight="normal" fill="#CBD5E1">Godot and Rider build native AS3</text>
-<text x="56" y="646" font-size="11.5" text-anchor="start" font-weight="normal" fill="#CBD5E1">into iOS and Android apps.</text>
-<line x1="56" y1="694" x2="283" y2="694" stroke="#233144" stroke-width="1"/>
-<text x="56" y="712" font-size="10.5" text-anchor="start" font-weight="normal" fill="#7E90A6">Done: iOS Simulator &amp; Android APK</text>
-<text x="56" y="727" font-size="10.5" text-anchor="start" font-weight="normal" fill="#7E90A6">pass. Hardware runs next.</text>
-<rect x="313" y="550" width="259" height="190" rx="12" fill="#192434" stroke="#28374B" stroke-width="1.1"/>
-<polygon points="341.0,562.0 353.1,569.0 353.1,583.0 341.0,590.0 328.9,583.0 328.9,569.0" fill="#16263B" stroke="#325888" stroke-width="1.4"/>
-<text x="341" y="580" font-size="10.5" text-anchor="middle" font-weight="bold" fill="#60A5FA">08</text>
-<rect x="492.4" y="566" width="65.6" height="20" rx="10" fill="#16263B" stroke="#325888" stroke-width="1"/>
-<text x="525.2" y="579.5" font-size="9.5" text-anchor="middle" font-weight="bold" fill="#60A5FA">PLANNED</text>
-<text x="329" y="608" font-size="14" text-anchor="start" font-weight="bold" fill="#F1F5F9">Debugger</text>
-<text x="329" y="630" font-size="11.5" text-anchor="start" font-weight="normal" fill="#CBD5E1">Breakpoints and stepping from</text>
-<text x="329" y="646" font-size="11.5" text-anchor="start" font-weight="normal" fill="#CBD5E1">Rider.</text>
-<line x1="329" y1="694" x2="556" y2="694" stroke="#233144" stroke-width="1"/>
-<text x="329" y="712" font-size="10.5" text-anchor="start" font-weight="normal" fill="#7E90A6">Done: You can step through AS3 in</text>
-<text x="329" y="727" font-size="10.5" text-anchor="start" font-weight="normal" fill="#7E90A6">the editor and on a device.</text>
-<rect x="586" y="550" width="259" height="190" rx="12" fill="#192434" stroke="#28374B" stroke-width="1.1"/>
-<polygon points="614.0,562.0 626.1,569.0 626.1,583.0 614.0,590.0 601.9,583.0 601.9,569.0" fill="#2D2212" stroke="#8F621B" stroke-width="1.4"/>
-<text x="614" y="580" font-size="10.5" text-anchor="middle" font-weight="bold" fill="#FBBF24">09</text>
-<rect x="773" y="566" width="58" height="20" rx="10" fill="#2D2212" stroke="#8F621B" stroke-width="1"/>
-<text x="802.0" y="579.5" font-size="9.5" text-anchor="middle" font-weight="bold" fill="#FBBF24">NEXT</text>
-<text x="602" y="608" font-size="14" text-anchor="start" font-weight="bold" fill="#F1F5F9">Windows and Linux</text>
-<text x="602" y="630" font-size="11.5" text-anchor="start" font-weight="normal" fill="#CBD5E1">Desktop builds beyond macOS are</text>
-<text x="602" y="646" font-size="11.5" text-anchor="start" font-weight="normal" fill="#CBD5E1">not yet built or tested.</text>
-<line x1="602" y1="694" x2="829" y2="694" stroke="#233144" stroke-width="1"/>
-<text x="602" y="712" font-size="10.5" text-anchor="start" font-weight="normal" fill="#7E90A6">Done: The test suite passes on each</text>
-<text x="602" y="727" font-size="10.5" text-anchor="start" font-weight="normal" fill="#7E90A6">platform.</text>
-<rect x="859" y="550" width="259" height="190" rx="12" fill="#192434" stroke="#28374B" stroke-width="1.1"/>
-<polygon points="887.0,562.0 899.1,569.0 899.1,583.0 887.0,590.0 874.9,583.0 874.9,569.0" fill="#16263B" stroke="#325888" stroke-width="1.4"/>
-<text x="887" y="580" font-size="10.5" text-anchor="middle" font-weight="bold" fill="#60A5FA">10</text>
-<rect x="1038.4" y="566" width="65.6" height="20" rx="10" fill="#16263B" stroke="#325888" stroke-width="1"/>
-<text x="1071.2" y="579.5" font-size="9.5" text-anchor="middle" font-weight="bold" fill="#60A5FA">PLANNED</text>
-<text x="875" y="608" font-size="14" text-anchor="start" font-weight="bold" fill="#F1F5F9">Consoles</text>
-<text x="875" y="630" font-size="11.5" text-anchor="start" font-weight="normal" fill="#CBD5E1">Console builds, kept in a</text>
-<text x="875" y="646" font-size="11.5" text-anchor="start" font-weight="normal" fill="#CBD5E1">separate repository.</text>
-<line x1="875" y1="694" x2="1102" y2="694" stroke="#233144" stroke-width="1"/>
-<text x="875" y="712" font-size="10.5" text-anchor="start" font-weight="normal" fill="#7E90A6">Done: The same game runs on console</text>
-<text x="875" y="727" font-size="10.5" text-anchor="start" font-weight="normal" fill="#7E90A6">hardware.</text>
-<rect x="40" y="762" width="1080" height="64" rx="12" fill="#101722" stroke="#28374B" stroke-width="1.1"/>
-<polygon points="68.0,780.0 80.1,787.0 80.1,801.0 68.0,808.0 55.9,801.0 55.9,787.0" fill="#182230" stroke="#334357" stroke-width="1.4"/>
-<text x="68" y="798.5" font-size="13" text-anchor="middle" font-weight="bold" fill="#94A3B8">+</text>
-<text x="94" y="789" font-size="13" text-anchor="start" font-weight="bold" fill="#F1F5F9">Later, designed separately</text>
-<text x="94" y="808" font-size="11.5" text-anchor="start" font-weight="normal" fill="#7E90A6">async/await, Royale&#x27;s language additions, the Flash API, SWF loading, web export.</text>
-<rect x="1032" y="784" width="72" height="20" rx="10" fill="#182230" stroke="#334357" stroke-width="1"/>
-<text x="1068" y="797.5" font-size="9.5" text-anchor="middle" font-weight="bold" fill="#94A3B8">LATER</text>
+<rect x="40" y="514" width="349" height="166" rx="12" fill="#192434" stroke="#28374B" stroke-width="1.1"/>
+<polygon points="68.0,526.0 80.1,533.0 80.1,547.0 68.0,554.0 55.9,547.0 55.9,533.0" fill="#132E28" stroke="#2B7A62" stroke-width="1.4"/>
+<text x="68" y="544" font-size="10.5" text-anchor="middle" font-weight="bold" fill="#34D399">07</text>
+<rect x="317" y="530" width="58" height="20" rx="10" fill="#132E28" stroke="#2B7A62" stroke-width="1"/>
+<text x="346.0" y="543.5" font-size="9.5" text-anchor="middle" font-weight="bold" fill="#34D399">BUILT</text>
+<text x="56" y="572" font-size="14" text-anchor="start" font-weight="bold" fill="#F1F5F9">Mobile native exports</text>
+<text x="56" y="594" font-size="11.5" text-anchor="start" font-weight="normal" fill="#CBD5E1">Godot and Rider build native AS3 into iOS and</text>
+<text x="56" y="610" font-size="11.5" text-anchor="start" font-weight="normal" fill="#CBD5E1">Android apps.</text>
+<line x1="56" y1="634" x2="373" y2="634" stroke="#233144" stroke-width="1"/>
+<text x="56" y="652" font-size="10.5" text-anchor="start" font-weight="normal" fill="#7E90A6">Done: Signed native games pass on iPhone and</text>
+<text x="56" y="667" font-size="10.5" text-anchor="start" font-weight="normal" fill="#7E90A6">Android hardware.</text>
+<rect x="405" y="514" width="349" height="166" rx="12" fill="#192434" stroke="#28374B" stroke-width="1.1"/>
+<polygon points="433.0,526.0 445.1,533.0 445.1,547.0 433.0,554.0 420.9,547.0 420.9,533.0" fill="#132E28" stroke="#2B7A62" stroke-width="1.4"/>
+<text x="433" y="544" font-size="10.5" text-anchor="middle" font-weight="bold" fill="#34D399">08</text>
+<rect x="682" y="530" width="58" height="20" rx="10" fill="#132E28" stroke="#2B7A62" stroke-width="1"/>
+<text x="711.0" y="543.5" font-size="9.5" text-anchor="middle" font-weight="bold" fill="#34D399">BUILT</text>
+<text x="421" y="572" font-size="14" text-anchor="start" font-weight="bold" fill="#F1F5F9">Debugger</text>
+<text x="421" y="594" font-size="11.5" text-anchor="start" font-weight="normal" fill="#CBD5E1">Desktop breakpoints in Godot and Rider; debug</text>
+<text x="421" y="610" font-size="11.5" text-anchor="start" font-weight="normal" fill="#CBD5E1">builds for mobile.</text>
+<line x1="421" y1="634" x2="738" y2="634" stroke="#233144" stroke-width="1"/>
+<text x="421" y="652" font-size="10.5" text-anchor="start" font-weight="normal" fill="#7E90A6">Done: Step across await and inspect suspended</text>
+<text x="421" y="667" font-size="10.5" text-anchor="start" font-weight="normal" fill="#7E90A6">locals.</text>
+<text x="40" y="714" font-size="11" text-anchor="start" font-weight="bold" fill="#F0447B">ACTIVE &amp; UPCOMING</text>
+<line x1="80" y1="827.0" x2="1080" y2="827.0" stroke="#2A394D" stroke-width="2" stroke-dasharray="5 4"/>
+<rect x="40" y="732" width="259" height="190" rx="12" fill="#192434" stroke="#28374B" stroke-width="1.1"/>
+<polygon points="68.0,744.0 80.1,751.0 80.1,765.0 68.0,772.0 55.9,765.0 55.9,751.0" fill="#2D2212" stroke="#8F621B" stroke-width="1.4"/>
+<text x="68" y="762" font-size="10.5" text-anchor="middle" font-weight="bold" fill="#FBBF24">09</text>
+<rect x="227" y="748" width="58" height="20" rx="10" fill="#2D2212" stroke="#8F621B" stroke-width="1"/>
+<text x="256.0" y="761.5" font-size="9.5" text-anchor="middle" font-weight="bold" fill="#FBBF24">NEXT</text>
+<text x="56" y="790" font-size="14" text-anchor="start" font-weight="bold" fill="#F1F5F9">Windows and Linux</text>
+<text x="56" y="812" font-size="11.5" text-anchor="start" font-weight="normal" fill="#CBD5E1">Standalone compiler and worker</text>
+<text x="56" y="828" font-size="11.5" text-anchor="start" font-weight="normal" fill="#CBD5E1">tests pass on ARM64 Linux.</text>
+<line x1="56" y1="876" x2="283" y2="876" stroke="#233144" stroke-width="1"/>
+<text x="56" y="894" font-size="10.5" text-anchor="start" font-weight="normal" fill="#7E90A6">Done: A game passes its worker tests</text>
+<text x="56" y="909" font-size="10.5" text-anchor="start" font-weight="normal" fill="#7E90A6">in each Godot export.</text>
+<rect x="313" y="732" width="259" height="190" rx="12" fill="#192434" stroke="#28374B" stroke-width="1.1"/>
+<polygon points="341.0,744.0 353.1,751.0 353.1,765.0 341.0,772.0 328.9,765.0 328.9,751.0" fill="#16263B" stroke="#325888" stroke-width="1.4"/>
+<text x="341" y="762" font-size="10.5" text-anchor="middle" font-weight="bold" fill="#60A5FA">10</text>
+<rect x="492.4" y="748" width="65.6" height="20" rx="10" fill="#16263B" stroke="#325888" stroke-width="1"/>
+<text x="525.2" y="761.5" font-size="9.5" text-anchor="middle" font-weight="bold" fill="#60A5FA">PLANNED</text>
+<text x="329" y="790" font-size="14" text-anchor="start" font-weight="bold" fill="#F1F5F9">Consoles</text>
+<text x="329" y="812" font-size="11.5" text-anchor="start" font-weight="normal" fill="#CBD5E1">Console builds, kept in a</text>
+<text x="329" y="828" font-size="11.5" text-anchor="start" font-weight="normal" fill="#CBD5E1">separate repository.</text>
+<line x1="329" y1="876" x2="556" y2="876" stroke="#233144" stroke-width="1"/>
+<text x="329" y="894" font-size="10.5" text-anchor="start" font-weight="normal" fill="#7E90A6">Done: The same game runs on console</text>
+<text x="329" y="909" font-size="10.5" text-anchor="start" font-weight="normal" fill="#7E90A6">hardware.</text>
+<rect x="40" y="944" width="1080" height="64" rx="12" fill="#101722" stroke="#28374B" stroke-width="1.1"/>
+<polygon points="68.0,962.0 80.1,969.0 80.1,983.0 68.0,990.0 55.9,983.0 55.9,969.0" fill="#182230" stroke="#334357" stroke-width="1.4"/>
+<text x="68" y="980.5" font-size="13" text-anchor="middle" font-weight="bold" fill="#94A3B8">+</text>
+<text x="94" y="971" font-size="13" text-anchor="start" font-weight="bold" fill="#F1F5F9">Later, designed separately</text>
+<text x="94" y="990" font-size="11.5" text-anchor="start" font-weight="normal" fill="#7E90A6">Royale language additions, the Flash API and SWF loading.</text>
+<rect x="1032" y="966" width="72" height="20" rx="10" fill="#182230" stroke="#334357" stroke-width="1"/>
+<text x="1068" y="979.5" font-size="9.5" text-anchor="middle" font-weight="bold" fill="#94A3B8">LATER</text>
 </svg>

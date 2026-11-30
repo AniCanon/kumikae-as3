@@ -31,6 +31,8 @@ import os
 import subprocess
 import sys
 
+from program_status import expected_status
+
 kas3c = os.path.abspath(sys.argv[1])
 tests = os.path.abspath(sys.argv[2])
 update = "--update" in sys.argv[3:]
@@ -79,11 +81,9 @@ for name in names:
     base = os.path.join(folder, name)
     files = open(base + ".args").read().split() if os.path.exists(base + ".args") else [name + ".as"]
     result = run("run", files, folder)
-    # Standard error with only warnings on it is a program that ran.
-    fails = os.path.exists(base + ".err") and any(": warning: " not in line for line in open(base + ".err").read().splitlines())
     compare(name + " output", result.stdout, base + ".out")
     compare(name + " errors", result.stderr, base + ".err", "")
-    check(name + " status", result.returncode == (1 if fails else 0), "exit %d" % result.returncode)
+    check(name + " status", result.returncode == expected_status(base), "exit %d" % result.returncode)
     if os.path.exists(base + ".ir"):
         compare(name + " ir", run("ir", files, folder).stdout, base + ".ir")
     # With what objects are constructed with remembered, as a game being edited has it (vm/constructions.h),
@@ -126,9 +126,10 @@ for path in sorted(glob.glob(os.path.join(stopped, "*.as"))):
     result = run("run", [os.path.basename(path)], stopped, {"KAS3_TIME_LIMIT_MS": "100"})
     compare(name + " output", result.stdout, path[:-3] + ".out")
     begins = open(path[:-3] + ".err").read()
-    check(name + " errors", begins.startswith("Error: Error #1502: ") and result.stderr.startswith(begins),
+    check(name + " errors", (begins.startswith("Error: Error #1502: ") and result.stderr.startswith(begins)) if begins else not result.stderr,
           "\n--- expected to begin with\n%s--- actual\n%s" % (begins, result.stderr[:600]))
-    check(name + " status", result.returncode == 1, "exit %d" % result.returncode)
+    status = expected_status(path[:-3]) if os.path.exists(path[:-3] + ".status") else 1
+    check(name + " status", result.returncode == status, "exit %d" % result.returncode)
 check("found the programs the time limit stops", len(glob.glob(os.path.join(stopped, "*.as"))) >= 5)
 
 # Everything else in the test tree: run it or refuse it, but never crash, hang or leak.

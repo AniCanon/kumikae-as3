@@ -85,6 +85,7 @@ struct TypeApply : Expr { // `Vector.<int>` used as a value
 	static const NodeKind KIND = NodeKind::TypeApply;
 	Expr *base = nullptr;
 	TypeRef *argument = nullptr;
+	TypeRef *second_argument = nullptr;
 };
 struct Call : Expr {
 	static const NodeKind KIND = NodeKind::Call;
@@ -96,6 +97,10 @@ struct New : Expr {
 	Expr *callee = nullptr;
 	List<Expr *> arguments;
 	bool has_arguments = false;
+};
+struct Await : Expr {
+	static const NodeKind KIND = NodeKind::Await;
+	Expr *value = nullptr;
 };
 struct Unary : Expr { // Prefix: + - ! ~ ++ -- typeof void delete
 	static const NodeKind KIND = NodeKind::Unary;

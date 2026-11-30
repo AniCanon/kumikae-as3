@@ -2,6 +2,7 @@
 // values (vm/library.h).
 #include "library.h"
 
+#include "async_protocol.h"
 #include "any.h"
 #include "numeric.h"
 
@@ -51,9 +52,12 @@ bool is_class(const ir::Module &p_module, const Object *p_object, uint32_t p_cla
 		const std::vector<uint32_t> &implemented = p_module.classes[p_object->klass].interfaces;
 		return std::find(implemented.begin(), implemented.end(), p_class) != implemented.end();
 	}
+	const auto &wanted = p_module.classes[p_class];
 	for (uint32_t at = p_object->klass; at != NONE; at = p_module.classes[at].base) {
-		if (at == p_class) {
-			return true;
+		if (at == p_class) return true;
+		const auto &type = p_module.classes[at];
+		if (type.base == NONE && !wanted.fields.empty()) {
+			return ir::async_protocol::accepts_typed_task(type.name, wanted.name, wanted.fields[0].name);
 		}
 	}
 	return false;

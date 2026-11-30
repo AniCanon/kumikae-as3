@@ -159,17 +159,13 @@ Stmt *Parser::parse_return() {
 	return finish(result);
 }
 
-Stmt *Parser::parse_throw() {
-	uint32_t start = current_.offset;
-	Throw *raise = node<Throw>(advance().offset);
+Expr *Parser::parse_same_line_operand(const Token &p_keyword) {
 	if (at(TokenKind::Semicolon) || at(TokenKind::RBrace) || at(TokenKind::EndOfFile) ||
 			current_.newline_before) {
-		error_at(start, "expected an expression after 'throw'", false);
-	} else {
-		raise->value = parse_expression();
+		error_at(p_keyword.offset, "expected an expression after " + describe(p_keyword), false);
+		return nullptr;
 	}
-	end_statement();
-	return finish(raise);
+	return parse_expression();
 }
 
 Stmt *Parser::parse_with() {
@@ -193,9 +189,9 @@ Stmt *Parser::parse_var_statement(uint32_t p_start) {
 }
 
 // A named function nested in a function.
-Stmt *Parser::parse_function_statement(uint32_t p_start) {
+Stmt *Parser::parse_function_statement(uint32_t p_start, Modifiers p_modifiers) {
 	FunctionStmt *statement = node<FunctionStmt>(advance().offset);
-	statement->function = parse_function_rest(p_start, Modifiers(), List<Metadata>(), true, false, true);
+	statement->function = parse_function_rest(p_start, p_modifiers, List<Metadata>(), true, false, true);
 	// The nested function's height counts toward the body it sits in.
 	last_height_ = function_height_ + 1;
 	note_height();
@@ -237,8 +233,12 @@ Stmt *Parser::parse_statement_inner() {
 			return parse_continue();
 		case TokenKind::KwReturn:
 			return parse_return();
-		case TokenKind::KwThrow:
-			return parse_throw();
+		case TokenKind::KwThrow: {
+			Throw *raise = node<Throw>(start);
+			raise->value = parse_same_line_operand(advance());
+			end_statement();
+			return finish(raise);
+		}
 		case TokenKind::KwTry:
 			return parse_try();
 		case TokenKind::KwFunction:
@@ -257,6 +257,17 @@ Stmt *Parser::parse_statement_inner() {
 		case TokenKind::Identifier:
 			if (peek2().kind == TokenKind::Colon) {
 				return parse_labeled(start);
+			}
+			if (at_word("async") && peek2().kind == TokenKind::KwFunction) {
+				advance_concurrency_keyword();
+				return parse_function_statement(start, Modifiers{ Modifiers::Async });
+			}
+			if (sequence_function_ && at_word("yield")) {
+				sequence_function_->is_generator = true;
+				Yield *item = node<Yield>(start);
+				item->value = parse_same_line_operand(advance_concurrency_keyword());
+				end_statement();
+				return finish(item);
 			}
 			break;
 		default:
@@ -290,6 +301,13 @@ Stmt *Parser::parse_for() {
 		advance();
 		each = true;
 	}
+	const bool awaited = each && at_word("await");
+	if (awaited) {
+		if (!in_async_body_) {
+			error_at(current_.offset, "'for each await' requires an async function", false);
+		}
+		advance_concurrency_keyword();
+	}
 	Token open = expect(TokenKind::LParen, "'('");
 
 	// The first clause is parsed with `in` switched off as an operator, so that `for (k in o)` is seen.
@@ -303,15 +321,16 @@ Stmt *Parser::parse_for() {
 		first = parse_expression();
 	}
 
-	const ForHead head{ start, each, open, declaration, first, first_offset };
+	const ForHead head{ start, each, awaited, open, declaration, first, first_offset };
 	return at(TokenKind::KwIn) ? parse_for_in(head) : parse_for_clauses(head);
 }
 
 // `for (k in o)` and `for each (v in o)`, after the first clause.
 Stmt *Parser::parse_for_in(const ForHead &p_head) {
-	const auto &[start, each, open, declaration, first, first_offset] = p_head;
+	const auto &[start, each, awaited, open, declaration, first, first_offset] = p_head;
 	ForIn *loop = node<ForIn>(start);
 	loop->each = each;
+	loop->awaited = awaited;
 	if (declaration) {
 		if (declaration->declarators.count != 1 || declaration->declarators[0].initializer) {
 			error_at(first_offset, "invalid left-hand side in for-in", false);
@@ -333,7 +352,7 @@ Stmt *Parser::parse_for_in(const ForHead &p_head) {
 
 // `for (init; condition; update)`, after the first clause.
 Stmt *Parser::parse_for_clauses(const ForHead &p_head) {
-	const auto &[start, each, open, declaration, first, first_offset] = p_head;
+	const auto &[start, each, awaited, open, declaration, first, first_offset] = p_head;
 	For *loop = node<For>(start);
 	if (each) {
 		error_expected("'in'");

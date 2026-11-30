@@ -5,6 +5,7 @@ import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.attribute.PosixFilePermissions
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -47,6 +48,16 @@ class GodotLaunchTest {
             listOf("/tools/godot", "--path", "/games/coin dash", "res://levels/two.tscn"),
             GodotLaunch.command(godot, project, " res://levels/two.tscn "),
         )
+    }
+
+    @Test fun `debug launch identifies the game and opts in for just that run`() {
+        val args = GodotLaunch.debugArguments(root, " res://levels/two.tscn ")
+        assertEquals(root.toRealPath().toString(), args["project"])
+        assertEquals("res://levels/two.tscn", args["scene"])
+        assertEquals(listOf("--", "--kas3-debug"), args["playArgs"])
+        assertEquals("main", GodotLaunch.debugArguments(root, "")["scene"])
+        assertEquals("res://two.tscn", GodotLaunch.debugArguments(root, "sub/../two.tscn")["scene"])
+        assertFailsWith<IllegalArgumentException> { GodotLaunch.debugArguments(root, "../other.tscn") }
     }
 
     @Test fun `a project is an AS3 game when it has a Godot project file and a script`() {

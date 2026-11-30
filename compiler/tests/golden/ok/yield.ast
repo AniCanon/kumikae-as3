@@ -1,0 +1,90 @@
+Program @1:1
+  FunctionDecl name="neighbours" generator @1:1
+    Parameter name="cell" @1:21
+      Type int @1:26
+    returns:
+      Type Sequence.<int> @1:31
+    Block @1:46
+      Yield @2:2
+        Binary op="-" @2:8
+          Name text="cell" @2:8
+          NumberLit text="1" @2:15
+      FunctionStmt @3:2
+        FunctionDecl name="yield" @3:2
+          Parameter name="value" @3:17
+            Type int @3:23
+          returns:
+            Type int @3:28
+          Block @3:32
+            Return @3:34
+              Name text="value" @3:41
+      VarDecl @4:2
+        Declarator name="consume" @4:6
+          Type Function @4:14
+          FunctionExpr @4:25
+            FunctionDecl @4:25
+              Parameter name="yield" @4:35
+                Type Function @4:41
+              returns:
+                Type void @4:51
+              Block @4:56
+                ExprStmt @4:58
+                  Call @4:58
+                    Name text="yield" @4:58
+                    Name text="cell" @4:64
+      If @5:2
+        Binary op=">" @5:6
+          Name text="cell" @5:6
+          NumberLit text="0" @5:13
+        Yield @5:16
+          Unary op="-" @5:22
+            Name text="cell" @5:23
+      Labeled label="yield" @6:2
+        While @6:9
+          Binary op=">" @6:16
+            Name text="cell" @6:16
+            NumberLit text="0" @6:23
+          Block @6:26
+            Yield @6:28
+              Postfix op="--" @6:34
+                Name text="cell" @6:35
+            Break label="yield" @6:44
+      Yield @7:2
+        Call @7:8
+          Name text="yield" @7:8
+          Binary op="+" @7:14
+            Name text="cell" @7:14
+            NumberLit text="1" @7:21
+  FunctionDecl name="useYield" @9:1
+    Parameter name="yield" @9:19
+      Type Function @9:25
+    Parameter name="obj" @9:35
+      Type Object @9:39
+    returns:
+      Type void @9:47
+    Block @9:52
+      ExprStmt @10:2
+        Call @10:2
+          Name text="yield" @10:2
+          NumberLit text="1" @10:8
+      ExprStmt @11:2
+        Assign op="=" @11:2
+          Name text="yield" @11:2
+          Member name="yield" @11:10
+            Name text="obj" @11:10
+  FunctionDecl name="forward" @13:1
+    Parameter name="cell" @13:18
+      Type int @13:23
+    returns:
+      Type Sequence.<int> @13:28
+    Block @13:43
+      FunctionStmt @14:2
+        FunctionDecl name="inner" generator @14:2
+          returns:
+            Type Sequence.<int> @14:19
+          Block @14:34
+            Yield @14:36
+              Name text="cell" @14:42
+      Return @15:2
+        Call @15:9
+          Name text="inner" @15:9

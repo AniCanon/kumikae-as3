@@ -175,7 +175,10 @@ auto Engine::constant_place(Symbol *p_symbol, uint32_t p_position) -> Lowerer::P
 	place.kind = kind;
 	place.constant = true;
 	if (value) {
+		// The SDK supplies the expression, but its instructions execute at the use in the game's file.
+		const uint32_t first = l_.here();
 		place.index = l_.expression(value, kind);
+		for (uint32_t i = first; i < l_.here(); ++i) l_.fn().code[i].position = p_position;
 	} else {
 		place.index = l_.engine_reg(kind, type);
 		l_.emit(Op::HostConstant, p_position, place.index, name);

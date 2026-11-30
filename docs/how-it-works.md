@@ -36,7 +36,7 @@ agreement.
 |---|---|---|
 | Runs your code by | Executing the IR | Compiling the IR to C++, then to machine code |
 | You need | Nothing extra | A C++ toolchain for the target |
-| Hot reload | Yes | The game moves onto the interpreter and reloads there |
+| Hot reload | Yes | Desktop Play applies edits on the interpreter, then installs their native library in the running game |
 | Speed | For development | Level with or ahead of Godot C# |
 | Used for | Editing and debugging | Play and release builds |
 
@@ -48,10 +48,10 @@ a program library, which the extension loads in place of the interpreter. There 
 on any platform, because iOS and consoles forbid one. See [Performance](performance.md) for the techniques.
 
 The extension builds the program library for you when you press Play. On macOS this is on by default: the
-first run after an edit starts on the interpreter while the library builds in the background, and the next
-run is native. Builds are cached under `.godot/kas3`. When you save a script while the game runs as native
-code, the game moves onto the interpreter with its state and takes the change. The project setting
-`actionscript/native/play` turns the build off. You can also build a library by hand with `kas3c cpp`. If
+first run with an empty cache uses the interpreter and builds a library for the next run. Saving an edit
+during Play applies it immediately on the interpreter. Once the latest edit's library is ready and queued
+jobs have finished, the same running game returns to native code with its state. Builds are cached
+under `.godot/kas3`. The project setting `actionscript/native/play` turns the build off. You can also build a library by hand with `kas3c cpp`. If
 there's no C++ toolchain, or a build fails, the extension says so once and runs the interpreter.
 
 ### Keeping the two identical

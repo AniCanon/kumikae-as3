@@ -1,8 +1,8 @@
 // A value of AS3's untyped type (`*`) or of type `Object`: any value, with what it is kept beside it, in
 // one slot like every other register.
 //
-// The top 16 bits say which: zero for everything that is not a Number, and a Number is held as its own
-// bits plus 2^48, which never leaves the top 16 bits zero (a NaN is kept as the one quiet NaN). Among the
+// A Number is held as its own bits plus 2^48, with NaNs canonicalized. Non-numbers have a zero high
+// word, except on 64-bit desktop Linux where 0x8000 carries bit 47 of a pointer. Among the
 // rest: bit 47 set is an `int` in the low 32 bits; otherwise the low 3 bits are a tag on a pointer, which
 // is at least 8-aligned, and with no pointer they are `undefined` (all zero: a fresh slot), `null`,
 // `false` and `true`. An `Int64` is the one value that does not fit, and is held in a counted box.
@@ -35,6 +35,14 @@ namespace any {
 // included, with no call.
 inline constexpr uint64_t NUMBER_OFFSET = uint64_t(1) << 48; // Added to a Number's bits: its top 16 bits are never 0.
 inline constexpr uint64_t INT_FLAG = uint64_t(1) << 47;
+// Adding NUMBER_OFFSET can only produce a high word of 0x8000 from a noncanonical NaN (0x7fff).
+// Linux arm64 normally places both the process heap and per-thread arenas above 2^47.
+#if defined(__linux__) && !defined(__ANDROID__) && UINTPTR_MAX > UINT32_MAX
+inline constexpr uint64_t HIGH_POINTER = UINT64_C(1) << 63;
+#else
+inline constexpr uint64_t HIGH_POINTER = 0;
+#endif
+inline constexpr uint64_t ADDRESS_LIMIT = HIGH_POINTER ? NUMBER_OFFSET : INT_FLAG;
 inline constexpr uint64_t TAG_MASK = 7;
 // 64-bit addresses reserve another low bit to remember a heap tag in their top byte.
 inline constexpr size_t POINTER_ALIGNMENT = sizeof(uintptr_t) == 4 ? 8 : 16;
@@ -51,7 +59,7 @@ inline Slot of_bits(uint64_t p_bits) {
 	return slot;
 }
 inline bool is_number(Slot p_value) {
-	return (p_value.bits >> 48) != 0;
+	return (p_value.bits & (~(NUMBER_OFFSET - 1) & ~HIGH_POINTER)) != 0;
 }
 
 inline Slot undefined() {
@@ -80,7 +88,7 @@ Slot object(Object *p_object);
 // A borrowed handle can come from a host stack with weaker alignment than the heap.
 inline bool can_borrow(const void *p_handle) {
 	const auto address = reinterpret_cast<uintptr_t>(p_handle);
-	return address && !(address & (POINTER_ALIGNMENT - 1)) && static_cast<uint64_t>(address) < INT_FLAG;
+	return address && !(address & (POINTER_ALIGNMENT - 1)) && static_cast<uint64_t>(address) < ADDRESS_LIMIT;
 }
 Slot godot_value(void *p_handle); // One of Godot's values (a Vector2).
 Slot godot_object(void *p_handle); // One of Godot's objects (a node).
@@ -149,6 +157,9 @@ inline double to_number_payload(Slot p_value) { // For Number.
 inline int32_t to_int_payload(Slot p_value) { // For Int.
 	return static_cast<int32_t>(static_cast<uint32_t>(p_value.bits));
 }
+inline uint64_t pointer_address(Slot p_value) {
+	return (p_value.bits & ~(TAG_MASK | HEAP_TAGGED | HIGH_POINTER)) | ((p_value.bits & HIGH_POINTER) >> 16);
+}
 // Only a pointer marked with a saved top byte needs the platform heap tag restored.
 void *tagged_pointer(Slot p_value);
 inline void *pointer(Slot p_value) {
@@ -158,7 +169,7 @@ inline void *pointer(Slot p_value) {
 	if (p_value.bits & HEAP_TAGGED) {
 		return tagged_pointer(p_value);
 	}
-	return reinterpret_cast<void *>(static_cast<uintptr_t>(p_value.bits & ~TAG_MASK));
+	return reinterpret_cast<void *>(static_cast<uintptr_t>(pointer_address(p_value)));
 }
 // The counted thing the value holds, if it holds one (a String, a script object or a Wide).
 Counted *counted(Slot p_value);

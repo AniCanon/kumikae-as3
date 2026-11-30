@@ -30,9 +30,9 @@ namespace rt {
 //     void rethrow(Context *c, Slot p_any, uint32_t p_register, bool *r_traced);
 // Whether the error on its way out is of the type a catch takes: a class, an ANY_IS_ code, or NONE for all.
 //     bool catches(Context *c, uint32_t p_type);
-// The error is caught: it is no longer on its way out, and is the caller's, untyped. A finally's catch
-// (p_rethrows) keeps the trace, with this function's line, for when the error is thrown again.
-//     Slot caught(Context *c, uint32_t p_function, uint32_t p_line, uint32_t p_register, bool p_rethrows, bool *r_traced);
+// The caller takes the caught error. Mode 0 is an ordinary catch, 1 keeps its trace for a finally's
+// rethrow, and 2 records the AS3 throw site for an async task that is about to fail.
+//     Slot caught(Context *c, uint32_t p_function, uint32_t p_line, uint32_t p_register, uint8_t p_mode, bool *r_traced);
 // The function (by its number) is left by an error: its line goes into the trace, unless it is in already.
 //     void leave_failed(Context *c, uint32_t p_function, uint32_t p_line, bool p_traced);
 // What an Error's getStackTrace() gives, for the error being made now: its name and message, then the

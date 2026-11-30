@@ -1,0 +1,9 @@
+config_version=5
+[application]
+config/name="AS3 worker pool fixture"
+config/features=PackedStringArray("4.7")
+run/main_scene="res://pool.tscn"
+[threading]
+worker_pool/max_threads=1
+[rendering]
+renderer/rendering_method="gl_compatibility"

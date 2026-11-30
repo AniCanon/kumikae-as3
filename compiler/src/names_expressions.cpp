@@ -212,6 +212,7 @@ void Resolver::expression(Expr *p_expression) {
 		case NodeKind::TypeApply:
 			expression(static_cast<TypeApply *>(p_expression)->base);
 			type(static_cast<TypeApply *>(p_expression)->argument);
+			type(static_cast<TypeApply *>(p_expression)->second_argument);
 			break;
 		case NodeKind::Call:
 			expression(static_cast<Call *>(p_expression)->callee);
@@ -220,6 +221,9 @@ void Resolver::expression(Expr *p_expression) {
 		case NodeKind::New:
 			expression(static_cast<New *>(p_expression)->callee);
 			expressions(static_cast<New *>(p_expression)->arguments);
+			break;
+		case NodeKind::Await:
+			expression(static_cast<Await *>(p_expression)->value);
 			break;
 		case NodeKind::Unary:
 		case NodeKind::Postfix:

@@ -80,6 +80,7 @@ def run(project, preset, serial, sdk, godot, runtime):
     with tempfile.TemporaryDirectory(prefix="kumikae-android-") as folder:
         stage = Path(folder) / "game"
         module.stage_game(project, stage, runtime, android=True)
+        module.stage_mobile_debug(stage, runtime.parents[2], "Android", preset)
         apk = Path(folder) / "game.apk"
         env = dict(os.environ, ANDROID_HOME=str(sdk), ANDROID_SDK_ROOT=str(sdk))
         subprocess.run(

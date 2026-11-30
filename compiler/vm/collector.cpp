@@ -136,6 +136,18 @@ bool Collector::step(size_t p_work) {
 	return ended;
 }
 
+void Collector::park_root(Object *p_object) {
+	if (!running_) list_remove(p_object); // A reentrant host callback can run in the middle of sweeping.
+}
+
+void Collector::unpark_root(Object *p_object) {
+	if (p_object->gc_next) return;
+	if (Object *list = list_for(p_object->klass)) {
+		p_object->gc_state = 0;
+		list_insert(list, p_object);
+	}
+}
+
 void Collector::collect() {
 	if (running_) {
 		return;
@@ -383,6 +395,16 @@ bool Collector::count_suspects() {
 		}
 	}
 	rescue();
+	// Only genuinely unreachable frames are queued. Trace again from those temporary roots
+	// before clearing any fields, so finally can still read everything the producer captured.
+	bool deferred = false;
+	for (Object *object = suspects_.gc_next; object != &suspects_; object = object->gc_next) {
+		if (heap_.iterators.defer(object)) {
+			object->gc_count++;
+			deferred = true;
+		}
+	}
+	if (deferred) rescue();
 	return free_garbage();
 }
 

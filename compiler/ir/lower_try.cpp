@@ -1,4 +1,7 @@
 #include "lower_statements.h"
+#include "lower_sequences.h"
+#include "lower_streams.h"
+#include "lower_tasks.h"
 
 namespace kas3 {
 namespace ir {
@@ -32,7 +35,7 @@ void Statements::route(size_t p_try, TryExit p_exit) {
 void Statements::leave_to(size_t p_loop, bool p_break, uint32_t p_position) {
 	// The innermost try with a finally that the loop is outside of: its finally runs first.
 	for (size_t i = l_.tries_.size(); i-- > l_.loops_[p_loop].tries;) {
-		if (l_.tries_[i].finally_block) {
+		if (l_.tries_[i].has_finally()) {
 			route(i, TryExit{ p_break ? TryExit::Break : TryExit::Continue, p_loop, p_position });
 			return;
 		}
@@ -45,7 +48,7 @@ void Statements::leave_to(size_t p_loop, bool p_break, uint32_t p_position) {
 // change it.
 void Statements::leave_return(uint32_t p_position, uint32_t p_value) {
 	for (size_t i = l_.tries_.size(); i-- > 0;) {
-		if (l_.tries_[i].finally_block) {
+		if (l_.tries_[i].has_finally()) {
 			if (p_value != NONE) {
 				if (l_.tries_[i].return_reg == NONE) {
 					l_.tries_[i].return_reg = l_.reg(l_.fn().result);
@@ -67,6 +70,15 @@ void Statements::leave_return(uint32_t p_position, uint32_t p_value) {
 // anything (NONE) for `*`, `Object` or no type.
 uint32_t Statements::catch_type(const CatchClause &p_clause) {
 	const Type *type = p_clause.type ? l_.compilation_.type_of(p_clause.type) : nullptr;
+	if (type && type->kind == Type::Stream) {
+		return Streams(l_).base(type);
+	}
+	if (type && type->kind == Type::Task) {
+		return Tasks(l_).base(type);
+	}
+	if (type && type->kind == Type::Sequence) {
+		return Sequences(l_).base(type);
+	}
 	if (type && type->kind == Type::FixedArray) {
 		return l_.vector_class(type).value_or(NONE);
 	}
@@ -107,7 +119,15 @@ void Statements::finish_finally(TryBlock &p_try, uint32_t p_error, uint32_t p_po
 	for (uint32_t jump : p_try.to_finally) {
 		l_.patch(jump, start);
 	}
-	statement(p_try.finally_block);
+	if (p_try.sequence != NONE) {
+		const uint32_t closed = p_try.await_close ? l_.reg(Kind::Obj) : NONE;
+		sequence_call(p_try.sequence, p_try.sequence_class, Sequences::CLOSE, closed, p_position);
+		if (p_try.await_close) {
+			Tasks(l_).wait(closed, l_.compilation_.void_type(), p_position);
+		}
+	} else {
+		statement(p_try.finally_block);
+	}
 	const uint32_t exit = l_.convert(p_try.exit_reg, Kind::F64, p_position);
 	const auto is = [&](uint32_t p_code) {
 		uint32_t code = l_.reg(Kind::F64);

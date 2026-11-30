@@ -40,6 +40,8 @@ Error AS3ScriptSaver::_save(const Ref<Resource> &p_resource, const String &p_pat
 }
 
 void AS3ScriptEditor::_enter_tree() {
+	web_debugger_.instantiate();
+	add_debugger_plugin(web_debugger_);
 	EditorInterface *editor = EditorInterface::get_singleton();
 	ScriptEditor *scripts = editor->get_script_editor();
 	highlighter_.instantiate();
@@ -55,6 +57,9 @@ void AS3ScriptEditor::_enter_tree() {
 }
 
 void AS3ScriptEditor::_exit_tree() {
+	web_debugger_->detach();
+	remove_debugger_plugin(web_debugger_);
+	web_debugger_.unref();
 	EditorInterface *editor = EditorInterface::get_singleton();
 	ScriptEditor *scripts = editor->get_script_editor();
 	scripts->disconnect("editor_script_changed", callable_mp(this, &AS3ScriptEditor::script_changed));

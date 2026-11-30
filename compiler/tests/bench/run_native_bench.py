@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Times the benchmark programs as native code against the interpreter.
 
-    python3 run_native_bench.py <build dir> [--runs N] [--against <other build dir>]
+    python3 run_native_bench.py <build dir> [--runs N] [--against <other build dir>] [--only MaterializedTasks.as]
 
-Each program (loop.as, vectors.as, values.as and objects.as) is written as C++ by <build dir>/kas3c, built with the flags
+Each benchmark program is written as C++ by <build dir>/kas3c, built with the flags
 generated code is meant for against <build dir>'s libraries, and run turn and turn about with `kas3c run`
 of the same program: the median of the runs in milliseconds and the spread between the fastest and the
 slowest, then the two set against each other. The times are whole processes, start to end,
@@ -22,7 +22,8 @@ import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 COMPILER = os.path.dirname(os.path.dirname(HERE))
-PROGRAMS = ("loop.as", "vectors.as", "values.as", "objects.as", "string_append.as", "string_join.as")
+PROGRAMS = ("loop.as", "vectors.as", "values.as", "objects.as", "string_append.as", "string_join.as",
+            "FrameReuse.as", "StackFirst.as", "OptionalAwait.as", "MaterializedTasks.as", "AwaitDispatch.as", "PolymorphicAwait.as", "WorkerMailbox.as")
 FLAGS = ["-std=c++17", "-O2", "-fno-exceptions", "-fno-rtti", "-ffp-contract=off", "-fno-unroll-loops"]
 
 
@@ -61,7 +62,8 @@ def compare(name, first, second, labels, runs):
     samples = ([], [])
     outputs = set()
     for turn in range(runs + 1):
-        for which, command in enumerate((first, second)):
+        for which in ((0, 1) if turn % 2 else (1, 0)):
+            command = (first, second)[which]
             elapsed, done = timed(command)
             if done.returncode != 0:
                 sys.exit("%s failed: %s" % (" ".join(command), done.stderr.strip()))
@@ -88,8 +90,14 @@ def main():
     build = os.path.abspath(arguments[0])
     runs = int(arguments[arguments.index("--runs") + 1]) if "--runs" in arguments else 9
     other = os.path.abspath(arguments[arguments.index("--against") + 1]) if "--against" in arguments else None
+    programs = PROGRAMS
+    if "--only" in arguments:
+        selected = arguments[arguments.index("--only") + 1]
+        if selected not in PROGRAMS:
+            sys.exit("unknown benchmark: " + selected)
+        programs = (selected,)
     with tempfile.TemporaryDirectory() as folder:
-        for program in PROGRAMS:
+        for program in programs:
             name = program[:-3]
             if other:
                 compare(name, [native(other, program, folder)], [native(build, program, folder)], ("other", "this"), runs)
@@ -97,4 +105,5 @@ def main():
                 compare(name, [os.path.join(build, "kas3c"), "run", program], [native(build, program, folder)], ("interpreter", "native"), runs)
 
 
-main()
+if __name__ == "__main__":
+    main()

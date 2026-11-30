@@ -14,6 +14,7 @@ namespace ir {
 enum class LowerMode {
 	Program, // Starts by constructing the first class of the first file's package block.
 	Library, // No entry: a host constructs objects and calls their methods.
+	DebugLibrary, // Retain source locals and stable async activations for source-level stepping.
 };
 
 [[nodiscard]] bool lower(Compilation &p_compilation, Module *r_module, LowerMode p_mode = LowerMode::Program);

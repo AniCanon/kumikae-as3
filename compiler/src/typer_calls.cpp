@@ -101,6 +101,10 @@ const Type *Typer::call(Call *p_call) {
 		return compilation_.void_type(); // `super(...)` in a constructor.
 	}
 	const Type *type = expression(callee);
+	if (type->kind == Type::ClassObject && type->element->symbol && type->element->symbol == compilation_.worker_class()) {
+		error(callee->offset, "construct a Worker with 'new'");
+		return unknown_;
+	}
 	Symbol *symbol = nullptr;
 	const Type *element = nullptr;
 	if (callee->kind == NodeKind::Name) {
@@ -108,6 +112,10 @@ const Type *Typer::call(Call *p_call) {
 	} else if (callee->kind == NodeKind::Member) {
 		Member *member = static_cast<Member *>(callee);
 		symbol = member->resolved();
+		if (member->member && member->object && member->object->type &&
+				member->object->type->kind == Type::Worker && member->name == "post" && p_call->arguments.count == 1) {
+			store(p_call->arguments[0], member->object->type->element, true);
+		}
 		if (member->member && member->object && member->object->type && member->object->type->kind == Type::Vector) {
 			element = member->object->type->element;
 		}
@@ -123,7 +131,18 @@ const Type *Typer::call(Call *p_call) {
 						  symbol->kind == SymbolKind::LocalFunction)) {
 		FunctionDecl *function = static_cast<FunctionDecl *>(symbol->node);
 		arguments(function, symbol->name, p_call->arguments, name_offset(callee), element);
-		return compilation_.type_of(function->return_type, element);
+		if (symbol->name == "stream" && callee->kind == NodeKind::Member) {
+			auto *receiver = static_cast<Member *>(callee)->object;
+			if (is_signal(receiver->type) && symbol->owner == receiver->type->symbol) {
+				const Type *value = signal_result(receiver);
+				return compilation_.stream_type(value->kind == Type::Void ? any_ : value);
+			}
+		}
+		if (symbol->owner && symbol->owner->unit->is_builtin && symbol->owner->name == "Parallel" && (symbol->name == "each" || symbol->name == "eachAsync")) check_parallel(p_call);
+		if (symbol->owner && symbol->owner == compilation_.builtin("Task") && symbol->is_static()) {
+			return task_call(symbol, p_call);
+		}
+		return compilation_.function_result(function, element);
 	}
 	switch (type->kind) {
 		case Type::Callback:
@@ -144,6 +163,7 @@ const Type *Typer::call(Call *p_call) {
 		case Type::Any:
 			return any_;
 		case Type::Instance:
+			if (is_signal(type)) error(name_offset(callee), "await the signal directly or use emit() to emit it");
 			return dynamic_value(type) ? any_ : unknown_;
 		default:
 			return unknown_;

@@ -35,6 +35,7 @@ dependencies {
         local(riderHome.get())
         bundledPlugin("org.jetbrains.plugins.textmate")
         bundledModule("intellij.platform.lsp")
+        bundledModule("intellij.platform.dap")
         bundledPlugin("intellij.testRunner.plugin")
         plugin("com.redhat.devtools.lsp4ij", lsp4ijVersion)
         pluginVerifier()
@@ -116,6 +117,33 @@ intellijPlatformTesting.runIde.register("runIdeaWithoutLsp4ij") {
 intellijPlatformTesting.runIde.register("runRiderWithoutLsp4ij") {
     localPath = riderHome.map { file(it) }
     plugins { disablePlugin("com.redhat.devtools.lsp4ij") }
+}
+
+// LSP4IJ supplies its own LSP4J classes. Keep the IDEA adapter out of the native Rider client's loader.
+val ideaAdapter = sourceSets.create("ideaAdapter") {
+    compileClasspath += sourceSets.main.get().compileClasspath
+}
+kotlin.target.compilations.named(ideaAdapter.name) { associateWith(kotlin.target.compilations.getByName("main")) }
+kotlin.target.compilations.named("test") { associateWith(kotlin.target.compilations.getByName(ideaAdapter.name)) }
+val ideaAdapterJar = tasks.register<Jar>("ideaAdapterJar") {
+    archiveFileName = "kumikae.as3.lsp4ij.jar"
+    from(ideaAdapter.output)
+}
+tasks.withType<PrepareSandboxTask>().configureEach {
+    from(ideaAdapterJar) { into("${intellijPlatform.projectName.get()}/lib/modules") }
+}
+
+// DAP is a bundled platform module. Load the debugger only in IDEs which provide it.
+val debugger = sourceSets.create("debugger") {
+    compileClasspath += sourceSets.main.get().compileClasspath
+}
+kotlin.target.compilations.named(debugger.name) { associateWith(kotlin.target.compilations.getByName("main")) }
+val debuggerJar = tasks.register<Jar>("debuggerJar") {
+    archiveFileName = "kumikae.as3.debugger.jar"
+    from(debugger.output)
+}
+tasks.withType<PrepareSandboxTask>().configureEach {
+    from(debuggerJar) { into("${intellijPlatform.projectName.get()}/lib/modules") }
 }
 
 tasks.test { useJUnitPlatform() }
@@ -244,7 +272,7 @@ tasks.withType<PrepareSandboxTask>().configureEach {
         into("${intellijPlatform.projectName.get()}/native")
     }
     from(root.resolve("compiler/tests/godot_project/bin")) {
-        include("libkas3_godot.*", "web/libkas3_godot.wasm")
+        include("libkas3_godot.*", "web/libkas3_godot*.wasm", "web/kas3_worker.js", "web/kas3_worker_debug_*.js")
         into("${intellijPlatform.projectName.get()}/native")
     }
     from(root.resolve("spike/third_party/godot-ios-template/ios-with-arm64-simulator.zip")) {
@@ -256,6 +284,8 @@ tasks.withType<PrepareSandboxTask>().configureEach {
             "android_run.py",
             "game_export.py",
             "web_game.py",
+            "web_debug_*.py",
+            "web_debug_preview.js",
             "build-ios-simulator.sh",
             "tester_distribution.py",
             "store_*.py",
@@ -268,6 +298,10 @@ tasks.withType<PrepareSandboxTask>().configureEach {
             ?: root.resolve(androidRuntime),
     ) {
         into("${intellijPlatform.projectName.get()}/native/android/arm64-v8a")
+    }
+    from(root.resolve("compiler/tests/godot_project/bin/debug")) {
+        include("android/arm64-v8a/libkas3_godot.so", "ios/kas3_godot.xcframework/**")
+        into("${intellijPlatform.projectName.get()}/native/debug")
     }
     // The extension for iOS, when it has been built (compiler/tests/build_ios.sh).
     from(root.resolve("compiler/tests/godot_project/bin/ios")) {

@@ -245,8 +245,9 @@ void Functions::lower_pending_functions() {
 		l_.received_env_ = true;
 		l_.chain_ = std::move(pending.chain);
 		FunctionDecl *decl = pending.decl;
-		l_.result_type_ = decl->return_type ? l_.compilation_.type_of(decl->return_type) : l_.compilation_.any_type();
-		Bodies(l_).parameters(decl);
+		if (!Bodies(l_).signature(decl)) {
+			continue;
+		}
 		if (!l_.chain_.empty()) {
 			auto &classes = l_.fn().parameter_classes;
 			if (classes.empty()) {
@@ -255,7 +256,6 @@ void Functions::lower_pending_functions() {
 			classes[0] = l_.chain_.front().klass;
 		}
 		l_.fn().locals[0].name = "$environment";
-		l_.fn().result = decl->return_type ? l_.written_kind(decl->return_type, decl->return_type->offset, Kind::Void) : Kind::Any;
 		if (decl->body) {
 			Statements(l_).declare_locals(decl->body);
 			// A function expression's own name is a variable of its own that holds it: `function f() { f(); }`.

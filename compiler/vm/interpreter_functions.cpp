@@ -82,7 +82,7 @@ void Interpreter::native_op(const Instruction &p_in) {
 		failing_ = true;
 		trace_ = std::move(error.trace);
 		trace_lines_ = error.lines;
-		thrown_at_ = Site{ std::move(error.function), std::move(error.file), error.line };
+		thrown_at_ = Site{ std::move(error.function), std::move(error.file), error.line, error.last_frame };
 		frames_[index].traced = true;
 		return;
 	}
@@ -108,7 +108,8 @@ void Interpreter::arguments_array(const Instruction &p_in) {
 	for (uint32_t i = 0; i < frame.extras; i++) {
 		slots_of(made)[count + i] = share(Kind::Any, r[function.registers.size() + i]);
 	}
-	Object *callee = make_function(frame.function, first ? static_cast<Object *>(r[0].p) : nullptr);
+	const uint32_t callee_index = p_in.op == Op::SourceArguments ? p_in.b : frame.function;
+	Object *callee = make_function(callee_index, first ? static_cast<Object *>(r[0].p) : nullptr);
 	Entries *properties = callee ? properties_of(made) : nullptr;
 	PropertyKey key;
 	key.owned_text = "callee";

@@ -5,6 +5,7 @@
 #include "instance.h"
 #include "members.h"
 #include "program.h"
+#include "source_function.h"
 
 #include <godot_cpp/variant/utility_functions.hpp>
 
@@ -313,6 +314,17 @@ void hand_back(Project &p_program, const ir::Function &p_function, const vm::Slo
 	const vm::Object *returned = p_function.result == ir::Kind::Obj ? static_cast<const vm::Object *>(p_result.p)
 			: p_function.result == ir::Kind::Any && vm::any::tag(p_result) == vm::AnyTag::Object ? static_cast<const vm::Object *>(vm::any::pointer(p_result))
 																								  : nullptr;
+	if (returned && p_function.result == ir::Kind::Obj) {
+		const auto &classes = p_program.module().classes;
+		const auto &type = classes[returned->klass];
+		if (type.base != ir::NONE && classes[type.base].name == "Task" && type.name.compare(0, 6, "$task:") == 0 &&
+				ir::source_function(type.name) == p_function.name) {
+			// An AS3 async void callback has finished its Godot entry, and its suspended work is scheduler-owned.
+			*r_return = Variant();
+			p_program.interpreter().discard(p_function.result, p_result);
+			return;
+		}
+	}
 	Variant owner;
 	std::string why;
 	if (returned && kas3::object_element(returned, &owner, &why)) {

@@ -1,6 +1,7 @@
 #include "lower_bodies.h"
 #include "lower_classes.h"
 #include "lower_members.h"
+#include "lower_tasks.h"
 
 namespace kas3 {
 namespace ir {
@@ -257,6 +258,7 @@ void Lowerer::find_entry_class(Unit *p_first) {
 }
 
 bool Lowerer::run(LowerMode p_mode) {
+	debugging_ = p_mode == LowerMode::DebugLibrary;
 	std::vector<Unit *> units;
 	for (Unit &unit : compilation_.units()) {
 		if (!unit.is_declaration && unit.tree) {
@@ -294,6 +296,7 @@ bool Lowerer::run(LowerMode p_mode) {
 		}
 		declare_package_level(unit, unit->tree->definitions);
 	}
+	Tasks(*this).prepare_ready(units);
 	// Static fields get their values a class at a time, a base class before its subclasses.
 	for (const ClassInUnit &entry : classes) {
 		Bodies(*this).lower_statics(*entry.first, entry.second);
@@ -301,8 +304,12 @@ bool Lowerer::run(LowerMode p_mode) {
 	for (Unit *unit : units) {
 		lower_unit(*unit);
 	}
+	if (!failed_) {
+		Tasks(*this).bind_eager_calls();
+		check_worker_code();
+	}
 	unit_ = units[0];
-	if (p_mode != LowerMode::Library) {
+	if (p_mode == LowerMode::Program) {
 		find_entry_class(units[0]);
 	}
 	return !failed_;

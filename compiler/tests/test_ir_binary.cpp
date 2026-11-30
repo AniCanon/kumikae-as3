@@ -122,6 +122,21 @@ static void test_round_trip_program_and_execution() {
 	CHECK_EQ(run_program(decoded), std::string("9 true\n255\n16777216 16777217\nhi as3:2 60 boom\ndone\n"));
 }
 
+static void test_native_fingerprint_tracks_sdk_constant_use() {
+	// Moving only the constant keeps every opcode and source line the same. A native image still
+	// belongs to the source map from which it was generated.
+	const std::string prefix = "package { import godot.*; public class Probe { public static function key():int { return ";
+	const std::string suffix = "; } } }";
+	ir::Module first, second;
+	const std::string a = prefix + "    Key.ESCAPE" + suffix;
+	const std::string b = prefix + "Key.ESCAPE    " + suffix;
+	CHECK(lower_files({ { "Probe.as", a.c_str() } }, true, &first));
+	CHECK(lower_files({ { "Probe.as", b.c_str() } }, true, &second));
+	CHECK_EQ(ir::print(first), ir::print(second));
+	CHECK(first.lines == second.lines);
+	CHECK(ir::fingerprint(first) != ir::fingerprint(second));
+}
+
 static void test_round_trip_godot_script_metadata() {
 	const char *source = R"(
 		package demo {
@@ -333,6 +348,7 @@ static void test_rejects_invalid_references() {
 int main() {
 	test_round_trip_program_and_execution();
 	test_round_trip_godot_script_metadata();
+	test_native_fingerprint_tracks_sdk_constant_use();
 	test_rejects_corrupt_or_truncated_modules();
 	test_rejects_invalid_references();
 	return check::finish();

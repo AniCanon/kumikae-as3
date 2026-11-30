@@ -3,6 +3,7 @@ package app.anicanon.kumikae.as3.run
 import app.anicanon.kumikae.as3.PluginFiles
 import com.intellij.execution.ExecutionException
 import com.intellij.execution.Executor
+import com.intellij.execution.configuration.EmptyRunProfileState
 import com.intellij.execution.configurations.CommandLineState
 import com.intellij.execution.configurations.ConfigurationFactory
 import com.intellij.execution.configurations.GeneralCommandLine
@@ -12,6 +13,7 @@ import com.intellij.execution.configurations.RunConfigurationOptions
 import com.intellij.execution.configurations.RunProfileState
 import com.intellij.execution.configurations.RuntimeConfigurationError
 import com.intellij.execution.configurations.SimpleConfigurationType
+import com.intellij.execution.executors.DefaultDebugExecutor
 import com.intellij.execution.process.KillableColoredProcessHandler
 import com.intellij.execution.process.ProcessHandler
 import com.intellij.execution.process.ProcessTerminatedListener
@@ -44,6 +46,12 @@ class GodotRunOptions : RunConfigurationOptions() {
     private val folderProperty = string("").provideDelegate(this, "projectFolder")
     private val sceneProperty = string("").provideDelegate(this, "scene")
 
+    private val portProperty = string("").provideDelegate(this, "debugPort")
+
+    var debugPort: String
+        get() = portProperty.getValue(this).orEmpty()
+        set(value) = portProperty.setValue(this, value)
+
     var godot: String
         get() = godotProperty.getValue(this).orEmpty()
         set(value) = godotProperty.setValue(this, value)
@@ -66,18 +74,22 @@ class GodotRunConfiguration(project: Project, factory: ConfigurationFactory, nam
     private fun godot(): Path? = IdeGodot.find(options.godot)
 
     /** The folder that was set, or the project's own. */
-    private fun folder(): Path? = options.projectFolder.trim().ifEmpty { project.basePath.orEmpty() }
+    fun folder(): Path? = options.projectFolder.trim().ifEmpty { project.basePath.orEmpty() }
         .takeIf { it.isNotEmpty() }?.let(Path::of)
 
     override fun checkConfiguration() {
         if (godot() == null) throw RuntimeConfigurationError("Godot was not found. Set its path in this configuration.")
+        if (options.debugPort.isNotBlank() && options.debugPort.toIntOrNull() !in 1..65535) {
+            throw RuntimeConfigurationError("The Godot debugger port must be between 1 and 65535.")
+        }
         if (folder()?.resolve("project.godot")?.toFile()?.isFile != true) {
             throw RuntimeConfigurationError("The folder has no project.godot.")
         }
     }
 
-    override fun getState(executor: Executor, environment: ExecutionEnvironment): RunProfileState =
-        object : CommandLineState(environment) {
+    override fun getState(executor: Executor, environment: ExecutionEnvironment): RunProfileState {
+        if (executor.id == DefaultDebugExecutor.EXECUTOR_ID) return EmptyRunProfileState.INSTANCE
+        return object : CommandLineState(environment) {
             override fun startProcess(): ProcessHandler {
                 val godot =
                     godot() ?: throw ExecutionException("Godot was not found. Set its path in the run configuration.")
@@ -87,4 +99,5 @@ class GodotRunConfiguration(project: Project, factory: ConfigurationFactory, nam
                 return KillableColoredProcessHandler(line).also(ProcessTerminatedListener::attach)
             }
         }
+    }
 }

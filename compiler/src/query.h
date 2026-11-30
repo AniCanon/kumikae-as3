@@ -119,11 +119,13 @@ class Queries {
 	mutable std::unordered_map<const Unit *, std::vector<Node *>> context_nodes_;
 	const std::vector<Node *> &context_nodes(const Unit &p_unit) const;
 	const Completion &completion_item(Symbol *p_symbol);
+	static const Symbol *callee_symbol(const Expr *p_callee);
+	static const Type *receiver_type(const Expr *p_callee);
+	std::optional<SignatureHelp> concurrent_signature(const Symbol *p_symbol, const Type *p_receiver, const Call *p_call) const;
 	static const FunctionDecl *function_declaration(const Symbol *p_symbol);
 	CompletionEdit import_edit(const Unit &p_unit, uint32_t p_offset, std::string_view p_name) const;
-	// Where `override` is written before a member's name in p_class: each member of a base class that it
-	// may override, written whole. p_function is the declaration the parser made of what is written, if
-	// it made one; otherwise the words before p_start are read, and must be modifiers with `override`.
+	// Complete a declaration from its base class after override or from an unimplemented interface.
+	// An unfinished function supplies its modifiers even if the parser could not read its name.
 	std::optional<OverrideOffer> overrides(const Unit &p_unit, const FunctionDecl *p_function, Symbol *p_class,
 			uint32_t p_start, uint32_t p_offset);
 	static std::string line_break(const Unit &p_unit);
@@ -139,6 +141,7 @@ class Queries {
 	const std::vector<const Symbol *> &types();
 	// The methods that are the same thing as this one because of an interface: for an interface's method
 	// the methods that implement it, and for a class's method the interface methods it implements.
+	static std::unordered_set<const Symbol *> interfaces_of(const Symbol *p_type);
 	std::unordered_set<const Symbol *> same_through_interfaces(const Symbol *p_member);
 	friend class Completer;
 
@@ -162,6 +165,7 @@ public:
 	std::vector<Place> references(const Symbol *p_symbol, bool p_with_declaration);
 	// The declaration as one line of AS3: "function hit(by:Node, power:int = 1):void".
 	std::string describe(const Symbol *p_symbol) const;
+	std::string describe_at(const Unit &p_unit, const Occurrence &p_occurrence) const;
 	std::string documentation(const Symbol *p_symbol) const;
 	// A parameter as its declaration writes it: "...rest", "power:int". From the declaration alone, so that
 	// it reads the same whether or not the function's file has had its bodies checked.

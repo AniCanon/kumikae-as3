@@ -3,10 +3,19 @@
 
 namespace kas3 {
 
-Block *Parser::parse_function_body() {
+Block *Parser::parse_function_body(FunctionDecl *p_function) {
+	const TypeRef *result = p_function->return_type;
+	const bool sequence = result && result->form == TypeRef::Applied &&
+			result->name.count == 1 && ((!p_function->is_async && result->name[0] == "Sequence") ||
+				(p_function->is_async && result->name[0] == "Stream"));
+	Restore async_context(in_async_body_, p_function->is_async);
+	FunctionDecl *enclosing = sequence_function_;
+	sequence_function_ = sequence ? p_function : nullptr;
 	Restore allow_in(no_in_, false);
 	Restore brackets(bracket_ends_initializer_, false);
-	return parse_block();
+	Block *body = parse_block();
+	sequence_function_ = enclosing;
+	return body;
 }
 
 // `get`/`set` and the name. Returns where a missing name's trivia ends, or 0.
@@ -89,6 +98,8 @@ uint32_t Parser::parse_parameters(FunctionDecl *p_function) {
 FunctionDecl *Parser::parse_function_rest(uint32_t p_offset, Modifiers p_modifiers, List<Metadata> p_metadata,
 		bool p_body_expected, bool p_allow_accessor, bool p_name_required) {
 	FunctionDecl *function = node<FunctionDecl>(p_offset);
+	Restore defaults(in_async_body_, false);
+	function->is_async = (p_modifiers.bits & Modifiers::Async) != 0;
 	function->modifiers = p_modifiers;
 	function->metadata = p_metadata;
 	uint32_t missing_name_end = parse_function_name(function, p_modifiers, p_allow_accessor, p_name_required);
@@ -103,7 +114,7 @@ FunctionDecl *Parser::parse_function_rest(uint32_t p_offset, Modifiers p_modifie
 		uint32_t saved_height = body_height_;
 		statement_depth_ = 0;
 		body_height_ = 0;
-		function->body = parse_function_body();
+		function->body = parse_function_body(function);
 		if (body_height_ + 3 > height) {
 			height = body_height_ + 3;
 		}

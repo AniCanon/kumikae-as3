@@ -21,13 +21,17 @@ bool Lowerer::kind_of(const Type *p_type, Kind *r_kind) const {
 		*r_kind = Kind::Any;
 		return true;
 	}
-	if (p_type->typed_sequence()) {
-		// A vector is an object, if the interpreter can hold what is in it.
+	if (p_type->kind == Type::Task || p_type->kind == Type::Stream) {
+		*r_kind = Kind::Obj;
+		return true;
+	}
+	if (p_type->vector_or_fixed_array() || p_type->kind == Type::Sequence) {
+		// The collection is an object, if its elements have a runtime representation.
 		Kind element = Kind::Void;
 		*r_kind = Kind::Obj;
 		return kind_of(p_type->element, &element) && element != Kind::Void;
 	}
-	if (p_type->kind == Type::Callback || p_type->kind == Type::ClassObject) {
+	if (p_type->kind == Type::Callback || p_type->kind == Type::Worker || p_type->kind == Type::ClassObject) {
 		*r_kind = Kind::Obj; // A class itself: a class value.
 		return true;
 	}
@@ -35,7 +39,9 @@ bool Lowerer::kind_of(const Type *p_type, Kind *r_kind) const {
 		return false;
 	}
 	const Symbol *symbol = p_type->symbol;
-	if (symbol == class_type_ && class_type_) {
+	if (symbol->unit->is_builtin && symbol->name == "AtomicInt") {
+		*r_kind = Kind::Obj;
+	} else if (symbol == class_type_ && class_type_) {
 		*r_kind = Kind::Obj;
 	} else if (symbol == int_) {
 		*r_kind = Kind::I32;
@@ -55,7 +61,7 @@ bool Lowerer::kind_of(const Type *p_type, Kind *r_kind) const {
 		*r_kind = Kind::Str;
 	} else if (symbol == object_) {
 		*r_kind = Kind::Any; // An Object may hold any value, numbers too.
-	} else if (classes_.count(symbol) || is_error(symbol) || is_dictionary(symbol) || (symbol == function_ && function_) || (symbol == array_ && array_) ||
+	} else if (classes_.count(symbol) || (symbol && symbol->unit && symbol->unit->is_builtin && symbol->name == "Cancelled") || is_error(symbol) || is_dictionary(symbol) || (symbol == function_ && function_) || (symbol == array_ && array_) ||
 			Library::holds(symbol)) {
 		*r_kind = Kind::Obj;
 	} else if (is_godot(symbol) && symbol->kind == SymbolKind::Class) {
@@ -151,6 +157,17 @@ bool Lowerer::class_index(const Symbol *p_class, uint32_t *r_index) {
 	auto found = classes_.find(p_class);
 	if (found != classes_.end()) {
 		*r_index = found->second;
+		return true;
+	}
+	if (p_class && (p_class == compilation_.worker_class() || (p_class->unit && p_class->unit->is_builtin &&
+			(p_class->name == "Cancelled" || p_class->name == "AtomicInt")))) {
+		Class handle;
+		handle.name = class_name(p_class);
+		handle.built_in = true;
+		if (p_class->name == "AtomicInt") handle.fields.push_back({ "$cell", Kind::I64 });
+		*r_index = static_cast<uint32_t>(module_.classes.size());
+		module_.classes.push_back(std::move(handle));
+		classes_.emplace(p_class, *r_index);
 		return true;
 	}
 	if (is_dictionary(p_class)) {

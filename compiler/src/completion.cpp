@@ -34,28 +34,35 @@ class Completer {
 	Symbol *class_ = nullptr; // The class the cursor is in.
 	FunctionDecl *function_ = nullptr; // The outermost function the cursor is in.
 	bool in_body_ = false;
+	bool in_generator_body_ = false;
+	bool in_async_body_ = false;
 	bool incomplete_ = false;
 	std::vector<Completion> found_;
 	std::unordered_set<std::string_view> seen_;
 
-	void offer(Symbol *p_symbol) {
+	Completion *offer(Symbol *p_symbol) {
 		if (!p_symbol || p_symbol->name.empty() || !starts_with_any_case(p_symbol->name, prefix_) ||
 				!seen_.insert(p_symbol->name).second) {
-			return;
+			return nullptr;
 		}
 		found_.push_back(queries_.completion_item(p_symbol));
+		return &found_.back();
+	}
+
+	void offer_keyword(const completion_keywords::Keyword &p_keyword) {
+		if (starts_with_any_case(p_keyword.name, prefix_) && seen_.insert(p_keyword.name).second) {
+			Completion item;
+			item.name = p_keyword.name;
+			item.documentation = p_keyword.documentation;
+			item.is_keyword = true;
+			found_.push_back(std::move(item));
+		}
 	}
 
 	template <size_t N>
 	void offer_keywords(const completion_keywords::Keyword (&p_words)[N]) {
-		for (const auto &[word, description] : p_words) {
-			if (starts_with_any_case(word, prefix_) && seen_.insert(word).second) {
-				Completion item;
-				item.name = std::string(word);
-				item.documentation = description;
-				item.is_keyword = true;
-				found_.push_back(std::move(item));
-			}
+		for (const auto &keyword : p_words) {
+			offer_keyword(keyword);
 		}
 	}
 
@@ -76,7 +83,7 @@ class Completer {
 	}
 
 	// A class's members and its bases', nearest first, so that an override is offered once, as the nearest.
-	void offer_members(Symbol *p_class, bool p_static, bool p_inherited) {
+	void offer_members(Symbol *p_class, bool p_static, bool p_inherited, const Type *p_receiver = nullptr) {
 		std::vector<Symbol *> sorted;
 		std::unordered_set<const Symbol *> visited;
 		std::vector<Symbol *> pending = { p_class };
@@ -94,7 +101,10 @@ class Completer {
 			}
 			std::sort(sorted.begin(), sorted.end(), [](const Symbol *p_a, const Symbol *p_b) { return p_a->name < p_b->name; });
 			for (Symbol *member : sorted) {
-				offer(member);
+				auto *item = offer(member);
+				if (item && p_receiver && p_receiver->kind == Type::Worker) {
+					if (auto typed = queries_.concurrent_signature(member, p_receiver, nullptr)) item->detail = typed->label;
+				}
 			}
 			if (p_inherited) {
 				for (Symbol *interface : at->klass->interfaces) {
@@ -110,8 +120,10 @@ class Completer {
 			return;
 		}
 		switch (p_type->kind) {
+			case Type::Task:
+			case Type::Worker:
 			case Type::Instance:
-				offer_members(p_type->symbol, false, true);
+				offer_members(p_type->symbol, false, true, p_type);
 				if (p_type->symbol && p_type->symbol->kind == SymbolKind::Interface) {
 					// The object is of some class, and every class has what every object has, as the checker says.
 					offer_members(compilation_.object_class(), false, false);
@@ -122,7 +134,7 @@ class Completer {
 				break;
 			case Type::ClassObject:
 				// What the class itself has. AS3 does not pass statics down to a subclass's name.
-				if (p_type->element && p_type->element->kind == Type::Instance) {
+				if (p_type->element && p_type->element->symbol) {
 					offer_members(p_type->element->symbol, true, false);
 				}
 				break;
@@ -136,9 +148,50 @@ class Completer {
 		}
 	}
 
+	enum class TypePosition { None, Annotation, ClassName, Constructor };
+
+	void generic_edit(Completion &p_item, std::string_view p_element, bool p_pair = false) {
+		const auto span = queries_.completion_range(unit_, offset_);
+		if (source_.substr(queries_.skip_trivia(unit_, span.end), 2) == ".<") {
+			return;
+		}
+		std::string text = p_item.name + ".<";
+		const auto stop = [&](uint32_t p_index) {
+			const auto begin = static_cast<uint32_t>(text.size());
+			text += p_element;
+			p_item.tab_stops.push_back({ begin, static_cast<uint32_t>(text.size()), p_index });
+		};
+		stop(1);
+		if (p_pair) {
+			text += ',';
+			stop(2);
+		}
+		text += '>';
+		const auto end = static_cast<uint32_t>(text.size());
+		p_item.tab_stops.push_back({ end, end, 0 });
+		p_item.edit = CompletionEdit{ span.begin, span.end, std::move(text) };
+	}
+
+	void offer_generator_type(const Context &p_context, std::string_view p_name) {
+		if (!starts_with_any_case(p_name, prefix_)) return;
+		const Found resolved = compilation_.lookup_package_level(p_context, p_name, true);
+		if (!resolved.first || !resolved.first->unit->is_builtin) return;
+		// A user class with this name can still be offered with an import.
+		Completion item = queries_.completion_item(resolved.first);
+		item.detail = item.name + ".<T>";
+		generic_edit(item, "*");
+		found_.push_back(std::move(item));
+	}
+
+	void type_edit(Completion &p_item, Symbol *p_symbol, TypePosition p_position) {
+		if (p_symbol == compilation_.worker_class() && (p_position == TypePosition::Annotation || p_position == TypePosition::Constructor)) {
+			generic_edit(p_item, "int", true);
+		}
+	}
+
 	// The definitions a bare name could mean from here: each is asked for by its own name, so that what
 	// is offered is exactly what would resolve.
-	void offer_definitions(bool p_types_only) {
+	void offer_definitions(TypePosition p_position) {
 		Unit &unit = const_cast<Unit &>(unit_);
 		Context context = class_ ? compilation_.context_of(class_) : compilation_.context_of(unit, true);
 		if (const LocalScope *scope = queries_.local_scope_at(unit_, offset_)) {
@@ -147,12 +200,15 @@ class Completer {
 		std::vector<Symbol *> sorted;
 		std::unordered_set<const Package *> packages;
 		auto take = [&](Symbol *p_symbol) {
-			if ((!p_types_only || p_symbol->is_type()) && starts_with_any_case(p_symbol->name, prefix_)) {
+			if ((p_position == TypePosition::None || p_symbol->is_type()) && starts_with_any_case(p_symbol->name, prefix_)) {
 				sorted.push_back(p_symbol);
 			}
 		};
 		if (Symbol *byte = compilation_.builtin("byte")) {
 			take(byte);
+		}
+		if (Symbol *task = compilation_.builtin("Task")) {
+			take(task);
 		}
 		if (Symbol *single = compilation_.builtin("float")) {
 			take(single);
@@ -175,8 +231,23 @@ class Completer {
 		for (Symbol *symbol : sorted) {
 			const Found found = compilation_.lookup_package_level(context, symbol->name);
 			if (found.first == symbol && !found.second) {
-				offer(symbol);
+				Completion *item = offer(symbol);
+				if (!item) continue;
+				type_edit(*item, symbol, p_position);
+				if (symbol == compilation_.builtin("Task") && p_position == TypePosition::Annotation) {
+					Completion typed = *item;
+					generic_edit(typed, "int");
+					if (typed.edit) {
+						typed.name = "Task.<T>";
+						typed.detail = "Task.<T>";
+						found_.push_back(std::move(typed));
+					}
+				}
 			}
+		}
+		if (p_position == TypePosition::Annotation) {
+			offer_generator_type(context, "Sequence");
+			offer_generator_type(context, "Stream");
 		}
 		for (Symbol *symbol : sorted) {
 			const Found found = compilation_.lookup_package_level(context, symbol->name);
@@ -188,6 +259,7 @@ class Completer {
 					continue;
 				}
 				Completion item = queries_.completion_item(symbol);
+				type_edit(item, symbol, p_position);
 				const std::string qualified = compilation_.qualified_name(symbol);
 				item.detail += " (import " + qualified + ")";
 				item.additional_edit = queries_.import_edit(unit_, offset_, qualified);
@@ -270,7 +342,7 @@ class Completer {
 		}
 		const std::string path(source_.substr(begin, p_dot + 1 - begin));
 		if (is_identifier_at(path, 0) && path.find("..") == std::string::npos) {
-			offer_package(path, type_ends_at(p_dot) || at_type());
+			offer_package(path, type_ends_at(p_dot) || type_position() != TypePosition::None);
 		}
 	}
 
@@ -307,10 +379,16 @@ class Completer {
 				class_ = static_cast<ClassDecl *>(p_node)->symbol;
 			} else if (p_node->kind == NodeKind::InterfaceDecl) {
 				class_ = static_cast<InterfaceDecl *>(p_node)->symbol;
-			} else if (p_node->kind == NodeKind::FunctionDecl && !function_) {
+			} else if (p_node->kind == NodeKind::FunctionDecl) {
 				FunctionDecl *function = static_cast<FunctionDecl *>(p_node);
-				function_ = function;
-				in_body_ = function->body && function->body->offset < offset_ && offset_ <= function->body->end;
+				bool inside = function->body && function->body->offset < offset_ && offset_ <= function->body->end;
+				in_async_body_ = inside && function->is_async;
+				const auto result = compilation_.type_of(function->return_type)->kind;
+				in_generator_body_ = inside && (function->is_async ? result == Type::Stream : result == Type::Sequence);
+				if (!function_) {
+					function_ = function;
+					in_body_ = inside;
+				}
 			}
 		});
 	}
@@ -365,30 +443,60 @@ class Completer {
 		}
 	}
 
+	bool is_supertype(const TypeRef *p_type) const {
+		if (!class_ || !class_->node) {
+			return false;
+		}
+		List<TypeRef *> interfaces;
+		if (class_->kind == SymbolKind::Class) {
+			const auto *decl = static_cast<ClassDecl *>(class_->node);
+			if (decl->extends == p_type) {
+				return true;
+			}
+			interfaces = decl->implements;
+		} else {
+			interfaces = static_cast<InterfaceDecl *>(class_->node)->extends;
+		}
+		return std::find(interfaces.begin(), interfaces.end(), p_type) != interfaces.end();
+	}
+
 	// Whether a type is what is written here: `var a:`, `):`, `new`, `extends`, `implements`, `is`, `as`.
 	// The tree says so wherever the grammar wants a type, even before one is started.
-	bool at_type() const {
+	TypePosition type_position() const {
 		const uint32_t end = before();
 		if (end == 0) {
-			return false;
+			return TypePosition::None;
+		}
+		const std::string_view keyword = word_before(end);
+		if (keyword == token_kind_spelling(TokenKind::KwNew)) return TypePosition::Constructor;
+		if (keyword == token_kind_spelling(TokenKind::KwExtends) ||
+				keyword == token_kind_spelling(TokenKind::KwImplements) || keyword == token_kind_spelling(TokenKind::KwIs) ||
+				keyword == token_kind_spelling(TokenKind::KwAs)) {
+			return TypePosition::ClassName;
 		}
 		for (const Node *node : queries_.context_nodes(unit_)) {
 			if (node->kind == NodeKind::TypeRef) {
 				const auto *type = static_cast<const TypeRef *>(node);
 				if (type->completion_begin <= offset_ && offset_ <= std::max(type->offset, type->end)) {
-					return true;
+					return is_supertype(type) ? TypePosition::ClassName : TypePosition::Annotation;
 				}
 			}
 		}
-		const std::string_view keyword = word_before(end);
-		return keyword == token_kind_spelling(TokenKind::KwNew) || keyword == token_kind_spelling(TokenKind::KwExtends) ||
-				keyword == token_kind_spelling(TokenKind::KwImplements) || keyword == token_kind_spelling(TokenKind::KwIs) ||
-				keyword == token_kind_spelling(TokenKind::KwAs);
+		return TypePosition::None;
 	}
 
 	// Inside a function's body: locals, members, definitions, keywords and statement templates.
 	void offer_in_body() {
 		const bool is_static = function_->symbol && function_->symbol->is_static();
+		if (in_async_body_) {
+			offer_keyword(completion_keywords::KW_AWAIT);
+			if (starts_with_any_case("for each await", prefix_) && queries_.statement_start(unit_, start_)) {
+				offer_keyword(completion_keywords::KW_FOR_EACH_AWAIT);
+			}
+		}
+		if (in_generator_body_ && starts_with_any_case("yield", prefix_) && queries_.statement_start(unit_, start_)) {
+			offer_keyword(completion_keywords::KW_YIELD);
+		}
 		offer_locals();
 		if (class_) {
 			if (!is_static) {
@@ -396,19 +504,14 @@ class Completer {
 			}
 			offer_members(class_, true, true);
 		}
-		offer_definitions(false);
+		offer_definitions(TypePosition::None);
 		put_parameter_name_first();
 		offer_keywords(completion_keywords::IN_FUNCTION);
 		queries_.statement_templates(unit_, offset_, found_);
 		// Typing a keyword can turn a recovery gap into a known statement start.
 		incomplete_ |= prefix_.empty();
-		const auto &self = completion_keywords::KW_THIS;
-		if (class_ && !is_static && starts_with_any_case(self.name, prefix_) && seen_.insert(self.name).second) {
-			Completion item;
-			item.name = self.name;
-			item.documentation = self.documentation;
-			item.is_keyword = true;
-			found_.push_back(std::move(item));
+		if (class_ && !is_static) {
+			offer_keyword(completion_keywords::KW_THIS);
 		}
 	}
 
@@ -428,11 +531,11 @@ public:
 		}
 		prefix_ = source_.substr(start_, offset_ - start_);
 		find_enclosing();
-		if (class_ && function_ && (function_->modifiers.bits & Modifiers::Override) &&
+		if (class_ && function_ &&
 				(function_->name.empty() ? offset_ > function_->name_offset :
 						offset_ >= function_->name_offset && offset_ <= function_->name_offset + function_->name.size())) {
 			std::optional<OverrideOffer> offer = queries_.overrides(unit_, function_, class_, start_, offset_);
-			return offer ? std::move(offer->items) : std::vector<Completion>();
+			if (offer) return std::move(offer->items);
 		}
 		if (offer_import()) {
 			return std::move(found_);
@@ -442,8 +545,9 @@ public:
 			offer_after_dot(end - 1);
 			return std::move(found_);
 		}
-		if (at_type()) {
-			offer_definitions(true);
+		const auto position = type_position();
+		if (position != TypePosition::None) {
+			offer_definitions(position);
 			return std::move(found_);
 		}
 		if (function_ && in_body_) {

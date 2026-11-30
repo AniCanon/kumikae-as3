@@ -165,8 +165,19 @@ private:
 			std::string *r_error);
 
 public:
+	[[nodiscard]] bool await_signal(vm::Interpreter &p_vm, vm::Object *p_task, void *p_signal) override;
+	bool await_frame_signal(vm::Interpreter &p_vm, vm::Object *p_frame, void *p_signal, uint32_t p_field) override;
+	void drop_signal_wait(vm::Object *p_task) override;
+	void move_signal_wait(vm::Object *p_old, vm::Interpreter &p_fresh, vm::Object *p_new) override;
+	void drain_signal_waits();
+	bool stream_signal(vm::Interpreter &p_vm, vm::Object *p_stream, void *p_signal, int32_t p_capacity) override;
+	void drop_signal_stream(vm::Object *p_stream) override;
+	void *receive_worker_resource(const std::shared_ptr<void> &p_resource) override { return copy(p_resource.get()); }
+	bool pack_worker_value(ir::Kind, void *, std::vector<uint8_t> &) override;
+	bool unpack_worker_value(ir::Kind, const uint8_t *, size_t, void *&) override;
 	GodotHost();
 	~GodotHost() override;
+	vm::WorkPool *work_pool() override;
 	// A handle on an object that does not keep it alive, for a script's hold on what it is attached to: a
 	// script on a reference-counted object must not keep that object from being freed. Dropped like any
 	// other handle. Copies of it are ordinary handles.

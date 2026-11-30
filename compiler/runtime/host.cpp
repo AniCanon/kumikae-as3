@@ -1,7 +1,9 @@
 #include "native_host.h"
 
+#include "async_protocol.h"
 #include "fast.h"
 #include "held.h"
+#include "ir_binary.h"
 
 #include <cstdio>
 #include <cstdlib>
@@ -20,6 +22,16 @@ Host::Host(const Program &p_program, const Embedder &p_embedder) :
 		output(p_embedder.output), handles(p_embedder.handles), limit(context, p_embedder.clock) {
 	interpreter = std::make_unique<vm::Interpreter>(module, vm::Host(p_embedder.output, p_embedder.handles, p_embedder.source, p_embedder.clock));
 	interpreter->set_native(this);
+	if (program.worker_module.size) {
+		if (p_embedder.module) {
+			interpreter->set_worker_module(p_embedder.module);
+		} else {
+			worker_module = std::make_unique<ir::Module>();
+			const auto *bytes = reinterpret_cast<const uint8_t *>(program.worker_module.data);
+			if (auto error = ir::read_binary(bytes, program.worker_module.size, worker_module.get())) output.error(*error);
+			interpreter->set_worker_module(worker_module.get());
+		}
+	}
 	// Before anything is made: an object is made with room for what it was constructed with.
 	if (p_embedder.remember && program.remembers) {
 		interpreter->remember_constructions(true);
@@ -50,7 +62,7 @@ Host::Host(const Program &p_program, const Embedder &p_embedder) :
 		// argument may be text, the heap frees the object, and gives the text up.
 		vm::Constructions *const remembered = interpreter->heap().constructions;
 		const size_t slots = klass.fields.size() + (remembered ? remembered->room(i) : 0);
-		bool plain = made_here[i] && !klass.counted && !klass.array && !klass.dictionary && !klass.built_in && slots + 1 < ObjectCache::SIZES &&
+		bool plain = !interpreter->heap().iterators.is_iterator(i) && made_here[i] && !klass.counted && !klass.array && !klass.dictionary && !klass.built_in && slots + 1 < ObjectCache::SIZES &&
 				!interpreter->heap().list_for(i) && (!remembered || remembered->room(i) == 0 || remembered->plain_arguments(i));
 		uint32_t numbers = 0;
 		for (size_t at = 0; at < klass.fields.size() && plain; at++) {
@@ -168,12 +180,7 @@ Object *new_object(Context *c, uint32_t p_class) {
 	if (!c->host->made_here[p_class]) {
 		return nullptr;
 	}
-	const ir::Class &klass = c->host->module.classes[p_class];
-	Object *object = vm::new_object(p_class, c->host->interpreter->heap().object_slots(p_class), c->host->interpreter->heap().list_for(p_class));
-	if (object) {
-		vm::reset_fields(klass, object);
-	}
-	return object;
+	return c->host->interpreter->heap().allocate_object(p_class);
 }
 
 // A record as remembered_here() writes one is the record the interpreter's own code reads.
@@ -290,9 +297,12 @@ bool is_class(const Context *c, const Object *p_object, uint32_t p_class) {
 		}
 		return false;
 	}
+	const auto &wanted = classes[p_class];
 	for (uint32_t at = p_object->klass; at != NONE; at = classes[at].base) {
-		if (at == p_class) {
-			return true;
+		if (at == p_class) return true;
+		const auto &type = classes[at];
+		if (type.base == NONE && wanted.field_count) {
+			return ir::async_protocol::accepts_typed_task(type.name, wanted.name, wanted.fields[0].name);
 		}
 	}
 	return false;

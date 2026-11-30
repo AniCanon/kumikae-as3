@@ -46,14 +46,16 @@ uint32_t extent(std::string_view p_text, uint32_t p_offset) {
 // The file's errors as the protocol's list of diagnostics, written out.
 std::string Server::diagnostics_json(const Unit &p_unit) const {
 	Json list = Json::array();
-	for (const Diagnostic &item : p_unit.diagnostics.items()) {
+	Diagnostics combined;
+	const auto &diagnostics = p_unit.reported(combined);
+	for (const Diagnostic &item : diagnostics.items()) {
 		list.push(Json::object()
 						  .set("range", range(p_unit, item.offset, extent(p_unit.source.text(), item.offset)))
 						  .set("severity", item.warning ? 2 : 1)
 						  .set("source", "kas3c")
 						  .set("message", item.message));
 	}
-	int dropped = p_unit.diagnostics.dropped();
+	int dropped = diagnostics.dropped();
 	if (dropped > 0) {
 		list.push(Json::object()
 						  .set("range", range(p_unit, 0, 0))
@@ -115,7 +117,7 @@ void Server::publish(std::vector<std::string> &r_out) {
 		auto before = published_.find(uri);
 		const auto version = document_version(uri);
 		// Warnings are shown as errors are: a file with either is published, and cleared when it has none.
-		const bool any = unit->diagnostics.has_errors() || unit->diagnostics.has_warnings();
+		const bool any = unit->has_errors() || unit->diagnostics.has_warnings();
 		if (!any && before == published_.end() && !version) {
 			continue;
 		}

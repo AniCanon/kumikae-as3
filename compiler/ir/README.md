@@ -4,6 +4,50 @@ The typed intermediate representation (IR) is the single definition of what a pr
 interpreter runs it, and the C++ backend writes it as C++. The lowerer produces it from the checked syntax
 tree that `src/` gives.
 
+Calling a `Sequence.<T>` generator creates a script object. Its first advance starts the body. Each yield stores the typed result and the registers needed by the next advance or close. A close takes the return path through active finally blocks. The interpreter and generated C++ execute the same frame methods. The frame's class identity includes its lowered body and register layout so hot reload can recognize a changed suspension point.
+
+An async function with an immediate path starts in the caller’s ordinary registers. A direct `await` can consume the result
+there when the call completes immediately. An ordinary call returns a distinct Task, even when it
+completes synchronously. Storing that Task, passing it to a group or awaiting it twice preserves its
+identity, result and completion order. Optional and rest arguments use the original call’s argument
+count. Inside the function, `arguments.callee` names the public AS3 function.
+
+A path that suspends allocates a frame, stores the registers live at that point and resumes at the
+same instruction. A pending scoped child also needs a frame so that the parent can cancel it. Godot
+instance methods register ownership before an operation that could invoke game code and free the
+owning node. If every returning path of a Godot-owned method needs a frame, callers use its
+typed Task factory directly, including recursive calls. This avoids wrapping each link of a
+suspended chain in an untyped value. A `finally` that can suspend during exception cleanup needs the frame on entry to its
+protected region so the original AS3 error trace survives. Other paths through `try` can return or
+catch an error in the original invocation. An uncaught error becomes a failed Task and is raised at
+the caller’s `await`.
+
+Simple numeric and Boolean leaves have a typed entry for direct awaits. Other results can travel
+through an internal entry that returns either a value or a Task to await. If a function declared
+to return `*` actually returns a Task as its *value*, the compiler wraps that value in a completed
+outer Task. A single `await` then yields the original handle.
+
+A directly awaited typed method can use either entry when its implementation is known. A direct construction or a local with exactly one construction and no
+other write gives an exact receiver. For other typed receivers, the lowerer checks the class or
+interface dispatch slot on every assignable concrete script class in the module, including classes
+that only a scene or a dynamic `Class` value might construct. When several implementations exist, an internal interface-table slot selects the matching entry
+on the actual receiver. This also handles calls declared on a base class. A slot whose targets all return
+simple scalars returns the typed value. A slot that can suspend returns either an immediate value or a
+Task. An implementation that needs the ordinary factory returns its Task through the same slot.
+Arguments are evaluated before a null receiver throws. A call whose Task is stored still uses its
+ordinary virtual call.
+
+These proofs last for one module. A hot reload rebuilds all dispatch tables and selects the entry
+again. A new override can change the caller's suspension layout, which changes the frame fingerprint
+checked when migrating a pending task. A native library must match the module fingerprint before
+Godot can load it.
+
+
+The receiver-set rule follows [Dean, Grove and Chambers' class hierarchy analysis](https://dada.cs.washington.edu/research/tr/1994/12/UW-CSE-94-12-01.pdf).
+[Bacon and Sweeney's rapid type analysis](https://se421-fall2018.github.io/resources/readings/Bacon96Fast.pdf)
+can narrow that set using reachable allocation sites. Godot can instantiate script classes from scenes
+and host callbacks, so Kumikae includes all classes declared in the loaded module.
+
 **Depends on:** `src/` only. It includes no Godot header and nothing from `vm/`.
 
 Fixed-length arrays have distinct class names, including the element type (`[]int`, for example). They use the vector allocation, index and length instructions. Packed modules and generated programs retain that class identity.

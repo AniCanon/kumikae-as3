@@ -15,7 +15,7 @@ import tempfile
 
 # Isolated Python excludes the script directory. Import the staging helper shipped beside this file.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from game_export import install_sigterm_handler, run_export, stage_game, stage_ios_runtime, update_preset_options
+from game_export import install_sigterm_handler, run_export, stage_game, stage_ios_runtime, stage_mobile_debug, update_preset_options
 
 
 @contextmanager
@@ -112,6 +112,8 @@ def build(args, output):
         print("Importing game resources…", flush=True)
         run([args.godot, "--headless", "--path", stage, "--editor", "--quit-after", "120", "--max-fps", "60"])
         print("Exporting for iPhone…", flush=True)
+        kit = Path(args.library).parent if args.library else stage / "bin"
+        stage_mobile_debug(stage, kit, "iOS", args.preset)
         run_export([args.godot, "--headless", "--path", stage, "--language", "en",
                     "--export-debug", args.preset, output / "Game.ipa"])
     print("Building and signing for the selected iPhone…", flush=True)

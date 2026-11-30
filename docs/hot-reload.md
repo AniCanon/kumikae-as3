@@ -10,10 +10,9 @@ Simulator. An exported game doesn't watch its scripts.
 
 A live `Function` or typed callback keeps its receiver and captured variables. Its target follows the
 method or function name if code moves within the module. Several anonymous functions in one scope
-can share a name. Reload can move one of those when its interpreted body uniquely identifies it in
+can share a name. Reload can move one of those when its AS3 body uniquely identifies it in
 both builds. A changed capture layout or an ambiguous target can require restarting the scene.
-Giving the function expression a distinct name makes its target identifiable across body edits and
-when reloading from native code.
+Giving the function expression a distinct name makes its target identifiable across body edits.
 
 ## What happens when you save
 
@@ -35,6 +34,23 @@ ActionScript: reloaded 12 scripts.
 ActionScript: objects updated in place: Coin. Not updated: Hud (it extends Godot's Control).
 Restart the scene to see the new code on those.
 ```
+
+## Returning to native code during desktop Play
+
+When Play builds the project's native library, a saved edit takes effect on the interpreter while the
+game continues. The C++ compiler runs in the background. Only the latest accepted source can replace
+the interpreter. Godot installs its matching library between script calls, after outstanding jobs and
+iterator cleanup finish. A continuously busy job pool can delay the switch.
+
+The switch keeps live instances, statics, suspended calls, and signal listeners. Each open worker
+switches between mailbox requests, keeps its handler fields and request IDs, and delivers accepted
+replies in order. Eligible handlers use generated code. Godot prints
+`ActionScript: the edited scripts run as native code.` once the owner has switched.
+A failed build or unusable library leaves the edit running on the interpreter.
+
+Desktop Play builds by default on macOS. On ARM64 Linux, enable `actionscript/native/play` or set `KAS3_NATIVE_PLAY=1`. GCC 12.2 and headless Godot 4.7.2 passed the native reload and worker debugger checks. A source-debug session
+uses the interpreter. Packed exports and projects using a manually supplied program library need
+another build to run edited source as native code. [Native Play settings](godot.md#native-code)
 
 ## Updating objects in place
 
@@ -116,11 +132,46 @@ frames aren't made of object creation sees none of it. A library built with `--r
 nothing is remembered, such as an exported game, tests one flag for each object it creates, which costs
 about 3% on the same two programs.
 
+## Waiting functions and workers
+
+Unedited async functions keep their wait and resume in the new program. The runtime rebinds signal
+listeners, timers and groups. If an edit changes a waiting function, its awaiter receives `Cancelled`
+and the log names the old function. A sequence or stream whose producer changed ends. A pending
+stream read receives `Cancelled`. An unchanged producer keeps its current position.
+
+An accepted source edit cancels outstanding `Task.run` jobs after validating the live instances,
+statics, listeners and mailboxes. A rejected edit lets those jobs finish on their original code.
+The later switch to native code waits for jobs started on the edited source to finish. A persistent `Worker` keeps its handle, request IDs and FIFO
+mailbox. Messages posted before the edit finish on the old handler. Between messages, the worker
+moves its live handler fields onto the edited class. The next request runs the new `onMessage`.
+A long-running handler can finish on its own thread while the game continues.
+
+Pending successes and failures reach the edited reply and error callbacks in posting order, including
+replies from a worker that is closing. Existing DTO fields follow their names across an edit. Aliases,
+cycles and shared `AtomicInt` cells survive. Newly added fields start with their empty values.
+
+The game keeps its current program if an open worker loses its checked construction site, its message
+signature changes, or the runtime cannot rebind its callbacks. If only the worker's private state
+reaches a removed class, each new request receives an error callback naming that class. The worker
+keeps its last usable state so a later edit that restores the class can resume processing. On Web,
+hot reload requires the build that includes the compiler.
+
+### Editing a running Web export
+
+Build the Web extension with `compiler/tests/build_web.sh --compiler <godot-cpp>` and select
+`res://bin/web/libkas3_godot_compiler.wasm` for `web.wasm32` in the project's `.gdextension` file.
+After the game starts, its page can call `kas3_web_reload(path, source)` with the exported script's
+`res://` path and its replacement AS3 source. Both arguments are pointers to null-terminated UTF-8
+strings in the game's Wasm memory. The call returns 1 for an accepted edit. On failure it returns
+0 and `kas3_web_last_error()` gives a pointer to the diagnostic. The previous program and live
+workers continue. `kas3_web_reset_sources()` restores the sources packed with the game.
+
+In Godot 4.7's stock HTML shell, find the extension in `engine.rtenv.LDSO.loadedLibsByName` and call
+its `exports.kas3_web_reload`. Allocate and free the two strings using the same runtime. The browser
+test includes a complete JavaScript caller. [Web source reload example](../compiler/tests/test_web_game_reload.py)
+
 ## Limits
 
-- **Native code isn't reloaded yet.** Hot reload is a feature of the interpreter. If you edit a script
-  while the game runs as native code, the game moves onto the interpreter with its state, and reloads work
-  from there. Objects created as native code are updated in place like any others.
 - **Native code keeps the arguments, not the first values.** An object created as native code by a
   constructor that couldn't be rerun at the time isn't updated, even after an edit makes the constructor
   rerunnable. The interpreter updates such an object. The log names the class and says why.

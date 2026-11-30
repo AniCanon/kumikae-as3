@@ -21,7 +21,7 @@ This page is for someone using the plugin. To change it, read [ARCHITECTURE.md](
 | To run a game | Godot 4.7 |
 | For the Simulator | Xcode |
 
-There is no AS3 debugger yet.
+The desktop Game configuration supports AS3 source debugging through an open Godot editor.
 
 ## Build the plugin
 
@@ -102,9 +102,16 @@ appears in the Run window.
 | Godot | Found on the `PATH`, in `/opt/homebrew/bin` or `/usr/local/bin`, or in `/Applications` |
 | Project folder | This project |
 | Scene | The project's main scene |
+| Godot debugger port | 6006 |
 
 Edit a script while the game runs and save. The game takes the new code and keeps its state. See
 [Hot reload](../../docs/hot-reload.md).
+
+### Debug a desktop game
+
+Open the same project in Godot, set a breakpoint on an executable line in an `.as` file in Rider, select **Game**, and press **Debug**. The Godot editor launches the configured scene. If you changed the debug adapter port in Godot’s editor settings, enter the same number under **Game → Godot debugger port**.
+
+At a breakpoint, **Variables** shows the current invocation’s locals. **Step Over** on an `await` follows that invocation until it resumes, even if another call to the same function finishes first. The interpreter keeps these source locations and locals for the debug run. **Run** continues to use the normal playback configuration.
 
 ## Add a run target
 
@@ -121,6 +128,10 @@ export on localhost and opens the URL in your default browser. **Stop** closes t
 Install the matching Godot Web export templates and use a plugin kit with the WebAssembly runtime. The build stages the host editor extension alongside it so Godot can pack the selected AS3 scripts.
 For an existing preset, enable **Extensions Support**, disable **Thread Support**, and include `*.as`.
 Use **Export Game** to create a release build for hosting.
+
+Set a breakpoint on an executable line in a worker’s `onMessage` or a static function passed to `Task.run`, select **Web**, and press **Debug**. The plugin enables `kas3_source_debug` in its temporary copy of the preset. In Rider’s **Debug** window select a worker to inspect its call stack, locals and members. **Pause**, **Step Into**, **Step Over**, **Step Out** and **Resume** apply to that worker while the game and its other workers can run. **Stop** disconnects the debugger and closes the local preview. Install the optional Web source debugger from the same build as the runtime. [Debug Web workers](../../docs/godot.md#debug-web-workers).
+
+To share an `AtomicInt` between browser workers, select **Enable cross-origin isolation** in the Web run configuration. This turns on COOP and COEP headers for the local preview. Leave it unchecked to test an ordinary static host. When publishing an isolated game, configure the production host to send the same headers.
 
 ## Run on iOS or Android
 
@@ -141,6 +152,8 @@ application identifier from the preset, exports and builds the game, installs it
   (`libkas3_program.so`). In **project.godot → Settings → Build & Release**, the Android preset also has
   the **AS3 execution** override (`Automatic`, `Interpreter`, or `Native`).
 - On macOS, the plugin bundles the AS3 runtimes and Simulator template when built alongside the compiler.
+
+For a mobile source-debug build, add `kas3_source_debug` to the preset’s **Custom Features**. The Android and iOS runners stage the matching optional debugger from the installed native kit. Attach a Godot remote debugger to inspect the running game. See [mobile debug exports and connection settings](../../docs/godot.md#debug-a-mobile-export).
 
 ## Release a mobile game
 
@@ -330,7 +343,6 @@ export KUMIKAE_SIMULATOR_NATIVE=/path/to/simulator-bridge
 
 ## Limits
 
-- No debugger.
 - No rename refactoring, for names or for packages.
 - The Simulator panel has no multi-touch and no audio.
 - The plugin has been checked by automated editing tests in Rider and IntelliJ IDEA. It needs wider use by

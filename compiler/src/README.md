@@ -1,5 +1,9 @@
 # `src/`: the front end
 
+The parser marks a `Sequence.<T>` function as a generator when its own body contains a
+`yield` statement. The checker uses the element type for each yielded value and for the
+loop variable in `for each`. Nested functions have their own generator context.
+
 Fixed array annotations (`[]T`) are interned by element type. Their length is read-only. The element type is checked for indexed writes and brace initializers.
 
 Callback annotations such as `(int, String)=>void` are interned by their complete signature. Parameters can use a script class or interface. Binding checks the declared target, and calling checks the arguments against that signature.
@@ -82,6 +86,14 @@ one file at a time, in any order. A full check is the same pipeline with every f
   member names looked up, packages imported whole. When a fingerprint changes, the files that read it are
   found through an index. Readers of declarations are redone round by round. Readers of bodies have only
   their bodies checked again.
+- **Worker safety** (`worker_effects`). Starting at typed `Task.run` jobs and the handlers passed to
+  `new Worker`, the checker follows resolved calls, property accessors and constructors across files.
+  Default arguments are checked along with each called body. Reads of shared reference constants,
+  mutable globals and unsupported Godot value operations are reported at their source positions. Each reachable body has a
+  cached summary until its file is rechecked. Removing the last launch also clears its helpers' errors.
+  For a call through an interface or an extensible class, the checker examines its project
+  implementations. The first such call builds an inheritance index. Editing a declaration replaces
+  only that file's entries. Calls through untyped values still use the worker runtime's isolated host.
 - **Order.** Each file keeps a rank that decides which definition of a duplicate name wins and where a
   cycle of base classes is cut. The result doesn't depend on the order edits arrive in.
 - **Doubt** (`names_doubt`). While a file has a syntax error, errors in other files that it could have
@@ -106,12 +118,14 @@ fresh check after random edits. See [tests/README.md](../tests/README.md#the-inc
 - **Caches live for one checked generation.** `Queries` caches candidate descriptions for the current
   check. An edit clears them, and a rebuilt compilation destroys them. No history of earlier answers is
   kept.
-- **A query reads other files' declarations only.** The one exception is `override` completion, which
-  writes a base class's default values. `Workspace::unit` checks the bodies of a file's base classes for
-  that reason.
-- **Override completion** uses the same visibility rule as name resolution. The generated signature
+- **A query reads other files' declarations.** Member stubs can also include default parameter expressions.
+  `Workspace::unit` checks the bodies of the base classes and interfaces that supplied them.
+- **Override and interface completion** uses the same visibility rule as name resolution. The generated signature
   qualifies types and default values so that they mean the same thing in the derived class. Tests apply
   the generated edit and check the result with a fresh compiler.
+- **Concurrency completion** uses the checked receiver and the innermost function. A typed worker
+  supplies its message and reply types to completion and signature help. In an async body, `await`
+  completes in expressions and `for each await` at a statement start. Generators also offer `yield`.
 - **Keyword completion** takes reserved-word spellings from `TokenKind`. The completion table keeps
   the handwritten descriptions, display order and contextual labels such as `for each`, `get` and `set`.
 - **Statement completion** (`completion_statements`) offers language blocks such as `try` and `for` at the
@@ -121,5 +135,6 @@ fresh check after random edits. See [tests/README.md](../tests/README.md#the-inc
 ## Tests
 
 `test_lexer`, `test_parser`, `test_ast`, `test_source`, `test_names`, `test_types`, `test_type_errors`,
-`test_godot_math`, `test_query`, `test_documentation`, `test_override_completion`, `test_statement_completion`, and the `golden`
+`test_godot_math`, `test_query`, `test_documentation`, `test_override_completion`, `test_statement_completion`,
+`test_concurrency_completion`, and the `golden`
 group.

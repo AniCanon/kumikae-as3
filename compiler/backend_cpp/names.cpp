@@ -1,4 +1,5 @@
 #include "names.h"
+#include "source_line.h"
 
 #include <algorithm>
 #include <cmath>
@@ -206,11 +207,7 @@ std::string number(uint32_t p_value) {
 }
 
 uint32_t line_of(const ir::Module &p_module, uint32_t p_file, uint32_t p_position) {
-	if (p_file >= p_module.lines.size()) {
-		return 0;
-	}
-	const std::vector<uint32_t> &lines = p_module.lines[p_file];
-	return static_cast<uint32_t>(std::upper_bound(lines.begin(), lines.end(), p_position) - lines.begin());
+	return ir::source_line(p_module, p_file, p_position);
 }
 
 } // namespace backend_cpp

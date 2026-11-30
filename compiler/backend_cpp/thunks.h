@@ -22,6 +22,7 @@ struct Thunk {
 	uint32_t result = ir::NONE;
 	uint32_t updated = ir::NONE;
 	uint32_t code_class = ir::NONE;
+	uint32_t source_line = 0; // Await locations are unique even when two thunks have identical operands.
 	uint32_t self = ir::NONE; // The thunk's register that is the method's object, for an engine instruction.
 
 	bool operator<(const Thunk &p_other) const;
@@ -35,8 +36,6 @@ struct ThunkUse {
 	uint32_t updated = ir::NONE; // The function's register that is moved on.
 };
 
-// Whether the operation's first operand, a register, is read and not written (VecSet's vector).
-bool first_is_read(ir::Op p_op);
 // The register an instruction reads and also changes where it is: a loop's cursor, and one of Godot's
 // values that Godot changes in place (a part of it set, a method called on it). NONE for the rest. The
 // library works on a copy of what it is handed, so such a register is handed back.
@@ -51,7 +50,7 @@ class ThunkTable {
 
 public:
 	// The thunk for an instruction of a function, made if there is none like it yet.
-	ThunkUse use(const ir::Function &p_function, const ir::Instruction &p_in);
+	ThunkUse use(const ir::Function &p_function, const ir::Instruction &p_in, uint32_t p_line = 0, const std::vector<uint32_t> &p_move_args = {});
 	// The thunk that makes a function's own value: bound to an object handed in, or to nothing.
 	uint32_t function_value(uint32_t p_function, bool p_bound);
 	// The thunk that makes an untyped value a value of the kind, as a store does: a catch's variable.

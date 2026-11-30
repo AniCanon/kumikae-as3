@@ -3,6 +3,8 @@
 #include "lower_engine.h"
 #include "lower_functions.h"
 #include "lower_statements.h"
+#include "lower_sequences.h"
+#include "lower_tasks.h"
 
 namespace kas3 {
 namespace ir {
@@ -12,6 +14,11 @@ void Bodies::begin(uint32_t p_function, Unit &p_unit, Symbol *p_class) {
 	l_.unit_ = &p_unit;
 	l_.class_ = p_class;
 	l_.constructor_ = false;
+	l_.generator_ = nullptr;
+	l_.async_ = nullptr;
+	l_.scoped_calls_.clear();
+	l_.awaits_.clear();
+	l_.yields_.clear();
 	l_.result_type_ = nullptr;
 	l_.locals_.clear();
 	l_.arguments_reg_ = NONE;
@@ -103,6 +110,28 @@ void Bodies::end(uint32_t p_position) {
 		// Falling off the end gives the type's default value.
 		l_.emit(Op::Return, p_position, l_.fn().result == Kind::Any ? l_.empty_untyped(l_.result_type_, p_position) : l_.default_value(l_.fn().result, p_position, l_.result_type_));
 	}
+	if (l_.async_) {
+		Tasks(l_).finish(l_.async_);
+	} else if (l_.generator_) {
+		Sequences(l_).finish(l_.generator_);
+	}
+}
+
+bool Bodies::signature(FunctionDecl *p_function) {
+	TypeRef *result = p_function->return_type;
+	l_.result_type_ = result ? l_.compilation_.type_of(result) : l_.compilation_.any_type();
+	if (p_function->is_async) {
+		l_.async_ = p_function;
+		if (p_function->body) Tasks(l_).scope(p_function);
+	}
+	parameters(p_function);
+	if (p_function->is_generator) {
+		l_.generator_ = p_function;
+		l_.fn().result = Kind::Void; // The running body exits without a value. Its factory returns a frame.
+	} else {
+		l_.fn().result = result ? l_.written_kind(result, result->offset, Kind::Void) : Kind::Any;
+	}
+	return true;
 }
 
 void Bodies::lower_function(Unit &p_unit, Symbol *p_class, FunctionDecl *p_decl) {
@@ -111,10 +140,9 @@ void Bodies::lower_function(Unit &p_unit, Symbol *p_class, FunctionDecl *p_decl)
 		return;
 	}
 	begin(found->second, p_unit, p_class);
-	// No return type written: AS3 takes it as `*`, and falling off the end gives undefined.
-	l_.result_type_ = p_decl->return_type ? l_.compilation_.type_of(p_decl->return_type) : l_.compilation_.any_type();
-	parameters(p_decl);
-	l_.fn().result = p_decl->return_type ? l_.written_kind(p_decl->return_type, p_decl->return_type->offset, Kind::Void) : Kind::Any;
+	if (!signature(p_decl)) {
+		return;
+	}
 	if (p_decl->body) {
 		Statements(l_).declare_locals(p_decl->body);
 		Functions(l_).make_environment(p_decl);

@@ -204,7 +204,7 @@ static void test_imports() {
 			"can't find 'a.B'", "can't find 'c.D'");
 	CHECK_MAIN("package { import /*!*/nowhere.*;\n"
 			   "public class Main { var x:Thing; function f():void { other(); var y:/*!*/int.<int>; } } }",
-			"can't find package 'nowhere'", "only Vector takes a type parameter");
+			"can't find package 'nowhere'", "'int' does not take type arguments");
 	// Only the names the failed import could have supplied are excused.
 	CHECK_MAIN("package { import /*!*/a.B; public class Main { var c:/*!*/C; function f():void { /*!*/g(); } } }",
 			"can't find 'a.B'", "unknown type 'C'", "undefined name 'g'");
@@ -236,8 +236,8 @@ static void test_type_names() {
 			"unknown type 'Missing'", "unknown type 'Missing'", "unknown type 'Missing'", "unknown type 'Missing'",
 			"unknown type 'Missing'", "unknown type 'Missing'", "unknown type 'Missing'");
 	CHECK_MAIN("package { public class Main { var x:/*!*/trace; } }", "'trace' is not a type");
-	CHECK_MAIN("package { public class Main { var x:/*!*/Array.<int>; } }", "only Vector takes a type parameter");
-	CHECK_MAIN("package { public class Main { var x:/*!*/Main.<int>; } }", "only Vector takes a type parameter");
+	CHECK_MAIN("package { public class Main { var x:/*!*/Array.<int>; } }", "'Array' does not take type arguments");
+	CHECK_MAIN("package { public class Main { var x:/*!*/Main.<int>; } }", "'Main' does not take type arguments");
 	// Named by package.
 	CHECK_GODOT("package { import godot.Node; import flash.utils.*;\n"
 				"public class Main { var a:godot.Node; var b:flash.utils.Dictionary; } }");

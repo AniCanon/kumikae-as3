@@ -202,7 +202,35 @@ inline bool is_held(Kind p_kind) {
 	   object and method: out, the object, the method (E). */ \
 	X(HostBindMethod, "RRE") \
 	/* Argument pairs carry the value register and the declared script class, or NONE for a scalar. */ \
-	X(CallObjectCallback, "rRA")
+	X(CallObjectCallback, "rRA") \
+	/* Open attaches a private interpreter to a new handle: handle, handler class, [reply, failure]. */ \
+	X(WorkerOpen, "RCA") \
+	/* Post copies the request and returns a uint ID. Drain delivers ready callbacks on the owner. */ \
+	X(WorkerPost, "RRR") X(WorkerDrain, "R--") X(WorkerClose, "R--") \
+	/* A continuation registers only when its child is still pending. Read rethrows at the await. */ \
+	X(TaskWait, "RRR") X(TaskRead, "rRr") X(TaskComplete, "Rr-") X(TaskFail, "RR-") X(TaskDelay, "RR-") X(TaskCancel, "R--") \
+	/* Register a one-shot Godot Signal and attach a frame to its Godot owner. */ \
+	X(TaskSignal, "RR-") X(TaskOwn, "RR-") \
+	/* Join a typed vector of tasks, preserving either input order or first completion. */ \
+	X(TaskAll, "RR-") X(TaskAny, "RR-") \
+	X(TaskRun, "RFA") \
+	X(ParallelEach, "RR-") X(AtomicNew, "RCR") X(AtomicLoad, "RR-") X(AtomicStore, "RR-") X(AtomicAdd, "RRR") X(AtomicCompare, "RRA") \
+	/* Buffered stream sources and their pending pulls. Own/end govern a resumable script stream on a node. */ \
+	X(StreamResults, "RR-") X(StreamSignal, "RRR") X(StreamPull, "RR-") X(StreamClose, "RR-") \
+	X(StreamOwn, "RR-") X(StreamEnd, "R--") \
+	X(TaskWorkers, "R--") \
+	X(WorkerSupports, "RR-") \
+	X(TaskChild, "RR-") X(TaskEscape, "R--") \
+	X(CaughtStack, "RR-") \
+	/* Await a signal into a field of the current frame and consume it on resumption. */ \
+	X(TaskSignalWait, "RRD") X(TaskSignalRead, "rrD") \
+	/* Trusted generated thunk: its AS3 caller proved the argument has a single, dead owner. */ \
+	X(TaskRunTake, "RFA") \
+	/* Await a freshly created child. The wait owns its scope edge until completion or cancellation. */ \
+	X(TaskWaitScoped, "RRR") \
+	/* Stack-first async entry: arguments.callee names the original AS3 function. */ \
+	X(SourceArguments, "RF-") \
+	X(ParallelEachAsync, "RRR")
 
 enum class Op : uint8_t {
 #define X(name, shape) name,
@@ -215,6 +243,36 @@ inline constexpr uint8_t OP_COUNT = 0
 	KAS3_IR_OPS(X)
 #undef X
 ;
+
+// Whether a first register operand is read instead of being the instruction's destination.
+inline bool first_is_read(Op p_op) {
+	switch (p_op) {
+		case Op::WorkerOpen: case Op::WorkerClose: case Op::WorkerDrain:
+		case Op::TaskComplete: case Op::TaskFail: case Op::TaskDelay: case Op::TaskCancel:
+		case Op::TaskRunTake: case Op::TaskSignalWait: case Op::TaskSignal: case Op::TaskOwn: case Op::TaskAll: case Op::TaskAny: case Op::TaskRun:
+		case Op::ParallelEach: case Op::ParallelEachAsync: case Op::AtomicStore:
+		case Op::StreamResults: case Op::StreamSignal: case Op::StreamPull: case Op::StreamClose:
+		case Op::TaskChild: case Op::TaskEscape: case Op::StreamOwn: case Op::StreamEnd:
+		case Op::VecSet:
+		case Op::VecSetLength:
+		case Op::VecSetFixed:
+		case Op::DynSet:
+		case Op::NullCheck:
+		case Op::AnyNullCheck:
+		case Op::Throw:
+		case Op::Rethrow:
+		case Op::CallbackThis:
+		case Op::SetField:
+		case Op::HostSet:
+		case Op::HostIndexSet:
+		case Op::Return:
+		case Op::JumpIf:
+		case Op::JumpIfNot:
+			return true;
+		default:
+			return false;
+	}
+}
 
 const char *op_name(Op p_op);
 const char *op_shape(Op p_op); // Three letters from the table above.

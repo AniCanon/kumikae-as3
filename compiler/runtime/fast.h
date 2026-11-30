@@ -4,6 +4,8 @@
 #pragma once
 
 #include "program.h"
+#include "async_protocol.h"
+#include "ir_ops.h"
 #include "values.h"
 
 #include <cmath>
@@ -12,6 +14,19 @@
 
 namespace kas3 {
 namespace rt {
+
+// A generated resume owns the parent frame. A fulfilled typed child can supply its field directly.
+// Cancellation, failure and an unexpected result layout still enter the scheduler at the await site.
+inline bool ready_task_read(Context *c, Object *p_parent, Object *p_child, uint8_t p_kind) {
+	using namespace ir::async_protocol;
+	if (!p_parent || !p_child || c->classes[p_parent->klass].field_count <= COMPLETION_ORDER ||
+			field<int64_t>(p_parent, COMPLETION_ORDER) != 0) return false;
+	const auto &type = c->classes[p_child->klass];
+	return type.field_count > ERROR && type.fields[STATUS].kind == static_cast<uint8_t>(ir::Kind::I32) &&
+			type.fields[ERROR].kind == static_cast<uint8_t>(ir::Kind::Any) && field<int32_t>(p_child, STATUS) == FULFILLED &&
+			(p_kind == static_cast<uint8_t>(ir::Kind::Void) || type.fields[RESULT].kind == p_kind);
+}
+
 
 // A vector's element by an int or a uint index, if the index names one: nothing for no vector, a negative
 // index or one past the end. element() is for places that are slots, number() for the four bytes of an int

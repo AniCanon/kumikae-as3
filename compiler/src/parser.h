@@ -33,7 +33,7 @@ public:
 	static const int MAX_TYPE_DEPTH = 32;
 
 	Parser(const Source &p_source, Arena &p_arena, Diagnostics &p_diagnostics,
-			std::vector<TextRegion> *p_regions = nullptr);
+			std::vector<TextRegion> *p_regions = nullptr, std::vector<uint32_t> *p_concurrency_keywords = nullptr);
 
 	Program *parse_program();
 	Expr *parse_single_expression();
@@ -55,6 +55,7 @@ private:
 	Arena &arena_;
 	Diagnostics &diagnostics_;
 	Lexer lexer_;
+	std::vector<uint32_t> *concurrency_keywords_; // Optional editor spans for async, await and yield used as syntax.
 
 	Token current_;
 	Token next_;
@@ -79,6 +80,8 @@ private:
 	bool has_error_offset_ = false;
 	uint32_t last_error_offset_ = 0; // One diagnostic per position: later ones at the same place are dropped.
 
+	bool in_async_body_ = false;
+	FunctionDecl *sequence_function_ = nullptr; // The enclosing function if its return type admits yield.
 	bool no_in_ = false; // Inside a `for` header's first clause, where `in` is not an operator.
 	bool bracket_ends_initializer_ = false; // In member and top-level initialisers: a `[` on a new line is metadata.
 
@@ -87,6 +90,7 @@ private:
 	const Token &peek2();
 	bool at_namespace_attribute();
 	Token advance();
+	Token advance_concurrency_keyword();
 	bool at(TokenKind p_kind) const { return current_.kind == p_kind; }
 	bool at_word(std::string_view p_word) const;
 	bool accept(TokenKind p_kind);
@@ -150,7 +154,7 @@ private:
 	Expr *parse_regex();
 	Expr *parse_array_literal();
 	Expr *parse_object_literal();
-	Expr *parse_function_expression();
+	Expr *parse_function_expression(Modifiers p_modifiers = {});
 
 	// Types and dotted names. In parser_types.cpp.
 	TypeRef *parse_type();
@@ -165,17 +169,18 @@ private:
 	Stmt *parse_break();
 	Stmt *parse_continue();
 	Stmt *parse_return();
-	Stmt *parse_throw();
+	Expr *parse_same_line_operand(const Token &p_keyword);
 	Stmt *parse_with();
 	Block *parse_block();
 	Stmt *parse_if();
 	Stmt *parse_var_statement(uint32_t p_start);
-	Stmt *parse_function_statement(uint32_t p_start);
+	Stmt *parse_function_statement(uint32_t p_start, Modifiers p_modifiers = {});
 	Stmt *parse_labeled(uint32_t p_start);
 	// What `for (` and its first clause were, before it is known which loop it is.
 	struct ForHead {
 		uint32_t start;
 		bool each;
+		bool awaited;
 		Token open;
 		VarDecl *declaration;
 		Expr *first;
@@ -193,7 +198,7 @@ private:
 	static bool begins_statement(TokenKind p_kind);
 
 	// Functions. In parser_functions.cpp.
-	Block *parse_function_body();
+	Block *parse_function_body(FunctionDecl *p_function);
 	uint32_t parse_function_name(FunctionDecl *p_function, Modifiers p_modifiers, bool p_allow_accessor,
 			bool p_name_required);
 	uint32_t parse_parameters(FunctionDecl *p_function);

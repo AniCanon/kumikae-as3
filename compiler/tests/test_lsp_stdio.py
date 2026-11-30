@@ -316,6 +316,43 @@ for formats in (["markdown", "plaintext"], ["plaintext", "markdown"]):
     expected = {"kind": "markdown", "value": original} if formats[0] == "markdown" else original
     check("sample uses preferred " + formats[0], push.get("documentation") == expected)
 
+# A checked worker's type arguments carry through completion, hover and signature help.
+worker_text = ("package { import kumikae.concurrent.*; public class Main { "
+               "var worker:Worker.<int,String>; public async function tick():void { "
+               "worker.post(7); var w:* = new Worker.<int,String>(Handler, reply, failed); "
+               "var t:Task.<int> = Task.run(work, 2); } "
+               "public static function work(n:int):int { return n; } "
+               "function reply(id:uint, s:String):void {} function failed(id:uint, s:String):void {} } } "
+               "interface Messages { function onMessage(n:int):String; } "
+               "class Handler implements Messages { public function onMessage(n:int):String { return String(n); } }")
+
+def worker_request(number, method, marker):
+    return request(number, "textDocument/" + method, {"textDocument": {"uri": URI}, "position": {
+        "line": 0, "character": worker_text.index(marker) + len(marker)}})
+
+code, messages, errors = session(START + opened(worker_text) +
+    worker_request(2, "completion", "worker.po") + worker_request(3, "hover", "worker.pos") +
+    worker_request(4, "signatureHelp", "worker.post(") +
+    worker_request(5, "signatureHelp", "Handler, ") +
+    worker_request(6, "completion", "Task.ru") +
+    worker_request(7, "signatureHelp", "Task.run(work, ") +
+    worker_request(8, "hover", "function tic") + END, "--no-godot")
+check("concurrent session", code == 0 and messages is not None and not errors, repr(errors))
+if messages:
+    results = {m["id"]: m.get("result") for m in messages if "id" in m}
+    post = next((i for i in results[2]["items"] if i["label"] == "post"), {})
+    run = next((i for i in results[6]["items"] if i["label"] == "run"), {})
+    check("typed post completion", "post(message:int):uint" in post.get("detail", ""), repr(post))
+    check("typed post hover", "post(message:int):uint" in results[3]["contents"]["value"])
+    check("typed post arguments", results[4]["signatures"][0]["parameters"][0]["label"] == "message:int")
+    ctor = (results.get(5) or {}).get("signatures", [{}])[0]
+    check("worker callback parameter", "onReply:(uint, String)=>void" in ctor.get("label", ""), repr(ctor))
+    check("worker callback position", (results.get(5) or {}).get("activeParameter") == 1)
+    check("worker job ASDoc", "synchronous static" in run.get("documentation", ""))
+    job = (results.get(7) or {}).get("signatures", [{}])[0]
+    check("job arguments from named function", "n:int" in job.get("label", "") and "Task.<int>" in job["label"], repr(job))
+    check("async hover preserves source signature", "async function tick():void" in results[8]["contents"]["value"])
+
 # An override's whole declaration, over the transport, with Godot's API loaded.
 override_text = "package { import godot.*; public class Main extends Node2D {\noverride _pro\n} }"
 code, messages, errors = session(start + opened(override_text) +

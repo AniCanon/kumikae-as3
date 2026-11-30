@@ -10,6 +10,7 @@ bool names_at(const Expr *p_callee, uint32_t p_offset) {
 	if (!p_callee) {
 		return false;
 	}
+	if (p_callee->kind == NodeKind::TypeApply) return names_at(static_cast<const TypeApply *>(p_callee)->base, p_offset);
 	if (p_callee->kind == NodeKind::Name) {
 		return p_callee->offset == p_offset;
 	}
@@ -50,23 +51,24 @@ void add_interface(const Symbol *p_interface, std::unordered_set<const Symbol *>
 	}
 }
 
+} // namespace
+
 // Every interface a class's objects are: what it and its bases implement, and what those extend. For an
 // interface, itself and what it extends.
-std::unordered_set<const Symbol *> interfaces_of(const Symbol *p_type) {
+std::unordered_set<const Symbol *> Queries::interfaces_of(const Symbol *p_type) {
 	std::unordered_set<const Symbol *> found;
 	if (p_type->kind == SymbolKind::Interface) {
 		add_interface(p_type, found);
 		return found;
 	}
-	for (const Symbol *at = p_type; at && at->klass; at = at->klass->base) {
+	std::unordered_set<const Symbol *> bases;
+	for (const Symbol *at = p_type; at && at->klass && bases.insert(at).second; at = at->klass->base) {
 		for (const Symbol *interface : at->klass->interfaces) {
 			add_interface(interface, found);
 		}
 	}
 	return found;
 }
-
-} // namespace
 
 Place Queries::definition(const Unit &p_unit, uint32_t p_offset) {
 	const Occurrence *found = at(p_unit, p_offset);

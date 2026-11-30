@@ -174,6 +174,30 @@ with tempfile.TemporaryDirectory() as folder:
     result = run("cpp", bad, "-o", os.path.join(folder, "never"))
     check("cpp of a program with errors", result.returncode == 1 and "Bad.as:1:" in result.stderr and
           not os.path.exists(os.path.join(folder, "never")), repr(result))
+
+    # Exercise a generator through the same entry points used for running, packing and native export.
+    sequence = os.path.join(folder, "Numbers.as")
+    with open(sequence, "w") as handle:
+        handle.write("""package {
+    public class Numbers {
+        public function Numbers() { trace("started"); visit(); }
+        public function values():Sequence.<int> { trace("advanced"); yield 1; }
+        public function nested():Function { return function():Sequence.<int> { yield 2; }; }
+        public function visit():void { for each (var value:int in values()) { trace(value); } }
+    }
+}""")
+    result = run("check", sequence)
+    check("check accepts generators", result.returncode == 0 and not result.stderr, repr(result))
+    for command in ("ir", "run", "pack", "cpp"):
+        output = os.path.join(folder, "sequence-" + command)
+        args = ["-o", output] if command in ("pack", "cpp") else []
+        result = run(command, sequence, *args)
+        check(command + " compiles generators", result.returncode == 0 and not result.stderr, repr(result))
+        if command == "run":
+            check("run advances the generator", result.stdout == "started\nadvanced\n1\n", repr(result))
+        elif args:
+            check(command + " writes the sequence program", os.path.exists(output), output)
+
     mover = os.path.join(folder, "Mover.as")
     with open(mover, "w") as handle:
         handle.write("package {\n\timport godot.*;\n\tpublic class Mover extends Node2D {\n"

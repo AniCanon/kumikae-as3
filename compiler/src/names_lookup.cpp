@@ -53,9 +53,9 @@ static void add_match(const Compilation &p_compilation, const Context &p_from, S
 //
 // A declaration file is different: its own package comes first, then its imports, then the top level, so that
 // a library's `Object` is the library's.
-Found Compilation::lookup_package_level(const Context &p_from, std::string_view p_name) const {
+Found Compilation::lookup_package_level(const Context &p_from, std::string_view p_name, bool p_applied_type) const {
 	Found found;
-	if (p_from.unit->is_builtin && (p_name == "float" || p_name == "byte")) {
+	if (p_from.unit->is_builtin && (p_name == "float" || p_name == "byte" || p_name == "Task" || p_name == "Cancelled")) {
 		found.first = builtin(p_name);
 		return found;
 	}
@@ -90,8 +90,14 @@ Found Compilation::lookup_package_level(const Context &p_from, std::string_view 
 			}
 		}
 	}
-	if (!found.first && !found.hidden && !found.suppressed && (p_name == "float" || p_name == "byte")) {
-		found.first = builtin(p_name);
+	if (!found.first && !found.hidden && !found.suppressed) {
+		if (p_name == "float" || p_name == "byte" || p_name == "Task" || p_name == "Cancelled") {
+			found.first = builtin(p_name);
+		} else if (p_applied_type && p_name == "Stream") {
+			found.first = stream_;
+		} else if (p_applied_type && p_name == "Sequence") {
+			found.first = sequence_;
+		}
 	}
 	return found;
 }
@@ -146,6 +152,7 @@ Symbol *Compilation::resolve_type(const Context &p_from, TypeRef *p_type) {
 	// Type arguments nest at most Parser::MAX_TYPE_DEPTH deep, so this recursion is shallow.
 	if (p_type->form == TypeRef::Applied) {
 		resolve_type(p_from, p_type->argument);
+		resolve_type(p_from, p_type->second_argument);
 	}
 	Diagnostics &diagnostics = p_from.unit->diagnostics;
 	uint32_t last = p_type->name.count - 1;
@@ -157,7 +164,7 @@ Symbol *Compilation::resolve_type(const Context &p_from, TypeRef *p_type) {
 		return element_;
 	}
 	std::string shown = dotted_name(p_type->name, p_type->name.count);
-	Found found = last == 0 ? lookup_package_level(p_from, p_type->name[0])
+	Found found = last == 0 ? lookup_package_level(p_from, p_type->name[0], p_type->form == TypeRef::Applied)
 							: lookup_qualified(p_from, dotted_name(p_type->name, last), p_type->name[last]);
 	if (!found.first) {
 		if (found.hidden && last > 0) {
@@ -177,8 +184,23 @@ Symbol *Compilation::resolve_type(const Context &p_from, TypeRef *p_type) {
 		diagnostics.error(p_type->offset, quoted(shown) + " is not a type");
 		return nullptr;
 	}
-	if (p_type->form == TypeRef::Applied && found.first != vector_) {
-		diagnostics.error(p_type->offset, "only Vector takes a type parameter");
+	if (found.first == stream_ && p_type->argument->form == TypeRef::Void) {
+		diagnostics.error(p_type->argument->offset, "a Stream element must have a value");
+	}
+	if (found.first == sequence_ && p_type->argument->form == TypeRef::Void) {
+		diagnostics.error(p_type->argument->offset, "a Sequence element must have a value");
+	}
+	if (found.first == worker_ && !p_type->second_argument) {
+		diagnostics.error(p_type->offset, "Worker requires an input and an output type");
+		return nullptr;
+	}
+	if (found.first != worker_ && p_type->second_argument) {
+		diagnostics.error(p_type->second_argument->offset, quoted(shown) + " takes at most one type argument");
+		return nullptr;
+	}
+	if (p_type->form == TypeRef::Applied && found.first != worker_ && found.first != vector_ && found.first != sequence_ &&
+			found.first != task_ && found.first != stream_) {
+		diagnostics.error(p_type->offset, quoted(shown) + " does not take type arguments");
 		return nullptr;
 	}
 	p_type->symbol = found.first;

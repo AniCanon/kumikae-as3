@@ -32,6 +32,10 @@ struct TryExit {
 // where to go after it (0 on past the try, 1 the error goes on, 2 and up one of `exits`) and jumps there.
 struct TryBlock {
 	Block *finally_block = nullptr;
+	uint32_t sequence = NONE; // A for-each loop closes this frame on every way out.
+	uint32_t sequence_class = NONE;
+	bool await_close = false;
+	bool has_finally() const { return finally_block || sequence != NONE; }
 	uint32_t exit_reg = 0;
 	// The value of a `return` that leads out through this finally, kept here so that a return cancelled
 	// inside the finally (by `break`, `continue` or a caught error) does not change an outer one.

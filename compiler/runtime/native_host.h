@@ -19,6 +19,7 @@
 #include <memory>
 #include <string>
 #include <vector>
+#include <unordered_map>
 
 namespace kas3 {
 namespace rt {
@@ -66,11 +67,18 @@ struct KeptTrace {
 	uint32_t reg;
 	std::string trace;
 	size_t lines;
+	uint32_t origin;
+	uint32_t line;
+	uint32_t last_frame;
+	std::optional<vm::Site> await_site;
 };
 
 struct Host final : vm::NativeCode {
 	const Program &program;
 	ir::Module module;
+	std::unique_ptr<ir::Module> worker_module;
+	std::unordered_map<uint32_t, bool> native_jobs; // Computed once for each submitted source function.
+	vm::WorkerCode worker_code(uint32_t p_function) override;
 	vm::Output &output;
 	vm::EngineHandles &handles;
 	std::unique_ptr<vm::Interpreter> interpreter;
@@ -98,6 +106,8 @@ struct Host final : vm::NativeCode {
 	size_t trace_lines = 0;
 	uint32_t thrown_function = NONE; // Where the error on its way out was thrown: the trace's first line.
 	uint32_t thrown_line = 0;
+	uint32_t last_frame = NONE; // Last physical frame visited while unwinding the trace.
+	std::optional<vm::Site> await_site; // A propagated value's original source may precede a hot reload.
 	// An error on its way out, set aside while a function is called from outside all the same (Godot going
 	// on to a signal's next listener after one failed), to be on its way again when that call is over.
 	struct Waiting {
@@ -106,6 +116,8 @@ struct Host final : vm::NativeCode {
 		size_t lines;
 		uint32_t thrown_function;
 		uint32_t thrown_line;
+		uint32_t last_frame;
+		std::optional<vm::Site> await_site;
 	};
 	std::vector<Waiting> waiting;
 	// The error now on its way out is of such a call: the interpreter is handed it, and reports it there.
@@ -182,9 +194,17 @@ struct Host final : vm::NativeCode {
 			uint32_t p_extras, Slot *r_result) override;
 	[[nodiscard]] bool hand_over(vm::NativeError *r_error) override;
 	void call_began() override { limit.began(); }
+	uint32_t async_line(uint32_t p_thunk) const override;
+	Object *async_context() const override;
+	void append_debug_stack(std::string &r_text) const override;
+	vm::AsyncFailure caught_async;
+	Slot caught_value{};
+	vm::AsyncFailure take_async_failure(Slot p_error) override;
+	void await_failure(vm::AsyncFailure p_report) override;
 	void clear_globals() override;
 	Slot *global(uint32_t p_index) override { return &globals[p_index]; }
 	bool statics_given(uint32_t p_class) const override { return p_class < class_used.size() && class_used[p_class]; }
+	void mark_statics_given(uint32_t p_class) override { class_used[p_class] = 1; }
 	Host(const Host &) = delete;
 	Host &operator=(const Host &) = delete;
 

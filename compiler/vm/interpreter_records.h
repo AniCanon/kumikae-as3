@@ -14,6 +14,14 @@
 namespace kas3 {
 namespace vm {
 
+// The request itself, on those registers: what the engine gave and the register it goes to (NONE for
+// none), or false with an error raised if the engine refuses.
+struct EngineAnswer {
+	uint32_t target;
+	ir::Kind kind;
+	Slot result;
+};
+
 // A call in progress.
 struct Frame {
 	uint32_t function;
@@ -34,6 +42,7 @@ struct Site {
 	std::string function;
 	std::string file;
 	int32_t line = 0;
+	uint32_t last_frame = ir::NONE; // Last physical frame visited while unwinding this trace.
 };
 
 // An error carried back from a call the engine made, kept until the instruction that made the call ends

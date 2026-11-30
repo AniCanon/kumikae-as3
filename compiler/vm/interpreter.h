@@ -1,9 +1,7 @@
-// Runs the IR.
-//
-// The interpreter keeps its own stack of frames and never recurses in C++ for an AS3 call. Deep recursion
-// is therefore an AS3 error, a debugger can walk the frames, and a function could later be paused and
-// resumed.
+// Interprets AS3 using a separate stack of inspectable frames.
 #pragma once
+
+#include "concurrency_state.h"
 #include "constructions.h"
 #include "counted_loops.h"
 #include "heap.h"
@@ -23,27 +21,29 @@
 #include <string_view>
 #include <unordered_map>
 #include <vector>
-namespace kas3 {
-namespace vm {
+namespace kas3::vm {
 namespace regex {
 struct Program;
 }
-class Interpreter {
+class Interpreter : private ConcurrencyState {
+	friend class TaskScheduler;
+	friend class TaskGroups;
+	friend class Jobs;
+	friend class AsyncDebug;
+	friend class Workers;
 	friend class Reload; // Moves a running program's objects onto a newer build.
 	friend class Json; // JSON.parse and JSON.stringify (vm/json_work.h).
 	friend class InterpreterLibrary;
+	friend class StreamBuffers;
 	friend class LibraryCall; // A method of the library called by name (vm/library_calls.h).
 	friend class EngineNamed; // Godot's classes and members an untyped value reaches by name (vm/engine_named.h).
 
 public:
-	// Calls may nest this deep. One more is an AS3 error.
-	static const size_t MAX_FRAMES = 10000;
-	// A stack trace shows this many frames, then how many more there were.
-	static const size_t MAX_TRACE = 32;
+	static const size_t MAX_FRAMES = 10000; // One more nested call is an AS3 error.
+	static const size_t MAX_TRACE = 32; // Frames shown before the count of omitted frames.
 	// Flash's limit on how long one run may last, in milliseconds.
 	static constexpr uint32_t FLASH_TIME_LIMIT = 15000;
-	// The clock is looked at once in this many statements.
-	static constexpr uint32_t STATEMENTS_PER_LOOK = 4096;
+	static constexpr uint32_t STATEMENTS_PER_LOOK = 4096; // Statements between clock checks.
 
 	// Called at each statement, when set: where a debugger stops. Returning false ends the run.
 	typedef bool (*StatementHook)(Interpreter &p_interpreter, void *p_data);
@@ -59,6 +59,12 @@ private:
 
 	const ir::Module &module_;
 	Host host_;
+	TaskScheduler &task_scheduler();
+	Slot cancelled_value();
+	void stream_op(const ir::Function &p_function, const ir::Instruction &p_in);
+	void scope_op(const ir::Function &p_fn, const ir::Instruction &p_in);
+	void task_op(const ir::Function &p_function, const ir::Instruction &p_in);
+	uint64_t random_state_ = 0; // Seeded the first time this interpreter runs Math.random().
 	NamedSites named_sites_;
 	CountedLoops loops_{ module_ };
 	Heap heap_; // Who holds what, and the cycle collector (vm/heap.h). After the module: it reads the classes.
@@ -106,17 +112,16 @@ private:
 	size_t trace_lines_ = 0;
 	bool stopped_ = false; // Nothing more is to run.
 	bool halted_ = false; // Because the statement hook said so, not because of an error.
+	bool worker_global(uint32_t p_index);
 	bool started_ = false; // The package-level initializers have run.
 	std::vector<uint8_t> class_used_; // Per class: its static fields have been (or are being) given values.
 	int entries_ = 0; // Calls from outside in progress.
-	// A call from outside may be made while another is in progress (the engine calls a script, which calls
-	// the engine; a sort calls its comparison) for as long as the thread's stack lasts: with it nearly
-	// used up one more is Error #1023 (vm/stack.h).
+	// A nested entry from the engine or a comparator raises #1023 near the thread's stack floor.
 	__attribute__((always_inline)) static bool stack_used_up() { return stack_below(vm::stack_floor()); }
 	StatementHook hook_ = nullptr;
 	NativeCode *native_ = nullptr;
 	void native_op(const ir::Instruction &p_in);
-	void *hook_data_ = nullptr;
+	std::shared_ptr<void> hook_data_; // May alias unowned context in a test or borrowed host hook.
 	uint32_t time_limit_ = 0; // In milliseconds; 0 for none.
 	uint32_t countdown_ = STATEMENTS_PER_LOOK; // Statements until the clock is looked at.
 	double entered_ = 0; // When the call from outside that is running began, on the host's clock (Clock::elapsed).
@@ -152,13 +157,6 @@ private:
 	bool indexed_read(const ir::Function &p_function, const ir::Instruction &p_in, Slot *p_registers);
 	bool cached_property(const ir::Function &p_function, const ir::Instruction &p_in, const Slot *p_borrow = nullptr);
 	void host_op(const ir::Function &p_function, const ir::Instruction &p_in);
-	// The request itself, on those registers: what the engine gave and the register it goes to (NONE for
-	// none), or false with an error raised if the engine refuses.
-	struct EngineAnswer {
-		uint32_t target;
-		ir::Kind kind;
-		Slot result;
-	};
 	bool ask_engine(const ir::Function &p_function, const ir::Instruction &p_in, Slot *p_registers, EngineAnswer *r_asked);
 	void settle_asked(const EngineAnswer &p_asked, Slot &r_target);
 	std::optional<std::string> godot_refuses(Slot p_value, int p_depth) const;
@@ -243,6 +241,10 @@ private:
 	Vector *fresh_vector(uint32_t p_class, uint64_t p_length) { return library_.fresh_vector(p_class, p_length); }
 	// Function values (interpreter_functions.cpp).
 	Object *make_function(uint32_t p_function, Object *p_first) { return vm::make_function(library_, p_function, p_first); }
+	void parallel_each(int32_t p_count, Object *p_body, Object *p_task = nullptr);
+	void atomic_op(const ir::Function &p_function, const ir::Instruction &p_in);
+	void run_job(const ir::Function &p_function, const ir::Instruction &p_in);
+	void worker_op(const ir::Function &p_function, const ir::Instruction &p_in);
 	void function_op(const ir::Function &p_function, const ir::Instruction &p_in);
 	void callback_this(Slot p_callback, Slot p_this);
 	Object *function_in(ir::Kind p_kind, Slot p_value) { return vm::function_in(library_, p_kind, p_value); }
@@ -329,7 +331,7 @@ private:
 	bool catch_error(size_t p_depth);
 	std::string error_text(); // The error on its way out, as its report begins.
 	bool run(size_t p_depth, Slot *r_result);
-	bool call(uint32_t p_function, const Slot *p_arguments, size_t p_count, Slot *r_result = nullptr);
+	bool call(uint32_t p_function, const Slot *p_arguments, size_t p_count, Slot *r_result = nullptr, Object *p_resuming = nullptr);
 	// A call made from inside running code that is not an instruction of its own (an element's
 	// toString() while a vector is put into words). If it fails the error is left on its way out, for
 	// the code that is running to carry on unwinding: it is not reported here, as call() reports one.
@@ -351,6 +353,8 @@ private:
 public:
 	Interpreter(const ir::Module &p_module, Host p_host);
 	~Interpreter();
+	// Shared by interpreted and generated Math.random() calls in this interpreter.
+	double math_random();
 	// Empties every static field and package variable: what they held is let go. For a host that is
 	// shutting down and must let go of the engine's objects while the engine can still free them.
 	void clear_globals();
@@ -360,17 +364,14 @@ public:
 	// Who carries out the Native instructions of a module whose functions are native code. Without one,
 	// such an instruction raises an error.
 	void set_native(NativeCode *p_native) { native_ = p_native; }
-	// From here on, what each object of the program's own classes is constructed with is remembered
-	// (vm/constructions.h), so that a reload can update the objects alive in place (Reload::update_in_place).
-	// For a host whose program can be reloaded; asked before the program makes anything. Asked once an
-	// object has been made, nothing is remembered; nor of a program with native code, unless that code
-	// tells what its objects are made with (p_native_tells), through constructing(): the constructor, by
-	// its number, and the arguments it was called with, the object first.
+	// Remember constructor arguments for in-place reloads. Enable before creating objects. A native
+	// host sets p_native_tells when it reports constructions with constructing().
 	void remember_constructions(bool p_native_tells = false);
 	bool remembers() const { return constructions_ != nullptr; }
 	size_t remembered() const { return constructions_ ? constructions_->size() : 0; } // How many objects are.
 	void constructing(uint32_t p_function, const Slot *p_arguments, size_t p_count);
-	void set_statement_hook(StatementHook p_hook, void *p_data) { hook_ = p_hook, hook_data_ = p_data; }
+	void set_statement_hook(StatementHook p_hook, void *p_context);
+	void set_owned_statement_hook(StatementHook p_hook, std::shared_ptr<void> p_session);
 	// A call from outside that runs, with all it calls, for longer than this (in milliseconds) is stopped
 	// with Flash's Error #1502, which no catch or finally stops: an endless loop ends. 0, as an interpreter
 	// starts, for no limit. Time a debugger's hook keeps the program stopped is not counted.
@@ -385,6 +386,29 @@ public:
 	// the next call. An entry may be made while another is in progress.
 	// Runs the static initializers, the first time it is called.
 	bool start();
+	bool start_isolated(const std::atomic<bool> *p_shutdown);
+	void stop_workers();
+	bool has_open_mailboxes() const;
+	void cancel_jobs_for_reload();
+	bool has_jobs() const;
+	bool wants_job_result(Object *p_task) const;
+	void drain_workers();
+	void set_parallel_index(int32_t p_index, int32_t p_origin = 0) { parallel_index_ = p_index; parallel_offset_ = p_origin; }
+	void cancel_owned_tasks(Object *p_owner);
+	void cancel_task(Object *p_task);
+	bool has_scheduled_work() const { return next_task_delay() >= 0; }
+	void drain_tasks(double p_time_scale = 1.0);
+	double next_task_delay() const;
+	void finish_standalone_tasks(bool p_advance_time = false);
+	void deliver_frame_signal(Object *p_task, bool p_failed, Slot p_value);
+	void settle_task(Object *p_task, bool p_failed, Slot p_value);
+	void resume_tasks();
+	void emit_stream(Object *p_stream, Slot p_value);
+	void end_stream(Object *p_stream);
+	void fail_stream(Object *p_stream, Slot p_error);
+	void set_worker_module(const ir::Module *p_module);
+	void set_worker_module(WorkerImage p_image);
+	const ir::Module &worker_module() const { return worker_module_ ? *worker_module_ : module_; }
 	// A new object of the class, its constructor run with no arguments. One reference, the caller's: give
 	// it back with release_object(). Null if the constructor failed.
 	// For a script class, p_owner is a handle on the Godot object it is attached to. The handle is handed
@@ -445,8 +469,7 @@ public:
 	bool in_call() const { return entries_ > 0; } // A call from outside is in progress, the interpreter's or native code's.
 	void report_native(NativeError p_error);
 
-	// The cycle collector (vm/collector.h), which frees objects that refer to each other in a loop. A host
-	// that keeps the interpreter calls collect_step() often (Godot's side, once a frame) with a budget of
+	// The host calls the cycle collector (vm/collector.h) once a frame with a budget of
 	// work, about as many objects and references to look at; it does nothing while a call from outside is
 	// in progress. True if a collection ended. collect() makes a whole collection at once: between calls, or
 	// at a statement (from the statement hook). When the interpreter goes, it collects once more.
@@ -467,13 +490,11 @@ public:
 	const ir::Function &function_at(size_t p_frame) const { return module_.functions[frames_[p_frame].function]; }
 	// The line (from 1) the frame is at.
 	int line_at(size_t p_frame) const;
-	// A local variable or parameter of the frame by name: its value as held (no new reference) and its
-	// kind. False if the frame's function has no such local.
+	// Reads a named local or parameter by reference. Returns false if the frame has no such local.
 	bool local_at(size_t p_frame, std::string_view p_name, Slot *r_value, ir::Kind *r_kind) const;
 };
 
 // Flash's words for a run stopped after that many milliseconds.
 std::string timeout_message(uint32_t p_milliseconds);
 
-} // namespace vm
-} // namespace kas3
+} // namespace kas3::vm

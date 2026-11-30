@@ -260,8 +260,9 @@ uint32_t Operators::type_test(Binary *p_binary) {
 	if (godot_target && l_.engine_name(symbol, std::string_view(), &godot_class)) {
 		return godot_test(p_binary, godot_class);
 	}
-	if (const std::optional<uint32_t> of_vector = l_.is_vector(written) ? l_.vector_class(written) : std::nullopt) {
-		index = *of_vector;
+	const bool protocol = written && (l_.is_vector(written) || written->kind == Type::Task);
+	if (const auto descriptor = protocol ? l_.class_code(written) : std::nullopt) {
+		index = *descriptor;
 	} else if (symbol == l_.object_ && p_binary->op == TokenKind::KwIs && l_.natural(left) == Kind::Obj) {
 		// Every object is an Object: only null is not.
 		uint32_t out = l_.reg(Kind::Bool);

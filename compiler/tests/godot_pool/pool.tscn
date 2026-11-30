@@ -1,0 +1,10 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://pool.gd" id="Driver"]
+[ext_resource type="Script" path="res://PoolProbe.as" id="Probe"]
+
+[node name="PoolTest" type="Node"]
+script = ExtResource("Driver")
+
+[node name="Probe" type="Node" parent="."]
+script = ExtResource("Probe")

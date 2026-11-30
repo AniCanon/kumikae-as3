@@ -117,6 +117,32 @@ package {
 		public native function valueOf():Int64;
 	}
 
+	/** Represents the eventual result of an async call. */
+	public final native class Task {
+		/** Lane budget for isolated background jobs. Other work on the host can occupy these lanes. */
+		public static native function get workers():int;
+		/** Checks whether this host can transfer a built-in payload such as Image or AtomicInt. */
+		public static native function supportsWorkerType(name:String):Boolean;
+		/** Completes after the specified seconds of game time. */
+		public static native function delay(seconds:Number):Task;
+		/** Awaits a vector of tasks and returns their results in input order. A failure cancels unfinished siblings. */
+		public static native function all(tasks:*):*;
+		/** Awaits the first completed task and returns its index. The other tasks continue. */
+		public static native function any(tasks:*):*;
+		/** Streams the results of typed tasks in completion order. Leaving the loop early cancels the remaining tasks. */
+		public static native function results(tasks:*):*;
+		/** Runs a named synchronous static method or package function with isolated arguments. Await the task for its typed result. */
+		public static native function run(work:Function, ...args):*;
+		/** Requests cancellation. A suspended await receives Cancelled on the next drain. */
+		public native function cancel():void;
+	}
+
+	/** Values produced on demand by an async generator. Written Stream.<T>. */
+	public final native class Stream {}
+
+	/** The values produced on demand by a synchronous generator. Written Sequence.<T>. */
+	public final native class Sequence {}
+
 	/** An unsigned eight-bit integer. Numeric stores keep the low eight bits. */
 	public final native class byte {
 		public native function byte(num:Object = 0);

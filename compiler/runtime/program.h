@@ -122,6 +122,7 @@ struct ThunkInfo {
 	// For an instruction of a method that asks the engine: the register handed in that is the method's
 	// object, which the engine's side may ask for (whose listeners these are); NONE otherwise.
 	uint32_t self;
+	uint32_t source_line = 0; // AS3 source line of an await or failure.
 };
 
 // The classes the library itself makes objects of, as the module names them (ir::Module).
@@ -168,6 +169,7 @@ struct Program {
 	// remembers that: built so for a game that is being edited, and not for a release. A table that does
 	// not say is one that does not: the text of a program built without it is what it always was.
 	bool remembers = false;
+	Text worker_module = {}; // Original AS3 bodies, for isolated interpreters in a generated program.
 };
 
 } // namespace rt

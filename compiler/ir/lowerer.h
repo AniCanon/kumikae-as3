@@ -24,10 +24,19 @@
 namespace kas3 {
 namespace ir {
 
+// A direct await calls a known function or selects its entry through an interface table slot.
+struct AwaitEntry {
+	uint32_t index = NONE;
+	Op dispatch = Op::Call;
+	bool scalar = false; // Otherwise the entry returns a tagged immediate result or Task.
+};
+
 class Lowerer {
 	Compilation &compilation_;
 	Module &module_;
 	bool failed_ = false;
+	bool debugging_ = false;
+	bool has_async_functions_ = false; // A synchronous helper may inspect an Error caught after an await.
 
 	Symbol *int_ = nullptr;
 	Symbol *uint_ = nullptr;
@@ -48,7 +57,16 @@ class Lowerer {
 	uint32_t array_class_ = NONE;
 
 	std::unordered_map<const Symbol *, uint32_t> classes_;
+	std::unordered_map<const Type *, uint32_t> stream_classes_;
+	std::unordered_map<const Type *, uint32_t> buffered_stream_classes_;
+	std::unordered_map<const Type *, uint32_t> task_classes_;
+	std::unordered_map<const Type *, uint32_t> sequence_classes_;
 	std::unordered_map<const Type *, uint32_t> vector_classes_; // The class made for each Vector.<T> met.
+	std::unordered_map<const Call *, AwaitEntry> awaited_calls_;
+	std::unordered_map<const FunctionDecl *, uint32_t> boxed_await_bodies_;
+	std::unordered_map<const FunctionDecl *, uint32_t> ready_bodies_;
+	std::unordered_map<const FunctionDecl *, uint32_t> start_bodies_;
+	std::unordered_map<uint32_t, uint32_t> eager_factories_; // Hidden start entry to the statically known Task factory.
 	std::unordered_map<const FunctionDecl *, uint32_t> functions_; // Every function of the program, by declaration.
 	std::unordered_map<const Symbol *, uint32_t> fields_; // Instance fields: the slot.
 	std::unordered_map<const Symbol *, uint32_t> globals_; // Static fields and package variables.
@@ -64,8 +82,15 @@ class Lowerer {
 
 	// The function being lowered.
 	Unit *unit_ = nullptr;
+	std::vector<std::pair<uint32_t, uint32_t>> worker_roots_;
+	void check_worker_code();
 	uint32_t function_index_ = 0; // By index: the list of functions can grow while a body is lowered.
 	Symbol *class_ = nullptr;
+	FunctionDecl *generator_ = nullptr;
+	FunctionDecl *async_ = nullptr;
+	std::unordered_set<const Expr *> scoped_calls_;
+	std::vector<std::pair<uint32_t, uint32_t>> awaits_; // Pending return and the TaskRead where it resumes.
+	std::vector<std::pair<uint32_t, uint32_t>> yields_; // The suspension instruction and where the body resumes.
 	bool constructor_ = false;
 	const Type *result_type_ = nullptr; // What the function being lowered says it returns, if it says.
 	std::unordered_map<const Symbol *, uint32_t> locals_;
@@ -206,7 +231,7 @@ class Lowerer {
 	bool builtin_constant(const Symbol *p_symbol, uint32_t p_position, uint32_t *r_reg);
 	// Vectors: a Vector.<T>, or an Array (a vector of untyped elements with rules of its own). The class of
 	// a Vector.<T> is made the first time the type is met; nothing if its elements are of a kind not held.
-	bool is_vector(const Type *p_type) const { return p_type && (p_type->typed_sequence() || (array_ && p_type->symbol == array_)); }
+	bool is_vector(const Type *p_type) const { return p_type && (p_type->vector_or_fixed_array() || (array_ && p_type->symbol == array_)); }
 	std::optional<uint32_t> vector_class(const Type *p_type);
 	// What an untyped value stored where p_type is declared is checked against (FromAny's third operand):
 	// nothing if the type can't be checked here.
@@ -242,6 +267,10 @@ class Lowerer {
 	friend class EngineCalls; // Calls of Godot's methods and functions: lower_engine_calls.h
 	friend class EngineValues; // Godot's methods and functions as values: lower_engine_values.h
 	friend class LibraryValues; // The library's own functions as values: lower_library_values.h
+	friend class Streams;
+	friend class AwaitDispatch;
+	friend class Tasks;
+	friend class Sequences;
 	friend class Statements; // Statements and where control goes: lower_statements.h
 	friend class Operators; // Operators on two values, and `is` and `as`: lower_operators.h
 	friend class Engine; // Godot's members, values and operators: lower_engine.h

@@ -104,6 +104,10 @@ void Printer::type_text(const TypeRef *p_type) {
 			if (p_type->argument) {
 				type_text(p_type->argument);
 			}
+			if (p_type->second_argument) {
+				out_ += ", ";
+				type_text(p_type->second_argument);
+			}
 			out_ += '>';
 			break;
 	}
@@ -151,6 +155,8 @@ void Printer::function(const FunctionDecl *p_function, int p_depth) {
 	}
 	flag(p_function->accessor == FunctionDecl::Getter, "getter");
 	flag(p_function->accessor == FunctionDecl::Setter, "setter");
+	flag(p_function->is_async, "async");
+	flag(p_function->is_generator, "generator");
 	modifiers(p_function->modifiers);
 	at(p_function->offset);
 	metadata(p_function->metadata, p_depth + 1);
@@ -266,6 +272,7 @@ void Printer::print_for_in(const Node *p_node, int p_depth) {
 	const ForIn *loop = static_cast<const ForIn *>(p_node);
 	head("ForIn", p_depth);
 	flag(loop->each, "each");
+	flag(loop->awaited, "await");
 	at(p_node->offset);
 	if (loop->declaration) {
 		variable(loop->declaration, p_depth + 1);

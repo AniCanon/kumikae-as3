@@ -130,7 +130,17 @@ internal class ProjectTemplate(
                 }
                 val wasm = library.resolve("web/libkas3_godot.wasm")
                 if (Platform.WEB in platforms && Files.isRegularFile(wasm)) {
-                    Files.copy(wasm, Files.createDirectories(bin.resolve("web")).resolve(wasm.fileName))
+                    val web = Files.createDirectories(bin.resolve("web"))
+                    Files.copy(wasm, web.resolve(wasm.fileName))
+                    listOf(
+                        "kas3_worker.js",
+                        "kas3_worker_debug_jspi.js",
+                        "kas3_worker_debug_asyncify.js",
+                        "libkas3_godot_debug.wasm",
+                    )
+                        .map(wasm::resolveSibling)
+                        .filter(Files::isRegularFile)
+                        .forEach { Files.copy(it, web.resolve(it.fileName)) }
                 }
                 val ios = library.resolve("ios")
                 if (Files.isDirectory(ios)) {
@@ -309,7 +319,8 @@ script = ExtResource("1")
 }
 """
 
-        private const val WEB_LIBRARY = """web.wasm32 = "res://bin/web/libkas3_godot.wasm""""
+        private const val WEB_LIBRARY = """web.debug.kas3_source_debug.wasm32 = "res://bin/web/libkas3_godot_debug.wasm"
+web.wasm32 = "res://bin/web/libkas3_godot.wasm""""
 
         private const val EXTENSION = """[configuration]
 

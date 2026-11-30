@@ -15,10 +15,11 @@ void Interpreter::at_statement() {
 	}
 	frames_.back().bare_reads = 0;
 	frames_.back().pc--; // The hook sees the statement about to run.
-	const bool carry_on = hook_(*this, hook_data_);
+	const double before = time_limit_ ? host_.clock.elapsed() : 0;
+	const bool carry_on = hook_(*this, hook_data_.get());
 	frames_.back().pc++;
 	if (time_limit_) {
-		entered_ = host_.clock.elapsed(); // A debugger's stop is not the program's time.
+		entered_ += host_.clock.elapsed() - before; // Exclude debugger time, preserving the running script's budget.
 	}
 	if (!carry_on) {
 		stopped_ = true;
@@ -29,6 +30,10 @@ void Interpreter::at_statement() {
 // A run that has gone on too long ends with Flash's error, which nothing catches.
 void Interpreter::look_at_clock() {
 	countdown_ = STATEMENTS_PER_LOOK;
+	if (shutdown_ && shutdown_->load(std::memory_order_relaxed)) {
+		stopped_ = halted_ = true;
+		return;
+	}
 	if (!time_limit_ || failing_ || stopped_ || host_.clock.elapsed() - entered_ <= time_limit_) {
 		return;
 	}

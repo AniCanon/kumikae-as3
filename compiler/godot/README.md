@@ -20,6 +20,7 @@ For how the result looks to someone writing scripts, read
 | `asdoc.py` | Formats reference summaries and links to longer entries for the editor |
 | `naming.py` | Godot's names to AS3's: `get_node` to `getNode` |
 | `godot.as`, `godot_names.txt` | Generated. Never edit them by hand |
+| `worker_api.h` | Audited AS3 and Godot worker method names used by the checker, lowerer and isolated engine host |
 | `runtime_names.py` | Extracts the names used for dynamic signal access and the signal emission method bind from the generated name table |
 | `embed.py` | Puts the two files inside `kas3c` |
 | `fixture_api.json`, `fixture.as`, `test_*.py` | A small API for the tests |

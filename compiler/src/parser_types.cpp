@@ -95,6 +95,9 @@ TypeRef *Parser::parse_type() {
 			advance();
 			type->form = TypeRef::Applied;
 			type->argument = parse_type();
+			if (accept(TokenKind::Comma)) {
+				type->second_argument = parse_type();
+			}
 			expect_type_close();
 		}
 	} else {

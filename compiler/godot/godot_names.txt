@@ -16509,6 +16509,7 @@ Signal.isNull=is_null method 3918633141 bool -
 Signal.numListeners=@numListeners
 Signal.remove=@remove
 Signal.removeAll=@removeAll
+Signal.stream=@stream
 Skeleton2D=Skeleton2D
 Skeleton2D.boneSetupChanged=bone_setup_changed signal
 Skeleton2D.executeModifications=execute_modifications method 1005356550 void float,int

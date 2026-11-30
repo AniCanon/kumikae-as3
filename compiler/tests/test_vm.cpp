@@ -132,6 +132,24 @@ static void test_time_limit() {
 		CHECK_EQ(host.errors, std::string());
 		interpreter.release_object(object);
 	}
+	// A connected debugger can pause for an hour. Running AS3 between its statement visits
+	// still has to hit the normal timeout, even if it visits the hook on every loop iteration.
+	{
+		Stepping host;
+		vm::Interpreter interpreter(module, host);
+		interpreter.set_time_limit(50);
+		CHECK(interpreter.start());
+		vm::Object *object = interpreter.construct(spin);
+		int statements = 0;
+		interpreter.set_statement_hook([](vm::Interpreter &, void *p_count) {
+			return ++*static_cast<int *>(p_count) < 20000;
+		}, &statements);
+		vm::Slot result;
+		CHECK(!interpreter.call_method(object, "forever", nullptr, 0, &result));
+		CHECK(host.errors.find("Error #1502") != std::string::npos);
+		CHECK(statements < 20000);
+		interpreter.release_object(object);
+	}
 	// Whoever keeps native code's time is told of each call from outside that no other is running inside,
 	// however it is made: the start, an object made, a method called. Not of one made inside another.
 	{
@@ -1494,6 +1512,20 @@ static void test_engine_statics() {
 	ir::Module module;
 	CHECK(ir::lower(compilation, &module, ir::LowerMode::Library));
 	CHECK_EQ(compilation.format_diagnostics(false), std::string());
+	// Debug locations of inlined SDK constants belong to the AS3 expression that reads them.
+	const std::string_view pad(source);
+	const size_t first = pad.find("Key.ESCAPE");
+	const size_t last = pad.find(';', first);
+	unsigned constants = 0;
+	for (const auto &fn : module.functions) {
+		if (fn.name != "Pad/numbers") continue;
+		for (const auto &in : fn.code) {
+			if (in.op != ir::Op::ConstI32) continue;
+			CHECK(in.position >= first && in.position < last);
+			++constants;
+		}
+	}
+	CHECK_EQ(constants, 3u);
 	{
 		FakeEngine engine;
 		engine.module = &module;
@@ -2183,6 +2215,32 @@ static void compile(const char *p_source, ir::Module *r_module, const char *p_fi
 	compilation.check();
 	CHECK_EQ(compilation.format_diagnostics(false), std::string());
 	CHECK(ir::lower(compilation, r_module, ir::LowerMode::Library));
+}
+
+// A reload continues the same random stream. Drawing in the original must not advance its successor.
+static void test_random_isolation() {
+	ir::Module module;
+	compile("package { public class Dice { public function roll():Number { return Math.random(); } } }", &module, "Dice.as");
+	Recorder output;
+	vm::Interpreter running(module, output), fresh(module, output);
+	const uint32_t dice = class_named(module, "Dice");
+	vm::Object *first = running.construct(dice);
+	vm::Slot value{}, replay{};
+	CHECK(running.call_method(first, "roll", nullptr, 0, &value));
+	vm::Reload reload(running, fresh);
+	vm::Object *second = fresh.construct(dice);
+	bool same_stream = true;
+	bool in_range = true;
+	for (int i = 0; i < 1000; ++i) {
+		CHECK(running.call_method(first, "roll", nullptr, 0, &value));
+		CHECK(fresh.call_method(second, "roll", nullptr, 0, &replay));
+		same_stream &= value.d == replay.d;
+		in_range &= value.d >= 0 && value.d < 1;
+	}
+	CHECK(same_stream);
+	CHECK(in_range);
+	running.release_object(first);
+	fresh.release_object(second);
 }
 
 // Which classes changed code that runs once (a constructor, the field values it sets, `_ready`, and what
@@ -3069,7 +3127,7 @@ static void test_entries() {
 	const std::optional<uint32_t> found = entries.find_text("k38");
 	CHECK(found && vm::any::to_int_payload(entries.value_at(*found)) == 38);
 	CHECK(!entries.find_text("k3"));
-	vm::Object object;
+	alignas(vm::any::POINTER_ALIGNMENT) vm::Object object;
 	entries.add(vm::any::object(&object), vm::any::null());
 	CHECK(entries.find_object(&object).has_value());
 	CHECK_EQ(entries.take_all().size(), (size_t)28);
@@ -3730,9 +3788,10 @@ static void test_counted_loop_steps() {
 		vm::Slot regs[12]{};
 		regs[0].i = INT32_MAX;
 		regs[1].i = INT32_MIN + 1;
-		CHECK_EQ(step->advance(regs), 5u);
+		uint32_t countdown = 100;
+		CHECK_EQ(step->advance(regs, module, false, countdown), 5u);
 		CHECK_EQ(regs[0].i, INT32_MIN);
-		CHECK_EQ(step->advance(regs), 12u);
+		CHECK_EQ(step->advance(regs, module, false, countdown), 12u);
 	}
 	for (const auto &[pc, reader] : { std::pair<int, int>{ 1, 7 }, { 8, 4 }, { 9, 5 }, { 10, 3 } }) {
 		module.functions[0] = fn;
@@ -4956,6 +5015,7 @@ int main() {
 	test_statement_hook();
 	test_refused_program();
 	test_host_clock();
+	test_random_isolation();
 	test_json_script_object();
 	test_json_out_of_memory();
 	return check::finish();

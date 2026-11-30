@@ -1,3 +1,7 @@
+#include "async_protocol.h"
+#include "async_handlers.h"
+#include "source_function.h"
+#include "task_scheduler.h"
 #include "interpreter_internal.h"
 
 #include <cstdlib>
@@ -15,7 +19,10 @@ using ir::NONE;
 Str *Interpreter::stack_text(const Object *p_error, size_t p_skip) {
 	std::string text = error_heading(p_error);
 	size_t lines = 0;
-	for (size_t i = frames_.size() > p_skip ? frames_.size() - p_skip : 0; i-- > 0 && lines < MAX_TRACE; lines++) {
+	ir::SourceStack stack;
+	for (size_t i = frames_.size() > p_skip ? frames_.size() - p_skip : 0; i-- > 0 && lines < MAX_TRACE;) {
+		if (!stack.shows(module_.functions[frames_[i].function].name)) continue;
+		++lines;
 		text += "\n" + site(frames_[i]);
 	}
 	return new_string(text);
@@ -26,9 +33,12 @@ void Interpreter::traced_frame(const Frame &p_frame, std::string *r_trace, size_
 	if (p_frame.function == module_.library_function) {
 		return; // The library's own frame, which is no place in the program.
 	}
+	const auto previous = std::exchange(r_site->last_frame, p_frame.function);
+	if (*r_lines && previous < module_.functions.size() &&
+			!ir::SourceStack::shows_above(module_.functions[previous].name, module_.functions[p_frame.function].name)) return;
 	if (*r_lines == 0) {
 		const Function &function = module_.functions[p_frame.function];
-		r_site->function = function.name + "()";
+		r_site->function = std::string(ir::source_function(function.name)) + "()";
 		r_site->file = function.file < module_.files.size() ? module_.files[function.file] : "?";
 		r_site->line = (int32_t)line_at((size_t)(&p_frame - frames_.data()));
 	}
@@ -42,7 +52,7 @@ std::string Interpreter::site(const Frame &p_frame) const {
 	const Function &function = module_.functions[p_frame.function];
 	size_t index = (size_t)(&p_frame - frames_.data());
 	std::string file = function.file < module_.files.size() ? module_.files[function.file] : "?";
-	return "\tat " + function.name + "()[" + file + ":" + std::to_string(line_at(index)) + "]";
+	return "\tat " + std::string(ir::source_function(function.name)) + "()[" + file + ":" + std::to_string(line_at(index)) + "]";
 }
 
 // Starts an error on its way out: an object of the class with the message.
@@ -102,6 +112,17 @@ void Interpreter::keep_trace(Kept p_kept) {
 }
 
 void Interpreter::take_trace(uint32_t p_reg) {
+	const Frame &frame = frames_.back();
+	if (heap_.task_failures && ir::async_resume(module_.functions[frame.function].name)) {
+		auto *task = static_cast<Object *>(stack_[frame.base].p);
+		if (auto saved = heap_.task_failures->take_cleanup(task, p_reg)) {
+			trace_ = std::move(saved->origin.trace);
+			trace_lines_ = saved->lines;
+			thrown_at_ = { std::move(saved->origin.function), std::move(saved->origin.file), saved->origin.line, frame.function };
+			frames_.back().traced = true;
+			return;
+		}
+	}
 	for (size_t i = kept_traces_.size(); i-- > 0 && kept_traces_[i].depth == frames_.size();) {
 		if (kept_traces_[i].reg == p_reg) {
 			trace_ = std::move(kept_traces_[i].trace);
@@ -132,14 +153,21 @@ bool Interpreter::catch_error(size_t p_depth) {
 			// Caught: the error goes to the catch's variable, as its kind holds it, and is no longer on
 			// its way out. A finally's catch keeps the trace, this frame's line included, for when it
 			// throws the error again.
-			if (handler.rethrows) {
+			const bool task_failure = ir::task_failure_handler(function, handler);
+			const bool cancelled = task_failure && any::tag(pending_) == AnyTag::Object &&
+					ir::async_protocol::is_cancelled(module_.classes[static_cast<Object *>(any::pointer(pending_))->klass]);
+			if (handler.rethrows || (task_failure && !cancelled)) {
 				std::string trace = trace_;
 				size_t lines = trace_lines_;
 				Site thrown = thrown_at_;
 				if (!frame.traced) {
 					traced_frame(frame, &trace, &lines, &thrown);
 				}
-				keep_trace(Kept{ frames_.size(), handler.reg, std::move(trace), lines, std::move(thrown) });
+				if (handler.rethrows && ir::async_resume(function.name)) {
+					auto *task = static_cast<Object *>(stack_[frame.base].p);
+					heap_.failure_records(host_.output).cleanups[task][handler.reg] = { { std::move(trace), std::move(thrown.function), std::move(thrown.file), thrown.line }, lines };
+				} else if (handler.rethrows) keep_trace(Kept{ frames_.size(), handler.reg, std::move(trace), lines, std::move(thrown) });
+				else task_scheduler().caught_failure = { std::move(trace), std::move(thrown.function), std::move(thrown.file), thrown.line };
 			}
 			frame.traced = false;
 			const Kind kind = function.registers[handler.reg];
@@ -203,6 +231,7 @@ bool Interpreter::take_carried(NativeError *r_error) {
 		r_error->function = std::move(thrown_at_.function);
 		r_error->file = std::move(thrown_at_.file);
 		r_error->line = thrown_at_.line;
+		r_error->last_frame = thrown_at_.last_frame;
 		pending_.bits = 0;
 		failing_ = false;
 		trace_.clear();
@@ -218,6 +247,7 @@ bool Interpreter::take_carried(NativeError *r_error) {
 	r_error->function = std::move(carried_.at.function);
 	r_error->file = std::move(carried_.at.file);
 	r_error->line = carried_.at.line;
+	r_error->last_frame = carried_.at.last_frame;
 	carried_ = Carried();
 	stopped_ = false; // Set so that the instruction beneath would end and raise it: there is none.
 	return true;
@@ -228,7 +258,7 @@ void Interpreter::report_native(NativeError p_error) {
 	failing_ = true;
 	trace_ = std::move(p_error.trace);
 	trace_lines_ = p_error.lines;
-	thrown_at_ = Site{ std::move(p_error.function), std::move(p_error.file), p_error.line };
+	thrown_at_ = Site{ std::move(p_error.function), std::move(p_error.file), p_error.line, p_error.last_frame };
 	report();
 }
 

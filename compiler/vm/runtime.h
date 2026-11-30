@@ -16,13 +16,13 @@ namespace vm {
 
 // One register, field or global. What it holds is known from the IR, not from the slot.
 union Slot {
+	uint64_t bits; // First so Slot{} clears the whole word, including the high half of a pointer.
 	int32_t i;
 	uint32_t u;
 	double d;
 	int64_t l;
 	bool b;
 	void *p;
-	uint64_t bits;
 };
 
 // Everything counted starts with this. Counts are plain: one thread. Every change to a count goes through
@@ -196,9 +196,11 @@ constexpr std::string_view OUT_OF_MEMORY = "Error #1000: The system is out of me
 void fail_allocations(uint32_t p_count);
 bool allocation_fails(); // True, and one fewer to fail, while any are still to fail.
 
-// How many strings and objects are alive, for finding leaks.
+// How many strings and objects are alive on this thread, for finding leaks in its own heaps.
 size_t live_strings();
 size_t live_objects();
+void leave_heap(size_t p_objects, size_t p_strings);
+void enter_heap(size_t p_objects, size_t p_strings);
 
 Str *new_string(std::string_view p_text); // One reference, the caller's. Null if out of memory.
 // The two, one after the other, made at once: nothing else is allocated. Two halves of a character that
@@ -219,6 +221,9 @@ void free_string(Str *p_string);
 // One reference; fields zeroed. Null if out of memory. It is put on the list (the collector's list_for() its
 // class), or on none if that is null: the list is never left out by mistake.
 Object *new_object(uint32_t p_class, size_t p_fields, Object *p_list);
+// An empty, unlinked block can be kept by a heap. Starting its next lifetime resets the entire header.
+void retire_object(Object *p_object);
+Object *reuse_object(void *p_memory, uint32_t p_class, Object *p_list);
 void free_object(Object *p_object); // The fields must have been released. It leaves the list it is on.
 // One reference; `p_length` elements, all zero; p_bare is what its class says its places hold whole
 // (Vector::bare), p_narrow whether they are four bytes each (Vector::narrow). Null if out of memory.

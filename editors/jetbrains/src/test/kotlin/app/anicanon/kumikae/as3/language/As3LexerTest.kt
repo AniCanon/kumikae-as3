@@ -84,6 +84,7 @@ class As3LexerTest {
                 "function f():void {} /re/",
                 "function f():* {} /re/",
                 "function f():Vector.<int> {} /re/",
+                "public async function f():int {} /re/",
                 "case 1: {} /re/",
                 "{ {} /re/ }",
                 "else {} /re/",
@@ -105,6 +106,24 @@ class As3LexerTest {
             val found = tokens(source)
             assertEquals(listOf("AS3_SYMBOL:/", "AS3_WORD:2"), found.dropWhile { it != "AS3_SYMBOL:/" }.take(2), source)
             assertEquals(false, found.any { it.startsWith("AS3_REGEX") }, source)
+        }
+    }
+
+    @Test fun `await and yield permit regex operands only in their function`() {
+        for (source in listOf(
+            "async function read():void { await /[)]/; }",
+            "function values():Sequence.<RegExp> { yield /[)]/; }",
+            "async function values():Stream.<RegExp> { yield /[)]/; }",
+        )) {
+            assertEquals(true, "AS3_REGEX:/[)]/" in tokens(source), source)
+        }
+        for (source in listOf(
+            "function read(await:int):int { return await / 2; }",
+            "async function read():void { function inner(await:int):int { return await / 2; } }",
+            "function values(yield:int):Vector.<Sequence.<int>> { trace(yield / 2); }",
+            "async function read():void { trace(packet.await / 2); }",
+        )) {
+            assertEquals(false, tokens(source).any { it.startsWith("AS3_REGEX:") }, source)
         }
     }
 

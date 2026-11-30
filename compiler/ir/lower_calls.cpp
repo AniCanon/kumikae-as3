@@ -5,6 +5,7 @@
 #include "lower_engine_calls.h"
 #include "lower_expressions.h"
 #include "lower_functions.h"
+#include "lower_tasks.h"
 #include "lower_library.h"
 #include "lower_members.h"
 #include "lower_vectors.h"
@@ -55,7 +56,10 @@ Expr *Lowerer::writer(const List<Expr *> &p_expressions, uint32_t p_from, uint32
 uint32_t Calls::call_result(Symbol *p_function, uint32_t p_position, Kind *r_kind) {
 	// A function with no return type written gives `*`; `:void` is written, and gives nothing.
 	Kind kind = Kind::Any;
-	const Type *const type = p_function->type ? l_.compilation_.type_of(p_function->type) : nullptr;
+	const Type *type = p_function->type ? l_.compilation_.type_of(p_function->type) : nullptr;
+	if (p_function->node && p_function->node->kind == NodeKind::FunctionDecl && static_cast<FunctionDecl *>(p_function->node)->is_async) {
+		type = l_.compilation_.function_result(static_cast<FunctionDecl *>(p_function->node));
+	}
 	if (type && !l_.kind_of(type, &kind)) {
 		l_.refuse(p_position, "a call to a function that returns '" + l_.compilation_.type_name(type) + "'");
 	}
@@ -248,7 +252,7 @@ uint32_t Calls::trace_call(Call *p_call) {
 }
 
 // A function or method of the program itself.
-uint32_t Calls::script_call(Call *p_call, Symbol *p_symbol, uint32_t p_function) {
+uint32_t Calls::script_call(Call *p_call, Symbol *p_symbol, uint32_t p_function, const Type *p_immediate, Op p_dispatch) {
 	Expr *callee = p_call->callee;
 	uint32_t position = p_call->offset;
 	FunctionDecl *decl = static_cast<FunctionDecl *>(p_symbol->node);
@@ -256,7 +260,8 @@ uint32_t Calls::script_call(Call *p_call, Symbol *p_symbol, uint32_t p_function)
 	bool direct = true;
 	bool on_another = false; // Called on something other than `this`: it may be missing.
 	if (p_symbol->kind == SymbolKind::Method && !p_symbol->is_static()) {
-		direct = (p_symbol->modifiers & Modifiers::Private) != 0;
+		// Direct awaits select their own function or interface-table entry.
+		direct = p_immediate || (p_symbol->modifiers & Modifiers::Private);
 		if (callee->kind == NodeKind::Member) {
 			Expr *object = static_cast<Member *>(callee)->object;
 			on_another = object->kind != NodeKind::ThisExpr && object->kind != NodeKind::SuperExpr;
@@ -278,9 +283,11 @@ uint32_t Calls::script_call(Call *p_call, Symbol *p_symbol, uint32_t p_function)
 		l_.emit(Op::NullCheck, position, list[0]); // After the arguments.
 	}
 	Kind kind = Kind::Void;
-	uint32_t out = call_result(p_symbol, position, &kind);
+	uint32_t out;
+	if (p_immediate && l_.kind_of(p_immediate, &kind)) out = l_.reg(kind);
+	else out = call_result(p_symbol, position, &kind);
 	if (direct) {
-		l_.emit(Op::Call, position, out, p_function, l_.arguments(std::move(list)));
+		l_.emit(p_dispatch, position, out, p_function, l_.arguments(std::move(list)));
 	} else {
 		const uint32_t at = l_.emit(Op::CallVirtual, position, out, l_.slots_[decl], l_.arguments(std::move(list)));
 		uint32_t declared = NONE;
@@ -293,6 +300,37 @@ uint32_t Calls::script_call(Call *p_call, Symbol *p_symbol, uint32_t p_function)
 
 uint32_t Calls::call(Call *p_call, Kind p_want) {
 	Expr *callee = p_call->callee;
+	if (const auto task = Tasks(l_).call(p_call)) {
+		return *task;
+	}
+	if (callee->kind == NodeKind::Member) {
+		auto *member = static_cast<Member *>(callee);
+		const Symbol *owner = l_.callee_symbol(member->object);
+		const Symbol *method = member->resolved();
+		if (method && method->owner && method->owner->unit->is_builtin && method->owner->name == "AtomicInt") {
+			return atomic_method(p_call, member);
+		}
+		if ((member->name == "each" || member->name == "eachAsync") && owner && owner->unit && owner->unit->is_builtin && owner->name == "Parallel") {
+			const uint32_t count = l_.settled(l_.expression(p_call->arguments[0], Kind::I32), Lowerer::writer(p_call->arguments, 1), p_call->offset);
+			const uint32_t body = l_.expression(p_call->arguments[1], Kind::Obj);
+			if (member->name == "eachAsync") {
+				const auto task = l_.reg(Kind::Obj);
+				l_.emit(Op::New, p_call->offset, task, Tasks(l_).base(p_call->type));
+				l_.emit(Op::ParallelEachAsync, p_call->offset, task, count, body);
+				return task;
+			}
+			l_.emit(Op::ParallelEach, p_call->offset, count, body);
+			return 0;
+		}
+		if (member->name == "run" && owner && owner->unit && owner->unit->is_builtin &&
+				owner->name == "Task" && p_call->type->kind == Type::Task) {
+			return run_job(p_call);
+		}
+		if (member->object && member->object->type && member->object->type->kind == Type::Worker &&
+				member->resolved() && member->resolved()->owner == l_.compilation_.worker_class()) {
+			return worker_method(p_call, member);
+		}
+	}
 	if (callee->kind == NodeKind::SuperExpr) {
 		return super_call(p_call);
 	}
@@ -354,12 +392,16 @@ uint32_t Calls::symbol_call(Call *p_call, Symbol *p_symbol, Kind p_want) {
 	if (const std::optional<uint32_t> library = l_.library_call(p_call, p_symbol)) {
 		return *library;
 	}
-	if (p_symbol->name == "getStackTrace" && p_symbol->owner == l_.error_ && callee->kind == NodeKind::Member && p_call->arguments.count == 0) {
+	if (p_symbol->name == "getStackTrace" && (p_symbol->owner == l_.error_ || p_symbol->owner == l_.compilation_.builtin("Cancelled")) && callee->kind == NodeKind::Member && p_call->arguments.count == 0) {
 		// An Error's stack trace, taken when it was made.
 		const uint32_t object = l_.receiver(static_cast<Member *>(callee)->object);
 		l_.emit(Op::NullCheck, position, object);
 		uint32_t out = l_.reg(Kind::Str);
-		l_.emit(Op::GetField, position, out, object, ERROR_STACK);
+		if (l_.has_async_functions_ || p_symbol->owner != l_.error_) {
+			l_.emit(Op::CaughtStack, position, out, object);
+		} else {
+			l_.emit(Op::GetField, position, out, object, ERROR_STACK);
+		}
 		return out;
 	}
 	if (const std::optional<uint32_t> through = Members(l_).interface_call(p_call, p_symbol)) {

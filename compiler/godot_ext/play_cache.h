@@ -180,10 +180,7 @@ inline std::string build_script(const Build &p_build) {
 	return script;
 }
 
-// What the project's setting is where the project does not set it. On, where Play's build has been built
-// and run (macOS): native code stops a call that runs too long as the interpreter does, and an edit made
-// while a game runs as native code moves the game onto the interpreter with every object updated in place
-// as the interpreter's own are. Off on a system where the build is written and has never been run.
+// Desktop Play is enabled by default on macOS. Linux projects can opt in to the same build path.
 #if defined(__APPLE__)
 inline constexpr bool BY_DEFAULT = true;
 #else

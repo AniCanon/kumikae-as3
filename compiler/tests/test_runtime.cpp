@@ -223,10 +223,6 @@ static void test_math() {
 	CHECK(std::isnan(math_pow(1, inf)) && std::isnan(math_pow(-1, -inf)) && std::isnan(math_pow(1, NAN)));
 	CHECK_EQ(math_pow(NAN, 0), 1.0);
 	CHECK_EQ(math_pow(2, 10), 1024.0);
-	for (int i = 0; i < 1000; i++) {
-		const double value = math_random();
-		CHECK(value >= 0 && value < 1);
-	}
 }
 
 // A vector's memory: its length, its room, and that it is counted among the objects alive.

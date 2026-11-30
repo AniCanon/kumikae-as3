@@ -1,6 +1,8 @@
 #include "reload.h"
 
 #include "any.h"
+#include "atomic_cell.h"
+#include "async_protocol.h"
 #include "held.h"
 #include "table.h"
 
@@ -13,7 +15,9 @@ namespace vm {
 
 using ir::Kind;
 
-Reload::Reload(Interpreter &p_from, Interpreter &p_to) :
+Reload::Reload(Interpreter &p_from, Interpreter &p_to) : Reload(p_from, p_to, true) {}
+
+Reload::Reload(Interpreter &p_from, Interpreter &p_to, bool p_program) :
 		from_(p_from), to_(p_to) {
 	const ir::Module &fresh = to_.module_;
 	for (size_t i = 0; i < fresh.classes.size(); i++) {
@@ -30,8 +34,10 @@ Reload::Reload(Interpreter &p_from, Interpreter &p_to) :
 			ambiguous_functions_.insert(prior.name);
 		}
 	}
+	if (!p_program) return; // A packet carries values into a running program.
 	// The new program does not start over: what ran at the start of the old one has run.
 	to_.started_ = from_.started_;
+	to_.random_state_ = from_.random_state_;
 	if (from_.constructions_) {
 		to_.remember_constructions(); // Before anything is made there.
 	}
@@ -143,10 +149,11 @@ std::optional<uint32_t> Reload::callback_target(Object *p_old) const {
 		return std::nullopt;
 	}
 	const ir::Function &before = from_.module_.functions[old];
-	if (ambiguous_functions_.count(before.name)) {
+	if (&from_.worker_module() != &to_.worker_module() && ambiguous_functions_.count(before.name)) {
 		// Sibling anonymous expressions share their printed name. A source position alone can
 		// identify a different sibling after insertion. Require a matching body.
-		target = matching_closure(before);
+		if (old >= from_.worker_module().functions.size()) return std::nullopt;
+		target = matching_closure(from_.worker_module().functions[old]);
 		if (target == ir::NONE) {
 			return std::nullopt;
 		}
@@ -183,22 +190,23 @@ std::optional<uint32_t> Reload::callback_target(Object *p_old) const {
 }
 
 uint32_t Reload::matching_closure(const ir::Function &p_before) const {
-	if (p_before.file >= from_.module_.files.size() || p_before.code.empty() || p_before.code.front().op == ir::Op::Native) {
+	const auto &before = from_.worker_module(), &after = to_.worker_module();
+	if (p_before.file >= before.files.size() || p_before.code.empty() || p_before.code.front().op == ir::Op::Native) {
 		return ir::NONE;
 	}
-	const std::string body = ir::print(from_.module_, p_before);
-	const std::string &file = from_.module_.files[p_before.file];
+	const std::string body = ir::print(before, p_before);
+	const std::string &file = before.files[p_before.file];
 	uint32_t target = ir::NONE;
 	size_t matches = 0, old_matches = 0;
-	for (const ir::Function &prior : from_.module_.functions) {
-		if (prior.name == p_before.name && prior.file == p_before.file && ir::print(from_.module_, prior) == body) {
+	for (const ir::Function &prior : before.functions) {
+		if (prior.name == p_before.name && prior.file == p_before.file && ir::print(before, prior) == body) {
 			++old_matches;
 		}
 	}
-	for (uint32_t i = 0; i < to_.module_.functions.size(); ++i) {
-		const ir::Function &candidate = to_.module_.functions[i];
-		if (candidate.name == p_before.name && candidate.file < to_.module_.files.size() &&
-				to_.module_.files[candidate.file] == file && ir::print(to_.module_, candidate) == body) {
+	for (uint32_t i = 0; i < after.functions.size(); ++i) {
+		const ir::Function &candidate = after.functions[i];
+		if (candidate.name == p_before.name && candidate.file < after.files.size() &&
+				after.files[candidate.file] == file && ir::print(after, candidate) == body) {
 			++matches;
 			target = i;
 		}
@@ -239,11 +247,21 @@ Object *Reload::object(Object *p_old) {
 		retain(fresh);
 		return fresh;
 	}
-	const auto named = classes_.find(old_class.name);
+	auto named = classes_.find(old_class.name);
+	const bool changed_task = named == classes_.end() && old_class.name.compare(0, 6, "$task:") == 0 && old_class.base != ir::NONE;
+	const bool changed_iterator = named == classes_.end() && old_class.base != ir::NONE &&
+			(old_class.name.find("$sequence:") == 0 || old_class.name.find("$stream:") == 0);
+	if (changed_task || changed_iterator) named = classes_.find(from_.module_.classes[old_class.base].name);
 	if (named == classes_.end()) {
-		return lost(p_old->klass);
+		return lost(changed_task || changed_iterator ? old_class.base : p_old->klass);
 	}
 	const ir::Class &new_class = to_.module_.classes[named->second];
+	if (p_old->klass == from_.heap_.atomic_class) {
+		if (named->second != to_.heap_.atomic_class) return lost(p_old->klass);
+		auto *fresh = new_atomic(named->second, *atomic_cell(p_old));
+		if (fresh) { moved_.emplace(p_old, fresh); retain(fresh); }
+		return fresh;
+	}
 	if (old_class.table || new_class.table) {
 		// An Object or a Dictionary: each key and value carried as an untyped field is.
 		Object *table = old_class.table == new_class.table ? new_table(named->second, to_.heap_.list_for(named->second)) : nullptr;
@@ -281,7 +299,22 @@ Object *Reload::object(Object *p_old) {
 	// Before its fields: an object it refers to may refer back.
 	moved_.emplace(p_old, fresh);
 	retain(fresh);
+	if (changed_iterator) {
+		// Its nominal advance/close methods describe an exhausted iterator. The old producer can no
+		// longer execute; an outstanding asynchronous pull is independently migrated as Cancelled.
+		changed_tasks_.push_back(old_class.name.substr(old_class.name.find(':') + 1,
+				old_class.name.rfind('#') - old_class.name.find(':') - 1));
+		return fresh;
+	}
 	carry_fields(p_old, fresh);
+	if (changed_task && own_field(fresh, ir::async_protocol::STATUS).i == ir::async_protocol::PENDING) {
+		own_field(fresh, ir::async_protocol::STATUS).i = ir::async_protocol::FAILED;
+		to_.set_field(fresh, ir::async_protocol::ERROR, to_.cancelled_value());
+		if (new_class.fields.size() > ir::async_protocol::COMPLETION_ORDER) {
+			own_field(fresh, ir::async_protocol::COMPLETION_ORDER).bits = next_completion_order();
+		}
+		changed_tasks_.push_back(old_class.name.substr(6, old_class.name.rfind('#') - 6));
+	}
 	if (callback) {
 		own_field(fresh, ir::FUNCTION_INDEX).i = static_cast<int32_t>(*callback);
 	}
@@ -358,16 +391,23 @@ void Reload::globals(const std::vector<std::string> &p_changed) {
 	for (size_t i = 0; i < fresh.globals.size() && i < to_.globals_.size(); i++) {
 		const auto found = held.find(fresh.globals[i].name);
 		if (found != held.end() && old.globals[found->second].kind == fresh.globals[i].kind) {
-			to_.drop(fresh.globals[i].kind, to_.globals_[i]);
-			to_.globals_[i] = carry_into(fresh.globals[i].kind, fresh.globals[i].klass, fresh.globals[i].engine_type, global_of(from_, found->second));
+			Slot &target = to_.native_ ? *to_.native_->global(static_cast<uint32_t>(i)) : to_.globals_[i];
+			to_.drop(fresh.globals[i].kind, target);
+			target = carry_into(fresh.globals[i].kind, fresh.globals[i].klass, fresh.globals[i].engine_type, global_of(from_, found->second));
 		}
 	}
 	for (size_t i = 0; i < old.classes.size() && i < from_.class_used_.size(); i++) {
 		const auto named = classes_.find(old.classes[i].name);
 		if (named != classes_.end() && named->second < to_.class_used_.size()) {
 			to_.class_used_[named->second] = used_in(from_, i);
+			if (to_.native_ && to_.class_used_[named->second]) to_.native_->mark_statics_given(named->second);
 		}
 	}
+	if (!missing_.empty()) return;
+	update_constants(p_changed);
+}
+
+void Reload::update_constants(const std::vector<std::string> &p_changed) {
 	changed_statics_ = p_changed;
 	for (const std::string &name : p_changed) {
 		constants_again(name);
@@ -452,76 +492,9 @@ std::vector<uint8_t> Reload::reached(const Interpreter &p_program, const std::ve
 	return classes;
 }
 
-namespace {
-
-bool library_container(const ir::Class &p_class) {
-	return (p_class.element != Kind::Void || p_class.table) && p_class.fields.empty() && p_class.methods.empty() &&
-			p_class.base == ir::NONE && p_class.constructor == ir::NONE;
-}
-
-uint32_t keep_engine_type(const ir::EngineName &p_type, ir::Module &p_new) {
-	for (uint32_t i = 0; i < p_new.engine_names.size(); ++i) {
-		if (p_new.engine_names[i].key == p_type.key) {
-			return i;
-		}
-	}
-	p_new.engine_names.push_back(p_type);
-	return static_cast<uint32_t>(p_new.engine_names.size() - 1);
-}
-
-} // namespace
-
-bool Reload::keep_containers(const ir::Module &p_old, const std::vector<uint8_t> &p_live, ir::Module *r_new) {
-	std::unordered_map<std::string, uint32_t> named;
-	for (uint32_t i = 0; i < r_new->classes.size(); ++i) {
-		named.emplace(r_new->classes[i].name, i);
-	}
-	std::vector<uint8_t> needed(p_old.classes.size());
-	std::vector<uint32_t> pending;
-	for (uint32_t i = 0; i < p_live.size() && i < needed.size(); ++i) {
-		// An empty nested collection still checks the type of a future write.
-		uint32_t id = i;
-		while (p_live[i] && id < needed.size() && !needed[id] && library_container(p_old.classes[id])) {
-			needed[id] = 1;
-			pending.push_back(id);
-			const ir::Class &klass = p_old.classes[id];
-			id = klass.element == Kind::Obj ? klass.element_check : ir::NONE;
-		}
-	}
-	const size_t initial = named.size();
-	size_t previous;
-	do {
-		previous = named.size();
-		for (uint32_t id : pending) {
-			const ir::Class &klass = p_old.classes[id];
-			if (named.count(klass.name)) {
-				continue;
-			}
-			uint32_t check = klass.element_check;
-			if (klass.element == Kind::Obj && check != ir::NONE) {
-				const auto target = named.find(p_old.classes[check].name);
-				if (target == named.end()) {
-					continue; // A missing script class cannot be recreated. A nested container may be added this round.
-				}
-				check = target->second;
-			} else if (ir::is_engine(klass.element) && check != ir::NONE) {
-				check = keep_engine_type(p_old.engine_names[check], *r_new);
-			}
-			const uint32_t index = static_cast<uint32_t>(r_new->classes.size());
-			named.emplace(klass.name, index);
-			r_new->classes.push_back(klass);
-			r_new->classes.back().element_check = check;
-			uint32_t *known = klass.array ? &r_new->array_class : klass.dictionary ? &r_new->dictionary_class
-					: klass.table ? &r_new->object_class : nullptr;
-			if (known && *known == ir::NONE) {
-				*known = index;
-			}
-		}
-	} while (named.size() != previous);
-	return named.size() != initial;
-}
-
 uint32_t Reload::function(uint32_t p_old) const {
+	// Installing generated code for the very same immutable program also preserves anonymous sibling indices.
+	if (&from_.worker_module() == &to_.worker_module() && p_old < to_.worker_module().functions.size()) return p_old;
 	if (p_old >= from_.module_.functions.size()) {
 		return ir::NONE;
 	}

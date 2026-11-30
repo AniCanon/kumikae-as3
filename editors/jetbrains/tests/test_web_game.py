@@ -4,6 +4,8 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+import threading
+from urllib.request import urlopen
 import unittest
 from unittest.mock import patch
 
@@ -50,6 +52,27 @@ class WebGameTest(unittest.TestCase):
                 products = web_game.game_export.export(project, root, str(godot), root / "kit", [job])
             self.assertTrue(Path(products[0]).is_file())
             self.assertEqual(3, len((root / "calls").read_text().splitlines()))
+
+    def test_isolation_setting_applies_to_html_and_worker_assets(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            for name in ("index.html", "worker.js", "worker.wasm"):
+                (root / name).write_bytes(b"preview")
+            for isolated in (False, True):
+                with web_game.server_for(root / "index.html", isolated=isolated) as server:
+                    thread = threading.Thread(target=server.serve_forever)
+                    thread.start()
+                    try:
+                        for name in ("index.html", "worker.js", "worker.wasm"):
+                            with urlopen(f"http://127.0.0.1:{server.server_port}/{name}") as reply:
+                                self.assertEqual(reply.read(), b"preview")
+                                self.assertEqual(reply.headers.get("Cross-Origin-Opener-Policy"),
+                                                 "same-origin" if isolated else None)
+                                self.assertEqual(reply.headers.get("Cross-Origin-Embedder-Policy"),
+                                                 "require-corp" if isolated else None)
+                    finally:
+                        server.shutdown()
+                        thread.join()
 
     def test_preview_handler_ignores_non_integer_log_codes(self):
         handler = object.__new__(web_game.PreviewHandler)

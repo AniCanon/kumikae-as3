@@ -12,8 +12,20 @@
 namespace kas3 {
 namespace vm {
 
+class Interpreter;
+class WorkPool;
+
 struct EngineSource {
 	virtual ~EngineSource() {}
+	// Settle this task on the interpreter's thread when the signal emits. The host drops the
+	// connection on cancellation or disconnect, before it can call back into a destroyed interpreter.
+	[[nodiscard]] virtual bool await_signal(Interpreter &, Object *, void *) { return false; }
+	// Register the frame itself. Deliver into its typed field on the interpreter's thread.
+	[[nodiscard]] virtual bool await_frame_signal(Interpreter &, Object *, void *, uint32_t) { return false; }
+	virtual void drop_signal_wait(Object *) {}
+	[[nodiscard]] virtual bool stream_signal(Interpreter &, Object *, void *, int32_t) { return false; }
+	virtual void drop_signal_stream(Object *) {}
+	virtual void move_signal_wait(Object *, Interpreter &, Object *) {}
 	// A new value of one of Godot's value types, or (with no arguments) a new object of one of its classes.
 	[[nodiscard]] virtual void *construct(std::string_view p_type, const Argument *p_arguments, size_t p_count, std::string *r_error) = 0;
 	// `new` of a script class that extends one of Godot's classes: a new object of that Godot class, with the
@@ -45,6 +57,7 @@ struct EngineSource {
 	// Callable of that object and method (Godot's name for it), which holds no reference to the object and
 	// stops being valid when the object is freed.
 	[[nodiscard]] virtual void *bind_method(void *p_receiver, std::string_view p_method, std::string *r_error) = 0;
+	virtual WorkPool *work_pool() { return nullptr; }
 };
 
 } // namespace vm

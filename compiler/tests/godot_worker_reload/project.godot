@@ -1,0 +1,7 @@
+config_version=5
+[application]
+config/name="AS3 worker reload fixture"
+config/features=PackedStringArray("4.7")
+run/main_scene="res://worker_reload.tscn"
+[rendering]
+renderer/rendering_method="gl_compatibility"

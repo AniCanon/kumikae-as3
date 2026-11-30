@@ -15,8 +15,9 @@ scripts compile to native code through C++.
 
 > **Status: alpha.** Scripts run in Godot 4.7 on macOS and in the iOS Simulator, with hot reload and editor
 > support in Rider and VS Code. Native code is level with or ahead of Godot C# on the project's ten macOS frame
-> benchmarks, and Godot builds it when you press Play on macOS or export for iOS and Android. Android ARM64 also
-> runs on an emulator through Rider. There is no debugger yet. Windows and Linux are untested. See the
+> benchmarks, and Godot builds it when you press Play on macOS or export for iOS and Android. Signed Android builds run on ARM64 hardware and the emulator.
+> Godot’s desktop debugger follows AS3 across `await` and `yield`. Godot and Rider can also step through a Web worker while the game keeps running.
+> Headless Godot on ARM64 Linux can build native scripts and replace them while the game runs. Windows and Linux Godot exports are pending. See the
 > [roadmap](docs/roadmap.md).
 
 ## What a script looks like
@@ -70,6 +71,7 @@ package game {
 |---|---|
 | **The whole Godot API, typed** | All 1,036 Godot classes are available under AS3 names and checked at compile time, including arithmetic on `Vector2` and the other math types. |
 | **The AS3 language** | Classes, interfaces, closures, `Array`, `Vector.<T>`, `Dictionary`, `try`/`catch`, `RegExp`, `Date`, `JSON`, and AS3's runtime errors with stack traces. |
+| **Async and background work** | Await signals and iterate typed streams in AS3. Run CPU work on desktop, mobile and Web using one-off jobs or a persistent worker with a typed `onMessage` handler. [Async syntax](docs/language.md#async-functions-and-streams) · [Workers and parallel loops](docs/standard-library.md#concurrency). |
 | **Hot reload** | Save a script while the game runs and the game takes the new code and keeps its state. On desktop and in the iOS Simulator. [How it works](docs/hot-reload.md). |
 | **Native speed** | The same scripts compile to native code, level with or ahead of Godot C# on the ten macOS frame benchmarks. [The numbers and the techniques](docs/performance.md). |
 | **Editor support** | Syntax highlighting and completion in [Godot's Script editor](docs/godot.md#edit-scripts-in-godot). [Rider](editors/jetbrains/README.md) and [VS Code](editors/vscode/README.md) also use the language server for live errors, navigation and hover. Rider adds run configurations, scene editors, device panels and a test runner. |
@@ -116,11 +118,12 @@ difference is a failing test. Read more in [How it works](docs/how-it-works.md).
 | Interpreter in Godot: the AS3 language, `[Export]`, `[Signal]`, hot reload | Built |
 | Native code through C++ | Built; level with or ahead of C# on the frame benchmarks |
 | Native code when you press Play | Built; on by default on macOS |
-| iOS | Native AS3 runs in the Simulator. ARM64 device builds link successfully. [iOS export and signing](docs/godot.md#ios) |
-| Rider plugin and VS Code client | Built; no debugger yet |
-| Debugger | Planned |
-| Android ARM64 | Interpreter runs on an emulator through Rider |
-| Windows, Linux | Planned |
+| iOS | Native AS3 runs in the Simulator and on a physical iPhone. [iOS export and signing](docs/godot.md#ios) |
+| Rider plugin and VS Code client | Syntax highlighting and completion |
+| Debugger | Desktop AS3 breakpoints and stepping across `await` and `yield`. Mobile debug exports support source inspection and stepping. Web exports support per-worker breakpoints, stepping and locals in Godot and Rider. [Desktop setup](docs/godot.md#debug-as3-on-desktop) · [Web setup](docs/godot.md#debug-web-workers) |
+| Android ARM64 | Debug and native release games run on an ARM64 emulator |
+| ARM64 Linux | Native Play and worker debugging verified in headless Godot 4.7.2. [Build and test details](compiler/tests/README.md#tests-inside-godot) |
+| Windows | Planned |
 | Consoles | Planned, in a separate repository |
 
 The [roadmap](docs/roadmap.md) has the detail and the known limits.

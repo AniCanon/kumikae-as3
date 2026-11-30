@@ -63,9 +63,6 @@ double math_unary(ir::MathFunction p_function, double p_value);
 double math_min(double p_a, double p_b);
 double math_max(double p_a, double p_b);
 double math_pow(double p_base, double p_power);
-// At least 0 and below 1. The interpreter's own generator: the same on every platform, seeded once from
-// the clock.
-double math_random();
 
 } // namespace vm
 } // namespace kas3

@@ -28,7 +28,54 @@ Read the table with these limits in mind:
   several of the differences. Treat anything between 0.9x and 1.1x as level.
 - **Medians hide C#'s collector.** On `alloc`, C#'s slowest frame in a hundred takes 588 µs, more than five
   times its median. Native AS3's takes 131 µs.
-- **Only macOS on Apple silicon has been measured.**
+- **These ten frame benchmarks have been measured on macOS on Apple silicon.**
+
+### Async and worker performance
+
+The paired concurrency suite measures frame time with 50,000 waiting tasks, ready awaits, signal
+delivery, streams, job dispatch, vector transfer and indexed parallel loops. It validates the result of every timed iteration. Measurements distinguish the
+interpreted and generated AS3 callers, compare both with C# in the same release export, and
+report the process memory used by 50,000 waiting listeners. The Web frame benchmark measures
+the longest gap between game frames while a dedicated worker generates terrain. [Measurements and commands](../compiler/tests/bench/concurrency/README.md).
+
+Directly awaiting an AS3 call lets the callee start in ordinary registers. If it returns immediately,
+the caller can take its result without constructing a child Task. This works with default
+arguments and across many `try`/`finally` blocks. A pending operation, an active child that needs
+cancellation, or a Godot callback that could free the owner can require a frame. Once the program
+stores or passes a Task, its identity and result remain observable. The compiler retains just the
+registers needed at a suspension point. [IR lowering](../compiler/ir/README.md).
+[Kotlin coroutine calling convention](https://kotlinlang.org/spec/asynchronous-programming-with-coroutines.html#continuation-passing-style).
+
+A directly awaited interface or base-class method uses the receiver’s actual override. If every
+possible receiver calls the same body, the compiler can call that body directly. The analysis
+includes classes Godot could instantiate from a scene, and reload rebuilds the dispatch tables.
+[Dean, Grove and Chambers, *Optimization of Object-Oriented Programs Using Static Class Hierarchy Analysis*](https://dada.cs.washington.edu/research/tr/1994/12/UW-CSE-94-12-01.pdf).
+
+A persistent worker owns its handler whether it executes native instructions or AS3 bytecode.
+Messages cross heaps as snapshots, preserving aliases within a message. This keeps isolation
+independent of the compiler’s choice of executor. Kilim studies a related ownership discipline for
+messages between actors. [Srinivasan and Mycroft, *Kilim: Isolation-Typed Actors for Java*](https://www.cl.cam.ac.uk/~am21/papers/ecoop08.pdf).
+
+On the Web, a cross-origin-isolated page can share the four bytes of an `AtomicInt` between
+workers and still keep their Wasm heaps private. A synchronous `Parallel.each` must finish
+its writes before the next AS3 statement runs. Browser windows cannot block in an atomic wait,
+so the independent-worker export runs this loop locally. Use `Task.run` and `await Task.all(...)`
+when the next step can wait for worker replies. [ECMAScript atomics](https://tc39.es/ecma262/multipage/structured-data.html#sec-atomics-object).
+[Emscripten on browser main-thread blocking](https://emscripten.org/docs/porting/pthreads.html#blocking-on-the-main-browser-thread).
+
+### Worker timing on iPhone
+
+A signed Godot 4.7.2 release on an iPhone 17 Pro Max measured **4.176 ms** per batch of 128 typed
+messages (range 1.970–4.720 ms). The same fixture in native Godot Play on an Apple M5 Pro measured
+**2.279 ms** (2.229–2.546 ms). Both used the mixer in
+[`WorkerMailbox.as`](../compiler/tests/bench/WorkerMailbox.as). A batch created a worker, sent all 128
+messages, and drained its replies in order. Each message ran 8,192 rounds of integer arithmetic.
+Every batch returned the same checksum of 3,758,542,861.
+
+Each median comes from the first seven timed batches after three warmups in one app launch.
+Godot's clock measured the entire AS3 batch inside the running game. This experiment covers a
+short burst of native worker computation and delivery. Sustained frame times, power use, and
+comparison with mobile C# still need measurements.
 
 ### Measure it yourself
 
@@ -55,8 +102,7 @@ files a static host could serve with that encoding. One MiB is 1,048,576 bytes.
 | Precompiled scripts, stock engine | 48.60 | 12.82 | 9.31 |
 | Precompiled scripts, custom 2D engine | 34.98 | 10.23 | 7.68 |
 
-The stock engine's `index.side.wasm` accounts for 42.04 MiB raw. Moving compilation to export time
-reduces the AS3 extension from 5,297,837 to 643,002 bytes and adds 34,348 bytes to the game pack.
+In that comparison, the stock engine's `index.side.wasm` accounted for 42.04 MiB raw. Moving compilation to export time reduced the AS3 extension from 5,297,837 to 643,002 bytes and added 34,348 bytes to the game pack. With the concurrency runtime, the independent-memory AS3 extension measured 865,294 bytes after `wasm-opt -Oz` and 273,945 bytes with Brotli quality 11. Games that use workers also ship the matching worker JavaScript, which measured 565,310 bytes raw and 196,171 bytes with Brotli quality 11.
 The custom 2D template reduces the engine module to 29.90 MiB raw. See the
 [Web export instructions](godot.md#web-webassembly) for the features that template disables.
 

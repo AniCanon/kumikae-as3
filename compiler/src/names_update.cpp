@@ -5,6 +5,7 @@
 #include "incremental.h"
 
 #include "ast_walk.h"
+#include "worker_effects.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -432,6 +433,7 @@ void Compilation::check_bodies(Unit &p_unit) {
 	if (!p_unit.unchecked) {
 		return;
 	}
+	forget_worker_effects(p_unit, false);
 	if (p_unit.bodies_only) {
 		// Back to where its signatures left it.
 		p_unit.bodies_only = false;
@@ -482,6 +484,7 @@ void Compilation::moved(Unit &p_unit, std::vector<Dependency> &r_changed) {
 Compilation::Counts Compilation::counts() const {
 	Counts counts = tracking_ ? tracking_->counts : Counts();
 	counts.packages = packages_.size();
+	counts.worker_bodies = worker_effects_ ? worker_effects_->scans() : 0;
 	return counts;
 }
 

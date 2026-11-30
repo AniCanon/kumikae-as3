@@ -1,4 +1,9 @@
 #include "interpreter_internal.h"
+#include "source_line.h"
+#include "workers.h"
+#include "jobs.h"
+#include "parallel_loop.h"
+#include "task_scheduler.h"
 
 #include <algorithm>
 #include <cstdlib>
@@ -53,7 +58,22 @@ void Interpreter::prepare_engine() {
 	}
 }
 
+void Interpreter::set_statement_hook(StatementHook p_hook, void *p_context) {
+	// An alias of an empty shared_ptr borrows a pointer without allocating or assuming ownership.
+	set_owned_statement_hook(p_hook, std::shared_ptr<void>(std::shared_ptr<void>(), p_context));
+}
+
+void Interpreter::set_owned_statement_hook(StatementHook p_hook, std::shared_ptr<void> p_session) {
+	hook_ = p_hook;
+	hook_data_ = std::move(p_session);
+}
+
 Interpreter::~Interpreter() {
+	set_owned_statement_hook(nullptr, {});
+	heap_.iterators.stop(heap_);
+	parallel_.reset();
+	stop_workers();
+	tasks_.reset();
 	while (!frames_.empty()) {
 		pop();
 	}
@@ -136,11 +156,7 @@ int Interpreter::line_at(size_t p_frame) const {
 		pc--;
 	}
 	uint32_t position = function.code.empty() ? function.position : function.code[pc].position;
-	if (function.file >= module_.lines.size()) {
-		return 0;
-	}
-	const std::vector<uint32_t> &lines = module_.lines[function.file];
-	return (int)(std::upper_bound(lines.begin(), lines.end(), position) - lines.begin());
+	return static_cast<int>(ir::source_line(module_, function.file, position));
 }
 
 bool Interpreter::push(uint32_t p_function, const Slot *p_arguments, size_t p_count, uint32_t p_result) {
@@ -308,11 +324,13 @@ bool Interpreter::call_within(uint32_t p_function, const Slot *p_arguments, size
 	return ok;
 }
 
-bool Interpreter::call(uint32_t p_function, const Slot *p_arguments, size_t p_count, Slot *r_result) {
+bool Interpreter::call(uint32_t p_function, const Slot *p_arguments, size_t p_count, Slot *r_result, Object *p_resuming) {
 	const Slot outer_error = pending_;
 	const bool outer_failing = failing_;
 	std::string outer_trace = std::move(trace_);
 	size_t outer_lines = trace_lines_;
+	std::optional<Site> outer_site;
+	if (outer_lines) outer_site = std::move(thrown_at_);
 	bool outer_stopped = stopped_;
 	bool outer_halted = halted_;
 	pending_.bits = 0;
@@ -344,8 +362,17 @@ bool Interpreter::call(uint32_t p_function, const Slot *p_arguments, size_t p_co
 	// has an error in a listener come out of the dispatch that ran it. Only the first: a later listener's
 	// error, with one already carried, is reported here, where it happened.
 	const bool carry = !ok && (depth > 0 || direct_ > 0) && failing_ && !outer_failing && !outer_stopped && !aside;
+	if (!ok && p_resuming) {
+		// Time limits and debugger stops bypass every AS3 handler, including the generated TaskFail.
+		// Preserve the error before restoring the outer invocation and wake this task's awaiters.
+		const Slot value = failing_ ? pending_ : cancelled_value();
+		AsyncFailure origin{ trace_, thrown_at_.function, thrown_at_.file, thrown_at_.line };
+		task_scheduler().settle(p_resuming, true, value, &origin);
+		if (!failing_) drop_any(value);
+	}
 	if (!ok && !carry) {
-		report();
+		if (p_resuming && failing_) drop_any(pending_); // The failed task owns the report.
+		else report();
 	}
 	if (carried_.held) {
 		report_carried(); // Carried inside this call and taken back by nothing: reported here, as it would have been.
@@ -366,6 +393,7 @@ bool Interpreter::call(uint32_t p_function, const Slot *p_arguments, size_t p_co
 	failing_ = outer_failing;
 	trace_ = std::move(outer_trace);
 	trace_lines_ = outer_lines;
+	if (outer_site) thrown_at_ = std::move(*outer_site);
 	// Stopped, the instruction that made the engine's call ends as soon as it can: run() raises the error
 	// there (raise_carried()). Nothing on the path that succeeds looks for it.
 	stopped_ = outer_stopped || carry;
@@ -447,6 +475,7 @@ bool Interpreter::start() {
 		return false;
 	}
 	started_ = true;
+	if (isolated_) return true; // Package initializers belong to the main program.
 	bool ok = true;
 	for (uint32_t initializer : module_.initializers) {
 		ok = ok && call(initializer, nullptr, 0);

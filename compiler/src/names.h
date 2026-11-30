@@ -56,7 +56,15 @@ struct LocalScope {
 struct Unit {
 	std::shared_ptr<Parsed> parsed;
 	Source source;
-	Diagnostics diagnostics; // The syntax errors, then what the passes report.
+	Diagnostics diagnostics; // Diagnostics from this file's normal compile passes.
+	std::vector<Diagnostic> worker_errors; // Reachable from an active worker launch, possibly in another file.
+	bool has_errors() const { return diagnostics.has_errors() || !worker_errors.empty(); }
+	const Diagnostics &reported(Diagnostics &r_scratch) const {
+		if (worker_errors.empty()) return diagnostics;
+		r_scratch = diagnostics;
+		for (const auto &issue : worker_errors) r_scratch.error(issue.offset, issue.message);
+		return r_scratch;
+	}
 	Program *tree = nullptr;
 	bool is_declaration = false; // Declares what exists elsewhere: `native`, no bodies.
 	bool is_builtin = false; // Part of the embedded library.
@@ -117,6 +125,7 @@ struct Found {
 };
 
 struct Dependency; // dependencies.h
+class WorkerEffects;
 struct Tracking; // incremental.h
 
 class Compilation {
@@ -128,10 +137,16 @@ class Compilation {
 	Package *top_level_ = nullptr;
 	Symbol *object_ = nullptr;
 	Symbol *vector_ = nullptr;
+	Symbol *worker_ = nullptr;
+	Symbol *task_ = nullptr;
+	Symbol *cancelled_ = nullptr;
+	Symbol *stream_ = nullptr;
+	Symbol *sequence_ = nullptr; // Offered only in an unqualified, applied type annotation.
 	Symbol *byte_ = nullptr;
 	Symbol *float_ = nullptr; // Offered only after ordinary AS3 lookup finds nothing.
 	Symbol *element_ = nullptr; // `T`, the element type inside the built-in Vector.
 	bool checked_ = false;
+	std::unique_ptr<WorkerEffects> worker_effects_;
 	std::unique_ptr<Tracking> tracking_; // Set by prepare(): what an incremental compilation keeps.
 	Symbol *reuse_owner_ = nullptr; // The class whose members are being declared again.
 	uint32_t cycle_mark_ = 0;
@@ -141,8 +156,14 @@ class Compilation {
 	std::deque<Type> types_;
 	std::unordered_map<const Symbol *, const Type *> instance_types_;
 	std::vector<const Type *> callback_types_;
-	std::unordered_map<const Type *, const Type *> vector_types_;
-	std::unordered_map<const Type *, const Type *> fixed_array_types_;
+	using ElementTypes = std::unordered_map<const Type *, const Type *>;
+	const Type *element_type(const Type *p_element, Type::Kind p_kind, ElementTypes &r_types);
+	std::unordered_map<const Type *, ElementTypes> worker_types_;
+	ElementTypes task_types_;
+	ElementTypes stream_types_;
+	ElementTypes sequence_types_;
+	ElementTypes vector_types_;
+	ElementTypes fixed_array_types_;
 	std::unordered_map<const Type *, const Type *> class_object_types_;
 	Type any_, void_, null_, unknown_;
 
@@ -182,6 +203,8 @@ class Compilation {
 	void renumber();
 	bool propagate(std::vector<Unit *> p_work, std::vector<Dependency> p_changed, std::vector<Unit *> p_done);
 	std::vector<Unit *> cycle_files(const std::vector<Symbol *> &p_classes, const std::vector<Unit *> &p_units);
+	void forget_worker_effects(Unit &p_unit, bool p_declarations);
+	void settle_worker_effects();
 	void retract(Unit &p_unit); // names_retract.cpp
 	void remove_definition(Symbol *p_symbol);
 	Symbol *reused(SymbolKind p_kind, std::string_view p_name, Unit *p_unit);
@@ -222,6 +245,7 @@ public:
 	struct Counts {
 		size_t declarations = 0; // Program files whose declarations were checked.
 		size_t bodies = 0; // Program files whose bodies were checked.
+		size_t worker_bodies = 0; // Distinct reachable bodies summarized, including summaries invalidated by edits.
 		size_t bodies_only = 0; // Of those, files checked again for what their bodies alone read.
 		size_t cascades = 0; // Edits whose changes reached files that read declarations they changed.
 		size_t cycles = 0; // Rounds that took in the other files of a cycle of bases.
@@ -233,6 +257,7 @@ public:
 	Counts counts() const;
 	void check_bodies(Unit &p_unit);
 	void settle_doubt();
+	void worker_root(Unit &p_unit, Symbol *p_target);
 	bool has_errors() const;
 	// The diagnostics of every file, in the order the files were added.
 	std::string format_diagnostics(bool p_warnings = true) const; // Without the warnings when false.
@@ -248,6 +273,11 @@ public:
 	const Type *null_type() const { return &null_; }
 	const Type *unknown_type() const { return &unknown_; }
 	const Type *instance_type(Symbol *p_class); // Vector.<*> for the Vector class itself.
+	const Type *callback_type(std::vector<const Type *> p_parameters, const Type *p_result);
+	const Type *task_type(const Type *p_value);
+	const Type *stream_type(const Type *p_value);
+	const Type *function_result(const FunctionDecl *p_function, const Type *p_element = nullptr);
+	const Type *worker_type(const Type *p_input, const Type *p_output);
 	const Type *vector_type(const Type *p_element, bool p_fixed_array = false);
 	const Type *class_object_type(const Type *p_instance);
 	// The type a written type means. p_element is what `T` stands for inside Vector's declaration.
@@ -261,6 +291,7 @@ public:
 	Package *package(const std::string &p_name); // Created if missing.
 	Package *find_package(const std::string &p_name);
 	Package *top_level() const { return top_level_; }
+	Symbol *worker_class() const { return worker_; }
 	Symbol *vector_class() const { return vector_; }
 	Symbol *object_class() const { return object_; }
 	Symbol *element_parameter() const { return element_; }
@@ -274,7 +305,7 @@ public:
 	Context context_of(Unit &p_unit, bool p_in_block);
 	Context context_of(Symbol *p_class);
 	bool visible(const Symbol *p_definition, const Context &p_from) const;
-	Found lookup_package_level(const Context &p_from, std::string_view p_name) const;
+	Found lookup_package_level(const Context &p_from, std::string_view p_name, bool p_applied_type = false) const;
 	// A definition named by its package: `a.b` and `C`.
 	Found lookup_qualified(const Context &p_from, const std::string &p_package, std::string_view p_name) const;
 	// Resolves a written type, recording the reference and reporting what is wrong. Returns the class or

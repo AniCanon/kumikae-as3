@@ -1,9 +1,11 @@
 #include "lowerer.h"
+#include "lower_tasks.h"
 
 namespace kas3 {
 namespace ir {
 
 uint32_t Lowerer::emit(Op p_op, uint32_t p_position, uint32_t p_a, uint32_t p_b, uint32_t p_c) {
+	if (!scoped_calls_.empty()) Tasks(*this).escapes(p_op, p_position, p_a, p_b, p_c);
 	Instruction instruction;
 	instruction.op = p_op;
 	instruction.a = p_a;

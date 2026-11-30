@@ -12,6 +12,9 @@ namespace ir {
 class Calls {
 	Lowerer &l_;
 
+	uint32_t atomic_method(Call *p_call, Member *p_member);
+	uint32_t run_job(Call *p_call);
+	uint32_t worker_method(Call *p_call, Member *p_member);
 	uint32_t super_call(Call *p_call);
 	uint32_t cast(Call *p_call, Symbol *p_type, Kind p_want);
 	// Whether Godot has a name for the type, by which a value is checked to be of it.
@@ -19,7 +22,8 @@ class Calls {
 	// Error(x), RegExp(x), Date(x): what the library's class does when it is called. Nothing for any other.
 	std::optional<uint32_t> class_function(Call *p_call, Symbol *p_type);
 	uint32_t trace_call(Call *p_call);
-	uint32_t script_call(Call *p_call, Symbol *p_symbol, uint32_t p_function);
+	friend class Tasks;
+	uint32_t script_call(Call *p_call, Symbol *p_symbol, uint32_t p_function, const Type *p_immediate = nullptr, Op p_dispatch = Op::Call);
 	uint32_t symbol_call(Call *p_call, Symbol *p_symbol, Kind p_want);
 	uint32_t written_value(Expr *p_value, Kind p_conversion, uint32_t p_position);
 

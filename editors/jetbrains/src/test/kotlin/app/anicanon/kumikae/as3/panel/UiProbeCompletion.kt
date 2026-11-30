@@ -251,6 +251,7 @@ object UiProbeCompletion {
                 LookupManager.getInstance(project).hideActiveLookup()
                 observations += "Changed document cancels the old lookup and offers x"
             }
+            UiProbeGeneratedCompletion.checkWorkerHandler(project, editor, observations)
             UiProbeContinuedTyping.run(project, editor, observations)
             UiProbeGeneratedCompletion.run(project, editor, observations)
             UiProbeStatementCompletion.run(project, editor, observations)

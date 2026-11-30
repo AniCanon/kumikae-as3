@@ -31,6 +31,14 @@ Open an existing `.as` file from Godot's **FileSystem** panel to edit it in the 
 Godot colors ActionScript syntax and suggests keywords, locals, types and members as you type.
 Completion uses unsaved text in open ActionScript tabs and the project's saved scripts.
 Use **Edit → Completion Query** to request suggestions by hand.
+In a type annotation, accepting `Task.<T>`, `Sequence`, `Stream` or an imported `Worker` inserts
+the type arguments. For example, completing `Wor` gives `Worker.<int,int>`. Edit the two types
+to match the handler's input and output.
+
+For a class that implements a worker handler interface, type `public function onM` and accept
+`onMessage`. Godot inserts the interface's parameter and return types and an indented method body.
+You can also start with `onM` to insert the whole declaration. Use a single caret with no selection.
+For an async interface method, type `public async function` before the name or start with the name alone.
 If a tab opens with a previously selected highlighter, choose **Edit → Syntax Highlighter → ActionScript**.
 
 ## Write a script
@@ -401,6 +409,79 @@ as its source and the AS3 stack trace. The game carries on.
 - **A call from the engine that runs longer than 15 seconds is stopped** with Error #1502, and the game
   carries on. The limit is the same on the interpreter and in native code.
 
+## Debug AS3 on desktop
+
+In Godot's Script editor, open an `.as` file and click the gutter beside an executable statement.
+For a run from the editor, add the following under `[actionscript]` in `project.godot`, then play the scene.
+
+```ini
+[actionscript]
+debugger/enabled=true
+```
+
+For a single run from a terminal, pass the AS3 file and its one-based line to Godot.
+
+```sh
+godot --debug --path . --breakpoints res://Player.as:27 -- --kas3-debug
+```
+
+At a breakpoint, Godot shows the AS3 stack with source locations, locals and fields of `this`.
+Select **Step Over** on `await` to stop at the next statement in that invocation when it resumes.
+At `yield`, Step Over follows the same sequence or asynchronous stream to its next pull.
+The consumer and other producers can run in the meantime. An explicit breakpoint in
+any of them still stops the debugger. Expand **Globals → Suspended tasks** to see each waiting
+AS3 call, its file and line, its dependency, and the locals saved at that suspension.
+Godot’s terminal debugger offers `bt`, `lv`, `mv`, `gv`, `n` and `c` for these operations.
+Use `p name` or `p this.field` to read a value. AS3 object values show their class name.
+
+Set a breakpoint inside an `onMessage` handler or the AS3 function passed to `Task.run` to inspect
+its parameters, locals and fields. Step Into, Step Over, Step Out and Continue apply to the selected
+worker request. **Globals → Worker thread** identifies the thread that reached the statement. A
+second worker that hits a breakpoint waits for its turn. Godot and Rider show each stop in the
+game’s debugger session. Other workers can keep running while you inspect the selected one.
+
+If a worker throws, read its failure callback’s stack or call `getStackTrace()` on the error caught
+from `await Task.run(...)`. The `at` frame identifies the AS3 code inside the worker.
+The `submitted at` frame identifies the owner’s call to `Worker.post` or `Task.run` for that request.
+
+Source debugging runs the project and worker interpreters from the desktop project folder. It keeps
+named locals available even when the program no longer reads them. Ordinary Play and exports use
+their usual optimizations. Mobile debug exports can use the same interpreter and debugger transport.
+Native code exposes runtime diagnostics. Web debug exports support AS3 breakpoints in browser workers. [Debug Web workers](#debug-web-workers). The zero-thread cooperative fallback and synchronously joined `Parallel.each` groups expose runtime diagnostics. Stepping across a hot reload and evaluating arbitrary AS3 expressions are outside the current debugger’s coverage.
+
+### Debug Web workers
+
+A Web source-debug export lets you stop a typed worker inside `onMessage` or the AS3 function passed to `Task.run`. Set a breakpoint in the AS3 file, launch the debug preset with remote debugging enabled, and select the stopped worker in the desktop editor’s **Web Workers** tab. Inspect its source, stack, locals and fields, then Step Into, Over, Out or Continue. Another worker can finish its job and Godot can draw frames while the selected worker is stopped. A second message for the same worker waits in its mailbox.
+
+Add `kas3_source_debug` under **Export → Web → Features → Custom Features**. The independent JavaScript workers use the Web preset with **Extension Support** enabled and **Thread Support** disabled. Build the Web debugger kit with `compiler/tests/build_web.sh --source-debugger <godot-cpp checkout>`. For a manual installation, copy the kit’s Web Wasm libraries and worker scripts into `res://bin/web/` and put the more specific entry first in the project’s `.gdextension` file.
+
+```ini
+web.debug.kas3_source_debug.wasm32 = "res://bin/web/libkas3_godot_debug.wasm"
+web.wasm32 = "res://bin/web/libkas3_godot.wasm"
+```
+
+The debugger works on ordinary and cross-origin-isolated pages. During debug Play, the runtime chooses native WebAssembly JavaScript Promise Integration (JSPI) when the browser supports it and uses Asyncify otherwise. Pause takes effect at an AS3 statement where the worker can yield. When you step into a helper, its AS3 call stack belongs to the same request. To follow work submitted through `post`, set a breakpoint in the receiving handler. Release exports use the ordinary worker and runtime.
+
+### Debug a mobile export
+
+Add `kas3_source_debug` to **Export → Features → Custom Features** in an Android or iOS preset.
+The JetBrains Android and iOS runners stage the matching debugger library for that preset when the native kit includes it. If you export directly from Godot, install the optional debugger library alongside the regular runtime and add the matching entry under `[libraries]` in your project’s `.gdextension` file.
+
+```ini
+android.debug.kas3_source_debug.arm64 = "res://bin/debug/android/arm64-v8a/libkas3_godot.so"
+ios.debug.kas3_source_debug = "res://bin/debug/ios/kas3_godot.xcframework"
+```
+
+A debug export of that preset compiles the selected AS3 sources on the desktop, writes their
+source map and saved locals to `.kas3/debug.kas3`, and runs the result on the device interpreter.
+With **Deploy with Remote Debug** enabled, select a mobile device in Godot and deploy. Set an AS3
+breakpoint before launch so the device can stop during scene startup. Android can connect through
+Godot's ADB port forwarding. An iOS device needs a reachable Godot debugger endpoint. A tagged
+debug export can also run disconnected. A release export follows the preset's normal execution mode.
+
+On a physical Pixel 9, an Android ARM64 emulator and an iPhone 17 Pro simulator, the remote
+debugger showed both invocations’ locals and stepped across `await` in the selected one. [Build the optional libraries](../compiler/tests/README.md#mobile-source-debugger).
+
 ## Tests in a project
 
 Scripts in the project's test folders aren't part of the game, so a mistake in a test can't stop the game
@@ -413,8 +494,9 @@ Your scripts run on the interpreter, which needs no build step, or as native cod
 [hot reload](hot-reload.md).
 
 - **When you press Play.** On macOS the extension builds a program library by itself. The first run after
-  an edit starts on the interpreter while the library builds in the background, and the next run is native.
-  Builds are cached under `.godot/kas3`. This needs Xcode's command line tools. If there's no C++ compiler
+  an edit made between runs uses the interpreter on a cache miss and builds a library for the next run.
+  An edit you save during Play takes effect on the interpreter. The running game switches to the latest
+  edit's native library between script calls after active jobs finish. Builds are cached under `.godot/kas3`. This needs Xcode's command line tools. If there's no C++ compiler
   or a build fails, Godot prints one warning and the interpreter runs the scripts. The project setting
   `actionscript/native/play` turns the build off. On other systems it's off unless you turn it on.
 - **By hand.** Build a program library with `kas3c cpp` and put it in the project's `bin` folder. See
@@ -427,12 +509,14 @@ Your scripts run on the interpreter, which needs no build step, or as native cod
 
 | Project setting | Default | What it does |
 |---|---|---|
+| `actionscript/debugger/enabled` | `false` | Enables AS3 source breakpoints when a desktop game starts with Godot’s debugger attached |
 | `actionscript/native/play` | On, on macOS. Off elsewhere | Builds and runs native code when a game runs from its project folder |
-| `actionscript/limits/script_timeout_seconds` | `15` | How long a call from the engine can run before Error #1502 stops it. `0` means no limit |
+| `actionscript/limits/script_timeout_seconds` | `15` | Time limit for script calls, including worker handlers, jobs and parallel callbacks. `0` disables the time limit |
 | `actionscript/tests/folders` | `["res://tests"]` | The folders whose scripts are left out of the game |
 
 | Environment variable | What it does |
 |---|---|
+| `KAS3_DEBUG` | `1` enables AS3 source debugging when Godot’s debugger is attached |
 | `KAS3_NATIVE_PLAY` | `1` turns native code on Play on, and `0` turns it off, whatever the project setting says |
 | `KAS3_CXX` | The C++ compiler that builds the program library, as a path or a name on the `PATH` |
 | `KAS3_PROGRAM_LIBRARY` | A program library to load in place of the one in the project's `bin` folder |
@@ -470,7 +554,7 @@ Godot 4.7's Web export runs ActionScript 3 games in the browser via a WebAssembl
 
 - Build the slim runtime-only Web extension once with Emscripten (`emcmake` / `emcc`):
   `compiler/tests/build_web.sh <path to godot-cpp>`. This builds with `-Oz` + `wasm-opt -Oz` and writes
-  `bin/web/libkas3_godot.wasm` (~628 KiB raw / ~194 KiB Brotli), omitting the AS3 front end and Godot
+  `bin/web/libkas3_godot.wasm` (~845 KiB raw / ~268 KiB Brotli), omitting the AS3 front end and Godot
   declaration tables. Pass `--compiler` if you need in-browser compilation and `kas3_web_reload` hot reload
   and set `web.wasm32 = "res://bin/web/libkas3_godot_compiler.wasm"` in `kas3.gdextension`.
 - Configure a Godot **Web** export preset with **Extensions Support** enabled (`variant/extensions_support=true`)

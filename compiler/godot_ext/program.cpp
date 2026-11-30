@@ -1,4 +1,5 @@
 #include "program.h"
+#include "source_debugger.h"
 
 #include "callable.h"
 #include "instance.h"
@@ -7,6 +8,7 @@
 #include "script.h"
 #include "sources.h"
 #include "web_reload.h"
+#include "web_source_debug.h"
 
 #if !defined(KAS3_RUNTIME_ONLY)
 #include "builtins.h"
@@ -92,18 +94,19 @@ void Project::before_shutdown() {
 	free_instances_freed_elsewhere();
 	free_detached();
 	if (program && program->valid()) {
+		program->interpreter().stop_workers();
 		release_listeners();
 		program->interpreter().clear_globals();
 		program->interpreter().collect(); // Loops holding Godot's objects go while Godot can free them.
 	}
 }
 
-static bool load_precompiled(ir::Module *r_module, std::string *r_error) {
-	if (!FileAccess::file_exists(PRECOMPILED_MODULE)) {
-		*r_error = std::string("precompiled module ") + PRECOMPILED_MODULE + " is missing from the export";
+static bool load_precompiled(ir::Module *r_module, std::string *r_error, const char *p_path = PRECOMPILED_MODULE) {
+	if (!FileAccess::file_exists(p_path)) {
+		*r_error = std::string("precompiled module ") + p_path + " is missing from the export";
 		return false;
 	}
-	const PackedByteArray bytes = FileAccess::get_file_as_bytes(PRECOMPILED_MODULE);
+	const PackedByteArray bytes = FileAccess::get_file_as_bytes(p_path);
 	const std::optional<std::string> err = ir::read_binary(bytes.ptr(), static_cast<size_t>(bytes.size()), r_module);
 	if (err) {
 		*r_error = *err;
@@ -125,11 +128,11 @@ static bool compile_project(ir::Module *r_module, std::string *r_errors, size_t 
 	if (r_count) {
 		*r_count = files.size() + extra.size();
 	}
-	return compile_scripts(std::move(files), root, r_module, r_errors, extra);
+	return compile_scripts(std::move(files), root, r_module, r_errors, extra, source_debug_enabled());
 }
 
 bool compile_scripts(std::vector<std::string> files, const String &root, ir::Module *r_module, std::string *r_errors,
-		const std::vector<std::string> &extra) {
+		const std::vector<std::string> &extra, bool debug) {
 	std::sort(files.begin(), files.end());
 	Compilation compilation;
 	compilation.add(GODOT_DECLARATIONS_PATH, godot_declarations(), true);
@@ -148,7 +151,7 @@ bool compile_scripts(std::vector<std::string> files, const String &root, ir::Mod
 		compilation.add(path, std::string(source.get_data(), (size_t)source.length()));
 	}
 	compilation.check();
-	const bool lowered = !compilation.has_errors() && ir::lower(compilation, r_module, ir::LowerMode::Library);
+	const bool lowered = !compilation.has_errors() && ir::lower(compilation, r_module, debug ? ir::LowerMode::DebugLibrary : ir::LowerMode::Library);
 	if (!lowered || compilation.has_errors()) {
 		*r_errors = compilation.format_diagnostics();
 		return false;
@@ -162,6 +165,12 @@ bool compile_scripts(std::vector<std::string> files, const String &root, ir::Mod
 #endif
 
 static bool load_project_module(ir::Module *r_module, std::string *r_errors) {
+#if defined(KAS3_MOBILE_SOURCE_DEBUGGER)
+	// An opted-in debug export can also play while disconnected. Only an active debugger gets a statement hook.
+	if (OS::get_singleton()->is_debug_build() && FileAccess::file_exists(MOBILE_DEBUG_MODULE)) {
+		return load_precompiled(r_module, r_errors, MOBILE_DEBUG_MODULE);
+	}
+#endif
 #if defined(KAS3_RUNTIME_ONLY)
 	return load_precompiled(r_module, r_errors);
 #else
@@ -200,6 +209,7 @@ static std::unique_ptr<vm::Interpreter> new_interpreter(const ir::Module &p_modu
 	p_host.new_program(); // What is worked out from here on is this program's.
 	auto made = std::make_unique<vm::Interpreter>(p_module, p_host);
 	made->set_time_limit(time_limit());
+	if (source_debug_enabled()) attach_source_debugger(*made);
 	if (remembers()) {
 		made->remember_constructions();
 	}
@@ -234,11 +244,12 @@ Project &Project::get() {
 	}
 	program->load_error_.clear();
 	// A program library the project was given (named, or in its `bin`) before the one Play builds.
-	std::string library = NativeProgram::path();
-	if (library.empty() && !NativeProgram::linked()) {
+	const bool debug = source_debug_enabled();
+	std::string library = debug ? "" : NativeProgram::path();
+	if (!debug && library.empty() && !NativeProgram::linked()) {
 		library = play::library_for(*program->module_);
 	}
-	if (!library.empty() || NativeProgram::linked()) {
+	if (!debug && (!library.empty() || NativeProgram::linked())) {
 		std::string why;
 		program->native_ = NativeProgram::load(library, *program->module_, program->host_, time_limit(), remembers(), &why);
 		if (program->native_) {
@@ -251,6 +262,8 @@ Project &Project::get() {
 	if (!program->native_) {
 		program->interpreter_ = new_interpreter(*program->module_, program->host_);
 	}
+	program->interpreter().set_worker_module({ program->module_, program->native_ ? program->native_->worker_library() : nullptr, {},
+			debug ? make_worker_debugger(*program->module_) : nullptr });
 	program->valid_ = program->interpreter().start();
 	publish_module(program->valid_ ? program->module_ : nullptr);
 #if !defined(KAS3_RUNTIME_ONLY)
@@ -271,13 +284,34 @@ Project &Project::get() {
 // collection found, takes as long as that, 0.3 to 1.3 ms.
 static const size_t COLLECTOR_WORK = 10000;
 
+vm::AsyncCounts Project::async_counts() {
+	return program && program->valid_ ? vm::AsyncDebug(program->interpreter()).counts() : vm::AsyncCounts{};
+}
+
+void Project::dump_waiting_tasks() {
+	if (!program || !program->valid_) { UtilityFunctions::print("ActionScript: no waiting tasks."); return; }
+	const auto waits = vm::AsyncDebug(program->interpreter()).waits();
+	if (waits.empty()) UtilityFunctions::print("ActionScript: no waiting tasks.");
+	for (const std::string &line : waits) UtilityFunctions::print(String::utf8(line.c_str()));
+}
+
 void Project::collect_step() {
+	poll_web_worker_debug();
 	free_instances_freed_elsewhere();
 	free_detached();
 	if (program && program->valid_) {
+		poll_worker_debugger(true);
+		program->host().drain_signal_waits();
+		program->interpreter().drain_workers();
+		if (program->interpreter().has_scheduled_work()) program->interpreter().drain_tasks(Engine::get_singleton()->get_time_scale());
 		program->interpreter().collect_step(COLLECTOR_WORK);
 	}
-	play::poll();
+#if !defined(KAS3_RUNTIME_ONLY)
+	const bool ready = play::pending_reload() && program && program->valid_ && program->interpreter_ && !program->running() &&
+			!program->interpreter_->has_jobs() && !program->interpreter_->heap().iterators.pending();
+	const std::string library = play::poll(ready);
+	if (!library.empty() && !source_debug_enabled()) program->install_native_edit(library);
+#endif
 }
 
 void Project::watch() {
@@ -335,22 +369,27 @@ static std::vector<std::string> kept_outside(const vm::Interpreter &p_running, c
 // Moves the running program onto a new build, the new program into `r_fresh`. A class of the library's
 // containers that the new build no longer names, of which an object is alive, is added to the build. False,
 // said, when an object alive has no place in the new program: the game carries on with the one it had.
-static bool move_onto(vm::Interpreter &p_running, const ir::Module &p_old, GodotHost &p_host, ir::Module *r_module,
-		std::unique_ptr<vm::Interpreter> *r_fresh, Moved *r_moved) {
+static bool move_onto(vm::Interpreter &p_running, const ir::Module &p_old, GodotHost &p_host, const std::shared_ptr<ir::Module> &r_module,
+		std::unique_ptr<vm::Interpreter> *r_fresh, Moved *r_moved, std::string &r_error) {
 	const std::vector<std::string> statics = ir::static_changes(p_old, *r_module);
 	const std::vector<std::string> run_once = ir::run_once_changes(p_old, *r_module);
 	// Each try that fails for want of a container's class adds one of the old build's or more: it ends. (A
 	// vector of vectors needs two: the inner one is met only once the outer one has its class.)
 	for (;;) {
 		auto fresh = new_interpreter(*r_module, p_host);
+		fresh->set_worker_module({ r_module, {}, {}, source_debug_enabled() ? make_worker_debugger(*r_module) : nullptr });
 		std::string missing;
 		std::vector<uint8_t> lost;
 		{
 			vm::Reload moving(p_running, *fresh);
-			if (instances_can_move(moving) && listeners_can_move(moving) && moving.missing().empty()) {
-				moving.globals(statics); // Their constants take the new first values; their variables keep theirs.
+			const bool ready = instances_can_move(moving) && listeners_can_move(moving) && moving.tasks();
+			if (ready) moving.globals();
+			if (ready && moving.missing().empty()) {
+				moving.cancel_jobs();
+				moving.update_constants(statics);
 				move_instances(p_running, moving);
 				move_listeners(p_running, moving, Project::generation() + 1);
+				moving.commit_task_waits();
 				// With every object alive moved and the constants as the new code has them: the objects
 				// whose constructors would give them other values now take those, where that can be done.
 				r_moved->in_place = moving.update_in_place(run_once);
@@ -362,17 +401,57 @@ static bool move_onto(vm::Interpreter &p_running, const ir::Module &p_old, Godot
 				*r_fresh = std::move(fresh);
 				return true;
 			}
+			if (!moving.worker_error().empty()) {
+				r_error = moving.worker_error();
+				UtilityFunctions::push_error(String("ActionScript: ") + String::utf8(moving.worker_error().c_str()));
+				fresh->superseded();
+				return false;
+			}
 			missing = moving.missing();
 			lost = moving.missing_classes();
 		}
 		fresh->superseded(); // Godot's objects hold the running program's script objects, not this one's.
 		fresh.reset();
-		if (!vm::Reload::keep_containers(p_old, lost, r_module)) {
+		if (!vm::Reload::keep_containers(p_old, lost, r_module.get())) {
 			UtilityFunctions::push_error(String("ActionScript: the scripts were not reloaded: an object of the class '") +
 					String::utf8(missing.c_str()) + "' is alive, and the class is no longer there. Restart the game.");
 			return false;
 		}
 	}
+}
+
+void Project::install_native_edit(const std::string &p_library) {
+	// The source edit is already live. Use its exact module and never execute package initializers,
+	// rerun a constructor or cancel a job to switch execution back to generated code.
+	free_instances_freed_elsewhere();
+	std::string why;
+	auto compiled = NativeProgram::load(p_library, *module_, host_, time_limit(), remembers(), &why);
+	if (compiled) {
+		auto &target = compiled->interpreter();
+		target.set_worker_module({ module_, compiled->worker_library() });
+		vm::Reload moving(*interpreter_, target);
+		if (instances_can_move(moving) && listeners_can_move(moving) && moving.tasks()) {
+			moving.globals();
+			if (moving.missing().empty()) {
+				move_instances(*interpreter_, moving);
+				move_listeners(*interpreter_, moving, generation() + 1);
+				moving.commit_task_waits();
+				interpreter_->superseded();
+				native_ = std::move(compiled);
+				loads_++;
+			}
+		}
+		if (compiled) {
+			why = !moving.worker_error().empty() ? moving.worker_error() : "could not move a live object " + moving.missing();
+			target.superseded();
+		}
+	}
+	if (!native_) {
+		UtilityFunctions::push_warning(String("ActionScript: the edited scripts continue on the interpreter: ") + String::utf8(why.c_str()));
+		return;
+	}
+	interpreter_.reset();
+	UtilityFunctions::print("ActionScript: the edited scripts run as native code.");
 }
 #endif
 
@@ -392,6 +471,16 @@ bool Project::reload_with_errors(std::string *r_errors) {
 			*r_errors = "cannot reload while a script is running";
 		}
 		return false;
+	}
+	if (program && program->valid_) {
+		auto &vm = program->interpreter();
+		if (vm.heap().iterators.pending()) {
+			vm.heap().iterators.drain(vm); // Run cleanup with the source and captures that produced the abandoned iterator.
+			if (vm.heap().iterators.pending()) {
+				if (r_errors) *r_errors = "iterator cleanup scheduled more cleanup; retry after the next frame";
+				return false;
+			}
+		}
 	}
 	if (!program || !program->valid_) {
 		// Nothing is running: the scripts had errors. They are simply loaded again.
@@ -424,9 +513,9 @@ bool Project::reload_with_errors(std::string *r_errors) {
 	// What has been running: the interpreter, or the one a program library's host keeps, whose objects are
 	// laid out as the interpreter's and are moved as they are (vm/reload.h).
 	const bool was_native = program->native_ != nullptr;
-	if (!move_onto(program->interpreter(), *program->module_, program->host_, module.get(), &fresh, &moved)) {
+	if (!move_onto(program->interpreter(), *program->module_, program->host_, module, &fresh, &moved, errors)) {
 		if (r_errors) {
-			*r_errors = "an active class was removed; restart the game to apply this change";
+			*r_errors = errors.empty() ? "an active class was removed; restart the game to apply this change" : std::move(errors);
 		}
 		return false;
 	}
@@ -454,12 +543,15 @@ bool Project::reload_with_errors(std::string *r_errors) {
 	String message = String("ActionScript: reloaded ") + String::num_int64((int64_t)count) + " scripts.";
 	if (was_native) {
 		message += NativeProgram::linked() ? " The interpreter runs the edits. Rebuild the app to run them as native code."
-										   : " They ran as native code, which is not reloaded in a running game: the interpreter runs them from here on, and "
-											 "the next run is native again.";
+										   : " They ran as native code. The interpreter runs the edits.";
 	}
 	UtilityFunctions::print(message);
 	say_moved(moved);
-	play::build_ahead(*program->module_); // What the scripts are now, as native code for the next run.
+	if (play::builds() && !source_debug_enabled() && !NativeProgram::linked() && NativeProgram::path().empty()) {
+		play::build_ahead(program->module_);
+	} else {
+		play::forget_reload();
+	}
 	for (const auto &[name, why] : moved.in_place.left) {
 		if (std::find(left_since_start.begin(), left_since_start.end(), name) == left_since_start.end()) {
 			left_since_start.push_back(name);
@@ -481,8 +573,8 @@ void Project::restart_scene() {
 	restart.asked = true;
 	restart.classes = std::move(left_since_start);
 	left_since_start.clear();
-	if (program && program->valid_ && !program->native_) {
-		restart.kept = kept_outside(*program->interpreter_, *program->module_, restart.classes);
+	if (program && program->valid_) {
+		restart.kept = kept_outside(program->interpreter(), *program->module_, restart.classes);
 	}
 	kas3::restart_scene(restart);
 }
@@ -504,6 +596,7 @@ void Project::reload_now() {
 }
 
 void Project::unload() {
+	play::forget_reload();
 	stop_watching();
 	forget_restart();
 	publish_module(nullptr);

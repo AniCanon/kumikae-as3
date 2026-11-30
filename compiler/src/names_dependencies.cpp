@@ -109,6 +109,7 @@ public:
 	// A written type and its type arguments (`Vector.<Particle>`): each name is looked up.
 	void type_ref(const TypeRef *p_type) {
 		for (; p_type; p_type = p_type->argument) {
+			type_ref(p_type->second_argument);
 			for (TypeRef *parameter : p_type->parameters) {
 				type_ref(parameter);
 			}

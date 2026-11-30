@@ -50,10 +50,15 @@ nothing differently for the editor, so one library serves both.
 ## How it works
 
 The desktop Script editor registers an ActionScript syntax highlighter based on the front-end lexer.
+For `async`, `await` and `yield`, the parser identifies the uses that introduce language constructs. An
+ordinary AS3 field or local with the same spelling keeps its identifier color.
 Completion uses a separate incremental compilation with open editor buffers overlaid on the project's
 saved sources. It reads files through Godot. Saving or a filesystem change marks the saved sources for
 refresh on the editor thread.
-The editor turns compiler candidates into Godot's insertions at the caret.
+The editor turns compiler candidates into Godot's insertions at the caret. For generic type arguments and
+interface or override stubs it checks the word CodeEdit replaces, preserves any matching text before it, and lets CodeEdit
+merge a matching suffix after the caret. It offers these edits for a single caret with no selection.
+Candidates that require a separate edit to the imports or existing modifiers need an LSP editor.
 
 - **One program for each project.** Every `.as` file under the project is compiled together when the first
   script loads. If any fails to compile, the errors are reported once and no script loads.
@@ -136,10 +141,11 @@ reload. Release exports omit that bookkeeping.
 (`KAS3_RUNTIME_ONLY=ON`, written to `bin/web/libkas3_godot.wasm`, registered under `web.wasm32` in
 `kas3.gdextension`). Because it omits the AS3 front end and Godot's embedded declaration tables, it loads
 the precompiled `res://.kas3/program.kas3` binary IR module that `AS3IOSExport` packs automatically during
-Godot's Web export. The extension itself is ~628 KiB raw / ~194 KiB Brotli. Pass `--compiler` to `tests/build_web.sh` to build
+Godot's Web export. The extension itself is ~845 KiB raw / ~268 KiB Brotli. Pass `--compiler` to `tests/build_web.sh` to build
 `bin/web/libkas3_godot_compiler.wasm` with the in-browser compiler and the `web_reload` hot-reload C API
 (`kas3_web_reload`, `kas3_web_last_error`, `kas3_web_reset_sources`). Select that binary with
 `web.wasm32 = "res://bin/web/libkas3_godot_compiler.wasm"` in the project descriptor.
+[Calling the Web reload API](../../docs/hot-reload.md#editing-a-running-web-export)
 
 Export a project with Godot 4.7's **Web** preset with `variant/extensions_support=true` and
 `variant/thread_support=false`; scripts run on the interpreter in the browser without requiring
@@ -175,15 +181,11 @@ Give the same files the extension reads, in sorted order: every `.as` file excep
 name starts with a dot, folders marked with `.gdignore`, and the project's test folders. Both must compile the same module. Leave
 `--remember` out for a library you ship.
 
-The flags for Linux are in `play_cache.h`. Neither Linux nor Windows has been built or run.
+The flags for Linux are in `play_cache.h`. Debian GCC 12.2 built both the extension and the generated program library for headless Godot 4.7.2 on ARM64 Linux.
 
 With a program library loaded, everything else in this folder works as before. The runtime's host keeps an
 interpreter over the same module, in which each function's body is native code. A call from Godot runs the
 generated function itself. See [runtime/README.md](../runtime/README.md).
-
-One thing doesn't work under native code yet:
-
-- **Hot reload of native code.** An edit moves the running game onto the interpreter, with its state.
 
 Objects created as native code are updated in place by the reloads that follow, as the interpreter's own
 are, when the library was written with `kas3c cpp --remember`. The library Play builds always is. In a debug
@@ -204,8 +206,12 @@ run, and off elsewhere.
   `libkas3_program_<key>`, the extension loads it. No compiler runs.
 - **A build.** Without that library, the game starts on the interpreter and says so. The scripts are
   written as C++ on a thread, and the compiler runs beside the game at a lower priority. When it ends, the
-  game says the next run is native. If the game closes first, the compiler keeps running, so the next run
-  finds the library.
+  next run can load the finished library. If the game closes first, the compiler can finish independently.
+- **An edit during Play.** Apply the source edit on the interpreter. Once its build is available and jobs
+  and iterator cleanup have drained, verify the library against the running module and move the live
+  state to its native host between calls. Each open worker receives an ordered handoff at the tail of
+  its mailbox. Only the newest accepted edit can install a library. A build or load failure leaves the
+  current source running. A source-debug session keeps the interpreter.
 - **No path to this repository.** The extension carries the backend and the runtime's headers
   (`tools/embed_runtime.py`). The library is always built for the runtime that loads it, wherever the
   extension is installed.
@@ -221,7 +227,7 @@ run, and off elsewhere.
 - **Nothing waits for the compiler.** `play_build` starts it and checks once a frame whether it has ended.
 - **Where nothing is built:** in the editor, in a game run from a pack (an export, the iOS Simulator), on
   a system other than macOS and Linux, and in a project with a library given by hand. The Linux path is
-  written and hasn't been built or run.
+  available with the setting enabled. Live replacement has been exercised in Godot on macOS and headless ARM64 Linux.
 
 `play_cache.h` and `toolchain.h` include nothing from Godot, so `tests/test_play_cache.cpp` tests the rules
 with folders of its own. `tests/play_godot.py` plays a project in Godot: twice, edited between runs, with
@@ -229,3 +235,80 @@ no compiler, and with a compiler that fails.
 
 `KAS3_NATIVE_PLAY` overrides the project setting: `1` for on, `0` for off. The tests set it to `0` for
 every run except those that test the build.
+
+## Inspecting asynchronous work
+
+Godot's Debugger → Monitors shows three custom monitors while the game runs. **Kumikae/Waiting Tasks** counts suspended async frames. **Kumikae/Timers** counts scheduled delays. **Kumikae/Running Jobs** counts dispatched `Task.run` requests on worker lanes. A task can wait on a timer or a worker job, so the counts can overlap.
+
+To print the suspended frames, call `dump_waiting_tasks()` on the ActionScript language object. Each line contains the AS3 function, file, line of the await, and its dependency. For example, this GDScript prints the inventory on demand.
+
+```gdscript
+for index in Engine.get_script_language_count():
+    var language := Engine.get_script_language(index)
+    if language is AS3Language:
+        language.dump_waiting_tasks()
+```
+
+A one-shot signal await registers the running async frame. The generated frame reserves a typed
+field for its payload, and the scheduler tracks its source line in a compact list. Godot keeps
+the ordinary listener order, including listeners written in other languages. A main-thread emit
+reads Godot's arguments directly. A foreign-thread emit copies them into an inbox before waking
+the owner. A signal stream with no explicit capacity keeps the entire backlog. With a positive capacity,
+the inbox retains the newest emissions up to that limit before handing them to the VM. The GDExtension callable uses the registration address as its identity. A callable saved
+by script keeps the record alive until that copy is released. Waiting records share a bounded set of
+locks, and each emitter watches its listeners in a compact array. Hot reload rebinds a live wait to the compatible frame or disconnects it when
+its suspension point changed.
+
+### Godot calls from workers
+
+`worker_engine.cpp` gives each worker a private host. The extension resolves the permitted singleton
+objects on the main thread at startup. Both the checker and the host use `godot/worker_api.h`
+for method names. The Godot 4.7.2 audit covered the clock and CPU count, geometry functions and
+local Base64 buffers in `core/os/time.cpp`, `core/math/` and `core/core_bind.cpp`. The cache query goes
+through the lock in `ResourceCache::has`. File and directory existence checks open their own accessors.
+The compiler reports unsupported resource constructors and typed resource or packed-array members at their AS3 source locations. The isolated host also checks runtime argument values such as the image format.
+The pathfinding methods in `core/math/a_star.cpp` operate on a worker-created graph.
+
+`ResourceSaver` can run custom saver or editor filesystem callbacks, and `ArrayMesh` construction and
+surface changes call the rendering server. Those operations stay on the owning thread. Pass packed
+vertex and index arrays back to the caller when building a mesh. The [triangle example](../tests/godot_project/WorkerMesh.as)
+builds its vertices in a job, awaits them on the owner and saves the resulting mesh as a Godot resource.
+
+### Godot's worker pool
+
+On native Godot builds, `Task.run` uses the engine's `WorkerThreadPool`. `Task.workers` reports Kumikae's lane budget, bounded by the engine pool size and its `threading/worker_pool/low_priority_thread_ratio`. Other engine work shares this budget. A setting of zero uses the cooperative fallback. `Parallel.each` schedules a high-priority native group with its own pool budget and joins it before returning. Its index writes are visible immediately after the call. Persistent `Worker` handlers keep their own native threads.
+
+### Source debugging
+
+The desktop extension installs a statement hook on the project interpreter when Godot's debugger is
+active and the game opted in. `source_debugger.cpp` calls `EngineDebugger::script_debug`, so the
+local console and remote editor use Godot’s existing debugger transport. The language extension
+reads the stopped VM's frames synchronously. A pending step retains the current async activation
+across suspension. For a sequence or stream, it retains the producer so later pulls remain
+identifiable even when a stream creates a fresh task for each read. The resumed activation can
+have a different VM stack depth and different callers.
+
+The game thread copies enabled breakpoint locations from Godot into per-generation atomic flags.
+An opted-in mailbox or job interpreter checks those flags on its execution thread. At a stop the
+game thread borrows the parked VM to copy stack locations, locals and members. It releases the
+queue lock before presenting those values to Godot. A cancelled worker can exit while the editor
+still holds its snapshot. A worker’s step applies to the request that received the command, even
+when a later job reuses the same pooled interpreter. The editor uses its usual game-thread debug
+session and shows the execution thread ID in Globals.
+
+Debug-library lowering preserves source locals in typed task frame fields, including values that
+production liveness analysis discards. Debug runs bypass the native Play cache and its background
+build. [Launch and inspect a scene](../../docs/godot.md#debug-as3-on-desktop).
+
+A script reload carries open worker mailboxes to the new interpreter. Godot checks their handler and
+callbacks before committing the edit. A mailbox running generated code holds the loaded program
+library until earlier messages finish and the replacement executor takes over. When desktop Play
+installs the edited library, eligible handlers switch back to generated code at the next mailbox handoff.
+
+A mobile debug preset with the `kas3_source_debug` feature saves the same debug-library IR in
+`res://.kas3/debug.kas3`. Its dedicated mobile library is built with `KAS3_RUNTIME_ONLY=ON`
+and `KAS3_MOBILE_SOURCE_DEBUGGER=ON`. It loads that module from the pack and installs the hook
+only when the debug engine has an active debugger. The regular mobile library and release
+pack use the ordinary execution path. [Mobile debugging](../../docs/godot.md#debug-a-mobile-export).
+
+The dedicated Web debug extension enables `KAS3_WEB_SOURCE_DEBUGGER`. The export plugin packs debugger kernels only for a debug Web preset with `kas3_source_debug` and a program that opens a worker. Each worker gets a separate control port. The owner forwards stopped snapshots and commands asynchronously over Godot’s `kas3_web` message capture. Worker IDs identify the lane, request IDs identify messages, and stop IDs prevent an editor from resuming an old pause. The editor sends initial breakpoints before the first handler runs. Loss of the remote session releases pending stops. [Debug Web workers](../../docs/godot.md#debug-web-workers).

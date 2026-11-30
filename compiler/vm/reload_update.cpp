@@ -47,6 +47,11 @@ void Reload::carry_record(Object *p_old, Object *p_fresh) {
 		record->values[i] = Constructions::held(made->registers[1 + i], kept->values[i]);
 	}
 	if (kept->kept != Constructions::ALL) {
+		// The same source is switching executors. Its constructor can still reproduce the first values.
+		if (&from_.worker_module() == &to_.worker_module()) {
+			record->kept = Constructions::ARGUMENTS;
+			return;
+		}
 		record->kept = Constructions::CARRIED;
 		carried_[p_fresh] = p_old->klass;
 		return;

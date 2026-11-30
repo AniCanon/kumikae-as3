@@ -1,5 +1,12 @@
 #include "interpreter_internal.h"
+#include "async_debug.h"
+#include "worker_transport.h"
+#include "work_pool.h"
+#include "worker_engine.h"
 #include "numeric_dispatch.h"
+#ifdef KAS3_WEB_WORKER_DEBUG
+#include "web_debug_site.h"
+#endif
 
 #include <algorithm>
 #include <cmath>
@@ -69,7 +76,11 @@ bool Interpreter::run(size_t p_depth, Slot *r_result) {
 		};
 		switch (in.op) {
 			case Op::Stmt:
+#ifdef KAS3_WEB_WORKER_DEBUG
+				if (--countdown_ && (!hook_ || !static_cast<WebDebugHook *>(hook_data_.get())->visit(frame.function, frame.pc - 1))) {
+#else
 				if (--countdown_ && !hook_) {
+#endif
 					goto dispatch;
 				}
 				at_statement();
@@ -110,9 +121,11 @@ bool Interpreter::run(size_t p_depth, Slot *r_result) {
 			case Op::I32ToF64:
 				if (!hook_ && countdown_ > 1 && frame.pc < function.code.size() && function.code[frame.pc].op == Op::ConstF64) {
 					if (const auto *loop = loops_.at(frame.function, frame.pc - 1)) {
-						--countdown_;
-						frame.pc = loop->advance(r);
-						goto dispatch;
+						const auto next = loop->advance(r, module_, isolated_ && parallel_index_ < 0, countdown_);
+						if (next != NONE) {
+							frame.pc = next;
+							goto dispatch;
+						}
 					}
 				}
 				r[in.a].d = r[in.b].i;
@@ -472,11 +485,13 @@ bool Interpreter::run(size_t p_depth, Slot *r_result) {
 				break;
 			}
 			case Op::GetGlobal: {
+				if (isolated_ && !worker_global(in.b)) break;
 				Kind kind = module_.globals[in.b].kind;
 				put(kind, r[in.a], share(kind, globals_[in.b]));
 				break;
 			}
 			case Op::SetGlobal: {
+				if (isolated_ && !worker_global(in.a)) break;
 				Kind kind = module_.globals[in.a].kind;
 				put(kind, globals_[in.a], share(kind, r[in.b]));
 				break;
@@ -529,8 +544,43 @@ bool Interpreter::run(size_t p_depth, Slot *r_result) {
 			case Op::VecFrom:
 				vector_from(in); // `frame` and `r` may be stale after this.
 				break;
-			case Op::Arguments:
+			case Op::Arguments: case Op::SourceArguments:
 				arguments_array(in);
+				break;
+			case Op::TaskChild: case Op::TaskEscape:
+				scope_op(function, in);
+				break;
+			case Op::StreamResults: case Op::StreamSignal: case Op::StreamPull: case Op::StreamClose: case Op::StreamOwn: case Op::StreamEnd:
+				stream_op(function, in);
+				break;
+			case Op::TaskSignalWait: case Op::TaskSignalRead: case Op::TaskOwn: case Op::TaskSignal: case Op::TaskAll: case Op::TaskAny:
+			case Op::TaskWait: case Op::TaskWaitScoped: case Op::TaskRead: case Op::TaskComplete: case Op::TaskFail: case Op::TaskDelay: case Op::TaskCancel:
+				task_op(function, in);
+				break;
+			case Op::AtomicNew: case Op::AtomicLoad: case Op::AtomicStore: case Op::AtomicAdd: case Op::AtomicCompare:
+				atomic_op(function, in);
+				break;
+			case Op::ParallelEachAsync:
+				if (!r[in.a].p) raise_null();
+				else parallel_each(r[in.b].i, static_cast<Object *>(r[in.c].p), static_cast<Object *>(r[in.a].p));
+				break;
+			case Op::ParallelEach:
+				parallel_each(r[in.a].i, static_cast<Object *>(r[in.b].p));
+				break;
+			case Op::WorkerSupports: {
+				const auto *name = static_cast<const Str *>(r[in.b].p);
+				r[in.a].bits = name && supports_worker_type(name->view());
+				break;
+			}
+			case Op::TaskWorkers:
+				if (auto *pool = host_.source.work_pool(); pool && !isolated_) r[in.a].i = static_cast<int32_t>(pool->capacity());
+				else r[in.a].i = isolated_ ? 0 : static_cast<int32_t>(worker_capacity());
+				break;
+			case Op::TaskRun: case Op::TaskRunTake:
+				run_job(function, in);
+				break;
+			case Op::WorkerOpen: case Op::WorkerPost: case Op::WorkerDrain: case Op::WorkerClose:
+				worker_op(function, in);
 				break;
 			case Op::Native:
 				native_op(in); // `frame` and `r` may be stale after this.
@@ -628,6 +678,11 @@ bool Interpreter::run(size_t p_depth, Slot *r_result) {
 			case Op::ObjectText:
 				assign(Kind::Str, r[in.a], text(object_text(static_cast<Object *>(r[in.b].p))));
 				break;
+			case Op::CaughtStack: {
+				Slot text{};
+				text.p = AsyncDebug(*this).stack(static_cast<Object *>(r[in.b].p));
+				put(Kind::Str, r[in.a], text);
+			} break;
 			case Op::ErrorStack: {
 				// In an Error's constructor: the frames below it, and below any constructor of an error
 				// class that called it with `super`.

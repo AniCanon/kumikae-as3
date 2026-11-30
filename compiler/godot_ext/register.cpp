@@ -1,10 +1,15 @@
 // The extension's entry point: registers ActionScript 3 as a Godot scripting language.
 #include "ios_export.h"
+#include "async_monitors.h"
 #include "language.h"
 #include "play_build.h"
 #include "program.h"
 #include "script.h"
 #include "script_editor.h"
+#include "web_source_debug.h"
+#include "web_worker.h"
+#include "worker_engine.h"
+#include "godot_worker_engine.h"
 
 #include <godot_cpp/classes/editor_plugin_registration.hpp>
 #include <godot_cpp/classes/engine.hpp>
@@ -14,6 +19,10 @@
 
 #if defined(__EMSCRIPTEN__)
 #include <functional>
+#ifndef __EMSCRIPTEN_PTHREADS__
+#include "web_worker_source.h"
+#include <godot_cpp/classes/file_access.hpp>
+#endif
 #if defined(_LIBCPP_AVAILABILITY_HAS_HASH_MEMORY) && _LIBCPP_AVAILABILITY_HAS_HASH_MEMORY
 // Godot 4.7's Web export template is built with Emscripten 4.0.20 (LLVM 20), whose libc++ dylib does not
 // export std::__hash_memory (added in LLVM 21). Provide it locally so newer Emscripten toolchains link.
@@ -40,6 +49,8 @@ static void initialize(ModuleInitializationLevel p_level) {
 		EditorPlugins::add_by_type<AS3ExportEditor>();
 		GDREGISTER_INTERNAL_CLASS(AS3SyntaxHighlighter);
 		GDREGISTER_INTERNAL_CLASS(AS3ScriptSaver);
+		GDREGISTER_INTERNAL_CLASS(AS3WebWorkerPanel);
+		GDREGISTER_INTERNAL_CLASS(AS3WebDebugger);
 		GDREGISTER_INTERNAL_CLASS(AS3ScriptEditor);
 		EditorPlugins::add_by_type<AS3ScriptEditor>();
 	}
@@ -48,11 +59,29 @@ static void initialize(ModuleInitializationLevel p_level) {
 		return;
 	}
 	kas3::note_main_thread();
+#if !defined(__EMSCRIPTEN__) || defined(__EMSCRIPTEN_PTHREADS__)
+	kas3::prepare_worker_singletons();
+	kas3::vm::set_worker_engine_factory(kas3::make_godot_worker_engine);
+#endif
+#if defined(__EMSCRIPTEN__) && !defined(__EMSCRIPTEN_PTHREADS__)
+#if defined(KAS3_WEB_SOURCE_DEBUGGER)
+	kas3::begin_web_worker_debug();
+#endif
+	kas3::vm::set_web_worker_source([]() -> std::vector<uint8_t> {
+#if defined(KAS3_WEB_SOURCE_DEBUGGER)
+		const PackedByteArray source = FileAccess::get_file_as_bytes(kas3::web_worker_script());
+#else
+		const PackedByteArray source = FileAccess::get_file_as_bytes(kas3::WEB_WORKER.packed);
+#endif
+		return source.is_empty() ? std::vector<uint8_t>() : std::vector<uint8_t>(source.ptr(), source.ptr() + source.size());
+	});
+#endif
 	GDREGISTER_CLASS(AS3Language);
 	GDREGISTER_CLASS(AS3Script);
 	GDREGISTER_CLASS(AS3ScriptLoader);
 	AS3Language::singleton = memnew(AS3Language);
 	Engine::get_singleton()->register_script_language(AS3Language::singleton);
+	kas3::async_monitors(true);
 	loader.instantiate();
 	ResourceLoader::get_singleton()->add_resource_format_loader(loader);
 }
@@ -67,10 +96,15 @@ static void terminate(ModuleInitializationLevel p_level) {
 	if (p_level != MODULE_INITIALIZATION_LEVEL_SCENE) {
 		return;
 	}
+	kas3::async_monitors(false);
 	ResourceLoader::get_singleton()->remove_resource_format_loader(loader);
 	loader.unref();
 	kas3::play::finish(); // Its thread, if the shutdown before this did not come.
 	kas3::Project::unload();
+#if defined(KAS3_WEB_SOURCE_DEBUGGER) && defined(__EMSCRIPTEN__) && !defined(__EMSCRIPTEN_PTHREADS__)
+	kas3::end_web_worker_debug();
+#endif
+	kas3::vm::set_worker_engine_factory(nullptr);
 	kas3::forget_defaults();
 	kas3::forget_class_text();
 	kas3::forget_class_signals();

@@ -34,6 +34,19 @@ internal object GodotLaunch {
     fun command(godot: Path, project: Path, scene: String): List<String> =
         listOf(godot.toString(), "--path", project.toString()) + listOfNotNull(scene.trim().takeIf { it.isNotEmpty() })
 
+    fun debugArguments(project: Path, scene: String): Map<String, Any> {
+        val root = project.toRealPath()
+        val selected = scene.trim()
+        val resource = if (selected.isEmpty()) {
+            "main"
+        } else {
+            val path = root.resolve(selected.removePrefix("res://")).normalize()
+            require(path.startsWith(root)) { "The scene must be inside the Godot project." }
+            "res://" + root.relativize(path).joinToString("/")
+        }
+        return mapOf("project" to root.toString(), "scene" to resource, "playArgs" to listOf("--", "--kas3-debug"))
+    }
+
     /** A folder with a Godot project file and at least one AS3 script, not counting what Godot keeps for itself. */
     fun isAs3Game(project: Path): Boolean {
         if (!Files.isRegularFile(project.resolve("project.godot"))) return false

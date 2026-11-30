@@ -109,7 +109,9 @@ Modifiers Parser::parse_modifiers() {
 				break;
 			case TokenKind::Identifier: {
 				std::string_view word = text(current_);
-				if (word == "static") {
+				if (word == "async" && peek2().kind == TokenKind::KwFunction) {
+					bit = Modifiers::Async;
+				} else if (word == "static") {
 					bit = Modifiers::Static;
 				} else if (word == "final") {
 					bit = Modifiers::Final;
@@ -135,7 +137,8 @@ Modifiers Parser::parse_modifiers() {
 			error_at(current_.offset, "only one access modifier is allowed", false);
 		}
 		modifiers.bits |= bit;
-		advance();
+		if (bit == Modifiers::Async) advance_concurrency_keyword();
+		else advance();
 	}
 }
 
@@ -224,13 +227,14 @@ ClassDecl *Parser::parse_class(uint32_t p_offset, Modifiers p_modifiers, List<Me
 void Parser::parse_interface_member(uint32_t p_start, std::vector<FunctionDecl *> &r_methods) {
 	List<Metadata> metadata = parse_metadata_tags();
 	uint32_t modifiers_at = current_.offset;
-	if (parse_modifiers().bits) {
+	const Modifiers modifiers = parse_modifiers();
+	if (modifiers.bits & ~Modifiers::Async) {
 		error_at(modifiers_at, "interface methods cannot have modifiers", false);
 	}
 	if (at(TokenKind::KwFunction)) {
 		advance();
 		uint32_t body_at = 0;
-		FunctionDecl *function = parse_function_rest(p_start, Modifiers(), metadata, false, true, true);
+		FunctionDecl *function = parse_function_rest(p_start, modifiers, metadata, false, true, true);
 		if (function->body) {
 			body_at = function->body->offset;
 			error_at(body_at, "interface methods cannot have a body", false);

@@ -82,7 +82,7 @@ class Typer {
 	Fit fits(const Type *p_from, const Type *p_to) const;
 
 	// Reports a value that does not fit where it is stored or passed.
-	void store(Expr *p_value, const Type *p_to);
+	void store(Expr *p_value, const Type *p_to, bool p_check_assignment = false);
 
 	// Reports a write to something that can't be written: `x = ...`, `x += ...`, `x++`.
 	void written(Expr *p_target);
@@ -241,6 +241,14 @@ class Typer {
 	void statement(Stmt *p_statement);
 
 	void returned(Return *p_return);
+	enum class WorkerPayload { Message, JobInput, JobResult };
+	bool worker_payload(const Type *p_type, WorkerPayload p_use = WorkerPayload::Message);
+	bool is_signal(const Type *p_type) const;
+	const Type *signal_result(Expr *p_signal);
+	void check_parallel(Call *p_call);
+	const Type *task_call(Symbol *p_symbol, Call *p_call);
+	const Type *awaited(Expr *p_value, uint32_t p_offset);
+	void check_worker(New *p_new, const Type *p_worker);
 
 	void infer_storage(Block *p_body);
 	void prove_local_uses(Block *p_body, const std::unordered_map<Symbol *, Expr *> &p_initial);

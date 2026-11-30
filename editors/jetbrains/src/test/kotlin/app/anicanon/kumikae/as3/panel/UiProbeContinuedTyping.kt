@@ -5,6 +5,7 @@ import com.intellij.ide.DataManager
 import com.intellij.openapi.actionSystem.IdeActions
 import com.intellij.openapi.command.WriteCommandAction
 import com.intellij.openapi.editor.Editor
+import com.intellij.openapi.editor.ScrollType
 import com.intellij.openapi.editor.actionSystem.TypedAction
 import com.intellij.openapi.project.Project
 
@@ -17,14 +18,21 @@ internal object UiProbeContinuedTyping {
     }
 
     private fun checkAcceptance(project: Project, editor: Editor, backspace: Boolean, replace: Boolean) {
-        val source = "package { import godot.*; public class CompletionProbe extends Node2D { " +
-            "public function run():void { transform.origin.nosuffix; } } }"
+        val source = "package { import godot.*; public class CompletionProbe extends Node2D {\n" +
+            "    public function run():void {\n        transform.origin.nosuffix;\n    }\n} }"
         UiProbeCompletion.edt {
             LookupManager.getInstance(project).hideActiveLookup()
             WriteCommandAction.runWriteCommandAction(project) { editor.document.setText(source) }
             editor.caretModel.moveToOffset(source.indexOf("nosuffix") + 2)
-            UiProbeCompletion.invokeCompletion(project, editor)
+            editor.scrollingModel.scrollToCaret(ScrollType.MAKE_VISIBLE)
         }
+        // IDEA dismisses a completion popup that leaves the viewport during layout after setText.
+        UiProbeCompletion.await("visible continued-typing caret") {
+            val scroll = editor.scrollingModel
+            val caret = editor.visualPositionToXY(editor.caretModel.visualPosition)
+            scroll.visibleArea == scroll.visibleAreaOnScrollingFinished && scroll.visibleArea.contains(caret)
+        }
+        UiProbeCompletion.edt { UiProbeCompletion.invokeCompletion(project, editor) }
         awaitLookup(editor)
         UiProbeFocus.checkLookup(project, editor)
         UiProbeCompletion.edt {

@@ -57,14 +57,19 @@ says the library must be built again and runs the scripts on the interpreter. A 
 exits with status 2.
 
 `RUNTIME_LAYOUT` is one number in `layout.h`. Raise it by hand with every change that would make a library
-built earlier be misread. The sizes of the shared structs are asserted beside it, so a struct that changes
-size without the number moving doesn't build.
+built earlier be misread. The number also identifies the 48-bit pointer encoding on 64-bit desktop
+Linux. A Linux host rejects a program library built with the earlier untyped-value decoder. Static
+assertions check the sizes of the shared structs.
 
 ### Recycled objects
 
 An object that holds only numbers and Booleans isn't returned to the heap when generated code releases its
 last reference. `release()` keeps the block on a list (`ObjectCache`), and `made_object()` gives it to the
 next `new` of such a class, inline. The blocks go back to the heap when the host ends.
+
+Generated async functions allocate their Task frames through the interpreter's heap. A frame can hold
+references across an await. The heap releases those references before retaining an empty block for
+the next call of the same function. Suspended tasks and tasks the caller still holds retain their identity.
 
 ## The library
 
@@ -110,7 +115,8 @@ constructor called, so a program library written with `kas3c cpp --remember` tel
   `c->remembers` is set. No other constructor does, and a library written without the option has no such
   call: its C++ is the same to the byte.
 - **The record is the interpreter's own,** in the same room after the object's fields. A reload onto the
-  interpreter reads it as it reads the records it made itself.
+  interpreter reads it as it reads the records it made itself. Installing a library for the same source
+  preserves these records so a subsequent constructor edit can still update the object.
 - **Recycled objects keep their room.** A class whose constructor takes only numbers and Booleans is still
   recycled. A class that takes text is freed by the heap, which gives the text up. When a block is made
   into a new object, `made_object()` empties the fields and the record's first slot, which says nothing is
@@ -188,3 +194,10 @@ loses a fast path fails a test and not only a timing.
 ## Tests
 
 The `native` group, in the normal build and the sanitizer build, and `test_runtime`.
+
+
+### Generated jobs and worker handlers
+
+A native `Task.run` request can carry the immutable program library to a worker in the same process. The worker lazily creates its own runtime context, heap, globals and restricted engine adapter. Arithmetic, indexed vector loops, atomics and checked direct calls run as generated code. The runtime checks each reachable direct call and static initializer before selecting the generated path. A job needing dynamic dispatch, a closure call or an engine operation runs in the lane's isolated interpreter. Both paths return through the same transfer and completion queue. Compiled loop backedges poll for cancellation and timeouts on the worker itself.
+
+A persistent worker applies the same checks to `onMessage`, each script constructor and each class initializer in the handler's inheritance chain. All of them must be eligible for the same program library. The worker constructs its handler once and uses one private context until it finishes. The main thread joins its workers before it unloads the program library. Independent Web workers execute the transmitted IR in their own Wasm instance.

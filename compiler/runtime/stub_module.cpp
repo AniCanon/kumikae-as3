@@ -90,7 +90,12 @@ ir::Function thunk_function(const ThunkInfo &p_info) {
 	for (int n = 0; n < 3; n++) {
 		if (shape[n] == 'A') {
 			*operands[n] = static_cast<uint32_t>(function.argument_lists.size());
-			function.argument_lists.emplace_back(p_info.list, p_info.list + p_info.list_size);
+			if (in.op == Op::TaskRunTake) {
+				function.argument_lists.emplace_back(p_info.list, p_info.list + p_info.c);
+				function.argument_lists.emplace_back(p_info.list + p_info.c, p_info.list + p_info.list_size);
+			} else {
+				function.argument_lists.emplace_back(p_info.list, p_info.list + p_info.list_size);
+			}
 		}
 	}
 	function.code.push_back(in);

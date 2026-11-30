@@ -18,6 +18,18 @@ python3 compiler/tests/run_golden.py compiler/build/kas3c compiler/tests
 python3 compiler/tests/run_programs.py compiler/build/kas3c compiler/tests
 ```
 
+To check that a compiler change preserves generated C++, compare both compilers on one checkout's
+existing programs. The third path names the baseline's test sources, so new language features do
+not enter the comparison.
+
+```sh
+python3 compiler/tests/compare_plain_cpp.py "$BASELINE/compiler/build/kas3c" compiler/build/kas3c "$BASELINE/compiler/tests"
+```
+
+The check compares the relative filenames and every byte from all four combinations of `--unit`
+and `--remember`. It covers the runnable and timeout fixtures, runnable Godot corpus, standalone
+benchmarks, and Godot integration and frame benchmark projects. Add `--show` to print unified diffs.
+
 ## The suites
 
 | Where | What it tests | Group |
@@ -25,7 +37,7 @@ python3 compiler/tests/run_programs.py compiler/build/kas3c compiler/tests
 | `test_*.cpp`, with `check.h` | One part of the compiler each, in C++ | One group for each file |
 | `golden/ok`, `golden/errors` | The parser: a `.as` file, and the tree (`.ast`) or the errors (`.diag`) it must give | `golden` |
 | `golden/names`, `golden/types` | Name resolution and types: a `.as` file, and the exact output of `kas3c check` with `--dump-names` or `--dump-types` | `golden` |
-| `run/` | Whole programs on the interpreter: a `.as` file with its expected output (`.out`), its expected errors (`.err`), and its IR (`.ir`) where the IR is pinned | `programs` |
+| `run/` | Whole programs on the interpreter: a `.as` file with its expected output (`.out`), its expected errors (`.err`), an optional exit code (`.status`, for a diagnostic that lets the program finish), and its IR (`.ir`) where the IR is pinned | `programs` |
 | `run/refused/` | One program for each construct the interpreter doesn't run yet, with the error it must give | `programs` |
 | `run/stopped/` | Programs that never end. Each runs with a time limit of a tenth of a second and must be stopped by Error #1502, on the interpreter and as native code | `programs`, `native` |
 | `run_native.py` | The programs of `run/` as native code: written by `kas3c cpp`, built with the system's C++ compiler, and held to the same `.out` and `.err` | `native` |
@@ -114,10 +126,24 @@ every run shares the test project.
   Godot's macOS export templates, and skips itself without them.
 - **`play_godot.py`** tests the extension building a program library on Play: a project played twice,
   edited between runs, with the setting off, with no compiler, and with a compiler that fails.
+  `play_reload_race.py` finishes an older compilation after a newer edit. `native_edit.py` checks a live
+  return to generated code with an outstanding job, worker requests, a signal wait, static state, closures,
+  and a subsequent constructor edit in a real Godot game. An incompatible mailbox edit and a class
+  removal reachable only from static state must both leave a pending job running.
 - **`timeout.gd`** runs on the interpreter and from a native start: a script stuck in a loop is stopped.
 - **Reload and restart** run from an interpreted start and from a native start.
 
 Every other run turns the Play build off with `KAS3_NATIVE_PLAY=0`.
+
+On headless ARM64 Linux, the native-edit and out-of-order build fixtures passed with Debian GCC 12.2
+and the official Godot 4.7.2 debug export template. To run a loose project with that template,
+place the executable beside `project.godot` and start it there. The fixtures use the
+`kas3_godot_counts` extension to verify generated code ran. Godot’s terminal debugger also stopped and stepped
+inside a mailbox handler’s `onMessage` method and a function submitted to `Task.run`.
+
+The worker reload fixtures exercise queued mailbox replies and a gated `Task.run` job.
+The job finishes on the old program after an edit removes a class still held in a static field.
+A compatible edit cancels the next job and installs the new script.
 
 ### The first editor scan
 
@@ -222,6 +248,17 @@ fails. Errors don't, because these projects use Flash's library, namespaces and 
 
 ## Benchmarks
 
+To compare existing native game frame times across two release builds, use their respective extension
+projects and compilers. This uses the locally installed Godot .NET, export templates and NuGet cache.
+The runner checks that each export loads its native library and compares checksums across builds.
+
+```sh
+python3 compiler/tests/bench/languages/run.py compiler/tests/godot_project \
+    --against "$BASELINE/compiler/tests/godot_project" --kas3c compiler/build/kas3c \
+    --against-kas3c "$BASELINE/compiler/build/kas3c" --no-workloads --columns native --runs 3
+```
+
+
 Compare two builds on the same machine. For the standard compiler and VM measurements, run seven
 alternating rounds from the repository root.
 
@@ -238,6 +275,7 @@ each workload's result and enforces timing comparisons.
 | `bench/run_bench.py <build> [--against <other build>]` | Compiler checking and VM workloads, including strings, vectors and objects |
 | `bench/web_bundle.py <export> [--against <other export>] [--brotli]` | Raw and compressed bytes for each file and the complete Web export |
 | `bench/run_native_bench.py <build> [--against <other build>]` | Native code against the interpreter, or two native builds with `--against` |
+| [`bench/concurrency/run.py`](bench/concurrency/README.md) | Ten paired AS3 and C# workloads for tasks, signals, streams and worker jobs, plus a quiet-frame baseline |
 | `bench/languages/run.py` | The same workloads in Godot, in C#, GDScript and AS3. See [Performance](../../docs/performance.md#measure-it-yourself) |
 | `bench/recheck.py <build> --against <other build>` | A re-check after an edit, in generated projects of 100,000 and 1,000,000 lines |
 | `bench/completion.py <build> --against <other build>` | Completion in the language server: start-up, warm requests, and requests that follow an edit |
@@ -311,9 +349,70 @@ The tests also hold the benchmarks to the number of times native code falls back
 
 | Script | What it does |
 |---|---|
-| `test_web_export.py [godot]` | Exports a Web pack and verifies that only selected scripts enter its compiled program |
+| `test_web_export.py [godot]` | Verifies script filters and inclusion of the worker runtime only for games that use it |
+| `test_web_worker_reload.py --chrome <executable> <kas3c> <worker.js>` | Runs two handler edits in a real browser worker and checks FIFO successes, failures and retained state |
+| `test_web_worker_browser.py --chrome <executable> <side-module.wasm> <worker.js>` | Exports a game and checks worker delivery, isolation, source traces and recovery in a real browser using the single-threaded Godot template |
+| `test_web_source_debug.py --chrome <executable> <Web kit directory>` | Exports the AS3 debugger game, steps through a mailbox helper, checks locals and Godot frame progress, and disconnects from a stopped job on ordinary and isolated pages |
+| `test_web_parallel_browser.py --chrome <executable> <side-module.wasm> <worker.js>` | Exports a two-vector AS3 loop, checks all 160,000 results and checks overlapping worker-side Wasm calls while Godot continues to process frames, with ordinary and isolated headers |
+| `test_web_debug_worker.py --chrome <executable> <kas3c> <Web kit directory>` | Steps through mailbox and `Task.run` requests on the JSPI and Asyncify workers, including independent pauses, copied stack frames and orderly disconnect. Run both modes on a JSPI-capable browser. |
+| `build_web.sh --source-debugger <path to godot-cpp>` | Builds the ordinary Web kit, the dedicated source-debug side module and both debug worker scripts. |
 | `build_web.sh <path to godot-cpp>` | Builds the Web extension and runs the wasm32 pointer, vector storage and stack checks with the Emscripten SDK's Node.js |
 | `build_ios.sh <path to godot-cpp>` | Builds the extension for iOS, for a device and the Simulator, as an `.xcframework` beside the test project. It needs Xcode, and signs nothing |
 | `test_ios_native.py <booted test simulator UDID> <exported test .app>` | Installs and launches the test game, checks the execution mode in a fresh log and requires every scene check to pass. Use a disposable simulator. `--source-dir <project>` exercises Rider's hot reload setup and `--interpreted` checks an interpreter build |
 | `test_ios_export_modes.py <godot>` | Exports the test game and checks device and Simulator objects, linker settings and legacy preset values. Requires the built extension, iOS runtime and installed export templates |
 | `build_ios_simulator_template.sh <godot source> <out.zip>` | Builds a Godot iOS export template whose Simulator library runs on Apple silicon. Godot's published template has a Simulator library for Intel only |
+
+### Desktop debugger
+
+`debugger_godot.py <godot> <extension>` drives Godot's local debugger in a temporary project.
+It sets an AS3 source breakpoint, inspects running and suspended locals, and steps across `await`
+while another invocation of the same method completes. The producer tests step across a sequence
+yield, an immediately available stream item and a stream that also awaits a timer. The same
+scene runs once with debugging disabled. The `godot_extension` CTest runs this check with the configured desktop extension.
+
+The same CTest starts a headless Godot editor with a remote peer in `debugger_web_editor.py`. It seeds an AS3 gutter breakpoint, reads locals and members from the **Web Workers** tab, and drives Step Over and Continue. The peer checks the worker and stop IDs and the editor heartbeat.
+
+For a full browser-to-editor check, build the desktop editor extension and both Web debugger kits, then run
+`python3 compiler/tests/debugger_web_editor_browser.py --godot <godot> --chrome <chromium> --extension <desktop-library> <web-kit-directory>`.
+It exports the AS3 mailbox fixture, connects Chromium to a real Godot editor over WebSocket and presses the panel’s Step Over and Continue buttons. It checks that the worker’s local changes from 21 to 22 and its object member changes from 0 to 1.
+
+### Worker reload
+
+`test_any_address` checks untyped pointer round trips and numeric tag boundaries. On 64-bit desktop
+Linux it exercises aligned upper-half heap addresses for all five pointer kinds, including a tagged address.
+
+`test_worker_reload` covers owner rollback, multiple queued edits, handler recovery and request IDs.
+`test_worker_reload_values` keeps an old handler executing while the owner reloads, then verifies cyclic
+DTOs, moved fields and the shared atomic cell. The Godot runner edits a temporary copy of
+`godot_worker_reload` while a worker has outstanding replies. To run that scene in an exported Web game,
+build the desktop and compiler-enabled Web extensions, then run:
+
+```sh
+python3 compiler/tests/test_web_game_reload.py --chrome "<Chrome executable>" \
+  compiler/tests/godot_project/bin/web/libkas3_godot_compiler.wasm \
+  compiler/build-web-compiler/kas3_worker.js
+```
+
+The stock release template runs on ordinary and cross-origin-isolated pages. Pass `--debug` for
+the debug template. The test edits the handler through `kas3_web_reload`, checks a rejected edit's
+diagnostic, and verifies delivery of the earlier replies, retained handler state and request IDs.
+
+### Mobile source debugger
+
+Build the optional debug runtimes from installed SDKs and a matching Godot 4.7 C++ bindings checkout.
+
+```sh
+ANDROID_NDK_HOME=/path/to/ndk compiler/tests/build_android_debugger.sh /path/to/godot-cpp
+compiler/tests/build_ios.sh /path/to/godot-cpp --source-debugger
+```
+
+The resulting files under `godot_project/bin/debug/` link the interpreter without the AS3 compiler.
+The desktop `godot_extension` suite checks real Android and iOS debug and release packs, including
+excluded source files. [Export preset and descriptor setup](../../docs/godot.md#debug-a-mobile-export).
+
+`mobile_debugger_peer.gd` receives the fixture from `debugger_godot.py` through Godot’s standard
+remote debugger. Run the peer in a separate minimal Godot project with
+`godot --headless -s mobile_debugger_peer.gd -- <port> 13,15,16`. A debug build of the fixture
+connects with `--remote-debug tcp://127.0.0.1:<port> --breakpoints res://DebugProbe.as:13`.
+On Android, forward that device port with `adb -s <serial> reverse --no-rebind tcp:<port> tcp:<port>`.
+The peer checks the same invocation at all three stops and its sibling’s retained locals.

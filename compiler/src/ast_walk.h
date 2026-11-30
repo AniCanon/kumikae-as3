@@ -34,6 +34,7 @@ void walk(Node *p_node, F &&p_visit) {
 				walk(part, p_visit);
 			}
 			walk(static_cast<TypeRef *>(p_node)->argument, p_visit);
+			walk(static_cast<TypeRef *>(p_node)->second_argument, p_visit);
 			break;
 		case NodeKind::NumberLit:
 		case NodeKind::StringLit:
@@ -74,6 +75,7 @@ void walk(Node *p_node, F &&p_visit) {
 		case NodeKind::TypeApply:
 			walk(static_cast<TypeApply *>(p_node)->base, p_visit);
 			walk(static_cast<TypeApply *>(p_node)->argument, p_visit);
+			walk(static_cast<TypeApply *>(p_node)->second_argument, p_visit);
 			break;
 		case NodeKind::Call:
 			walk(static_cast<Call *>(p_node)->callee, p_visit);
@@ -82,6 +84,9 @@ void walk(Node *p_node, F &&p_visit) {
 		case NodeKind::New:
 			walk(static_cast<New *>(p_node)->callee, p_visit);
 			each(static_cast<New *>(p_node)->arguments);
+			break;
+		case NodeKind::Await:
+			walk(static_cast<Await *>(p_node)->value, p_visit);
 			break;
 		case NodeKind::Unary:
 			walk(static_cast<Unary *>(p_node)->operand, p_visit);
@@ -145,6 +150,9 @@ void walk(Node *p_node, F &&p_visit) {
 			break;
 		case NodeKind::Return:
 			walk(static_cast<Return *>(p_node)->value, p_visit);
+			break;
+		case NodeKind::Yield:
+			walk(static_cast<Yield *>(p_node)->value, p_visit);
 			break;
 		case NodeKind::Throw:
 			walk(static_cast<Throw *>(p_node)->value, p_visit);

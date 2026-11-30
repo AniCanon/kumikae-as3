@@ -38,6 +38,8 @@ class TimeLimit {
 	std::mutex mutex_;
 	std::condition_variable wake_;
 	bool ending_ = false;
+	bool worker_ = false;
+	const std::atomic<bool> *shutdown_ = nullptr;
 	void watch();
 
 public:
@@ -52,10 +54,17 @@ public:
 	bool up = false;
 	// The limit, in milliseconds (0 for none): the thread is started, or stopped and waited for.
 	void set(uint32_t p_milliseconds);
+	void set_worker(uint32_t p_milliseconds, const std::atomic<bool> *p_shutdown) {
+		worker_ = true;
+		limit_ = p_milliseconds;
+		shutdown_ = p_shutdown;
+		context_.alarm.store(true, std::memory_order_relaxed);
+	}
 	uint32_t limit() const { return limit_; }
 	// A call from outside begins that no other is running inside (vm::NativeCode::call_began): the time
 	// kept is its own, and an error of the limit's that ended the one before is no longer on its way.
 	void began() {
+		if (worker_) began_ = clock_.elapsed();
 		call_.store(call_.load(std::memory_order_relaxed) + 1, std::memory_order_relaxed);
 		up = false;
 	}

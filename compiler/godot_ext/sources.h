@@ -11,11 +11,13 @@
 namespace kas3 {
 namespace ir { struct Module; }
 
+inline constexpr char MOBILE_DEBUG_FEATURE[] = "kas3_source_debug";
+inline constexpr char MOBILE_DEBUG_MODULE[] = "res://.kas3/debug.kas3";
 inline constexpr char PRECOMPILED_MODULE[] = "res://.kas3/program.kas3";
 
 // Lower a set of project scripts in the same order in a game and during export.
 bool compile_scripts(std::vector<std::string> files, const godot::String &root, ir::Module *r_module, std::string *r_errors,
-		const std::vector<std::string> &extra = {});
+		const std::vector<std::string> &extra = {}, bool debug = false);
 // Whether this run leaves the project-relative path out as part of a test folder.
 bool excluded_script(std::string_view p_path);
 
