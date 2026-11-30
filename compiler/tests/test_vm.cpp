@@ -206,6 +206,37 @@ static void test_time_limit() {
 	CHECK_EQ(vm::live_strings(), (size_t)0);
 }
 
+static void test_debug_closure_cells() {
+	Compilation compilation;
+	compilation.add("Main.as", "package { public class Main { public function Main() {\n"
+			"var value:int = 4;\nconst locked:int = 3;\nvar call:Function = function():void {\n"
+			"trace(value, locked);\n};\ncall();\n} } }");
+	compilation.check();
+	ir::Module module;
+	CHECK(ir::lower(compilation, &module, ir::LowerMode::DebugLibrary));
+	for (uint32_t i = 0; i < module.classes.size(); ++i) if (module.classes[i].name == "Main") module.entry_class = i;
+	Recorder host;
+	vm::Interpreter interpreter(module, host);
+	int visits = 0;
+	interpreter.set_statement_hook([](vm::Interpreter &vm, void *data) {
+		const size_t frame = vm.depth() - 1;
+		const int line = vm.line_at(frame);
+		if (line != 5 && line != 7) return true;
+		vm::Slot slot{};
+		ir::Kind kind = ir::Kind::Void;
+		CHECK(vm.local_at(frame, "value", &slot, &kind) && kind == ir::Kind::I32);
+		CHECK_EQ(slot.i, line == 7 ? 4 : 8);
+		slot.i = line == 7 ? 8 : 9;
+		CHECK(vm.set_local_at(frame, "value", ir::Kind::I32, slot));
+		CHECK(!vm.set_local_at(frame, "locked", ir::Kind::I32, slot));
+		++*static_cast<int *>(data);
+		return true;
+	}, &visits);
+	CHECK(interpreter.run_program());
+	CHECK_EQ(visits, 2);
+	CHECK_EQ(host.printed, std::string("9 3\n"));
+}
+
 static void test_statement_hook() {
 	Compilation compilation;
 	compilation.add("Main.as", PROGRAM);
@@ -5019,6 +5050,7 @@ int main() {
 	test_entry_points();
 	test_time_limit();
 	test_statement_hook();
+	test_debug_closure_cells();
 	test_refused_program();
 	test_host_clock();
 	test_random_isolation();

@@ -5,6 +5,7 @@
 // the environment the function itself was given. Every read and write of the variable, in the function
 // and in those written inside it, goes through that object, so that they all see one variable.
 #include "lower_bodies.h"
+#include "debug_environment.h"
 #include "lower_engine_values.h"
 #include "lower_functions.h"
 #include "lower_library_values.h"
@@ -77,6 +78,11 @@ void Functions::make_environment(FunctionDecl *p_decl) {
 		const Kind kind = l_.kind_at(local);
 		const bool declared = symbol->kind == SymbolKind::Local || (symbol->kind == SymbolKind::Parameter && !symbol->is_rest);
 		klass.fields.push_back({ symbol->name, kind, declared && kind == Kind::Obj ? l_.declared_class(symbol->type) : NONE });
+		if (l_.debugging_) {
+			const auto *source = l_.fn().local(symbol->name);
+			klass.fields.back().constant = !source || source->access != Local::Writable;
+			klass.fields.back().starts_null = source && source->starts_null;
+		}
 		if (is_engine(kind) && local < l_.fn().engine_types.size()) {
 			klass.fields.back().engine_type = l_.fn().engine_types[local];
 		}
@@ -85,6 +91,7 @@ void Functions::make_environment(FunctionDecl *p_decl) {
 	l_.own_layout_.klass = static_cast<uint32_t>(l_.module_.classes.size()) - 1;
 	const uint32_t position = p_decl->offset;
 	l_.own_env_reg_ = l_.reg(Kind::Obj);
+	if (l_.debugging_) l_.fn().locals.push_back({ DEBUG_OWN_ENVIRONMENT, l_.own_env_reg_ });
 	l_.emit(Op::New, position, l_.own_env_reg_, l_.own_layout_.klass);
 	if (l_.received_env_) {
 		l_.emit(Op::SetField, position, l_.own_env_reg_, 0, 0); // The environment it was given, from r0.
@@ -255,7 +262,7 @@ void Functions::lower_pending_functions() {
 			}
 			classes[0] = l_.chain_.front().klass;
 		}
-		l_.fn().locals[0].name = "$environment";
+		l_.fn().locals[0].name = l_.debugging_ ? DEBUG_OUTER_ENVIRONMENT : "$environment";
 		if (decl->body) {
 			Statements(l_).declare_locals(decl->body);
 			// A function expression's own name is a variable of its own that holds it: `function f() { f(); }`.

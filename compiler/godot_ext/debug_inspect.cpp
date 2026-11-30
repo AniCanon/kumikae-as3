@@ -4,6 +4,7 @@
 #include "godot_host.h"
 #include "godot_calls.h"
 #include "fields.h"
+#include "debug_capture.h"
 #include "table.h"
 
 #include <godot_cpp/classes/object.hpp>
@@ -91,6 +92,12 @@ std::optional<InspectValue> local(vm::Interpreter &p_vm, size_t p_frame, const s
 	Store store;
 	const auto &fn = p_vm.function_at(p_frame);
 	const auto *var = fn.local(p_name);
+	if (const auto capture = vm::debug_capture(p_vm, p_frame, p_name, var != nullptr)) {
+		const auto &member = p_vm.module().classes[capture->object->klass].fields[capture->field];
+		if (!member.constant) store = [&p_vm, capture, kind](vm::Slot value) { p_vm.set_field(capture->object, capture->field, p_vm.heap().share(kind, value)); };
+		return slot(p_vm, v, kind, store, member.engine_type, member.klass, member.starts_null);
+	}
+	if (!var) return {};
 	if (p_name != "this" && var->access == ir::Local::Writable) {
 		store = [&p_vm, p_frame, p_name, kind](vm::Slot value) { p_vm.set_local_at(p_frame, p_name, kind, value); };
 	}
@@ -229,6 +236,7 @@ class FrameInspection {
 		Array names;
 		if (!cursor_) {
 			for (const auto &var : vm_.function_at(frame_).locals) if (user_name(var.name)) names.push_back(to_godot(var.name));
+			for (const auto &name : vm::debug_capture_names(vm_, frame_)) if (!names.has(to_godot(name))) names.push_back(to_godot(name));
 			return names;
 		}
 		if (!cursor_->object) return inspect_native_keys(cursor_->native);

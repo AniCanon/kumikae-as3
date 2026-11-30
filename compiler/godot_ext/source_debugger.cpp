@@ -246,7 +246,7 @@ Dictionary variables(size_t p_frame, bool p_members) {
 		}
 	} else {
 		for (const auto &local : vm.function_at(p_frame).locals) {
-			if (local.name != ir::async_protocol::DEBUG_GENERATOR && vm.local_at(p_frame, local.name, &value, &kind)) {
+			if (!local.name.empty() && local.name.front() != '$' && vm.local_at(p_frame, local.name, &value, &kind)) {
 				names.push_back(text(local.name));
 				values.push_back(debug_value(value, kind));
 			}
