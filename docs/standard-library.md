@@ -271,7 +271,7 @@ Godot's supported packed values are `PackedByteArray`, `PackedInt32Array`, `Pack
 `PackedVector3Array`, `PackedVector4Array` and `PackedColorArray`. AS3 code imports their
 classes from `godot`.
 A native Godot worker can construct vectors and colors, access their components, and call `length()` on
-`Vector2` and `Vector3`. Packed arrays can be constructed, read and updated in a worker. A job can
+`Vector2` and `Vector3`. Use the packed array methods `get(index)` and `set(index, value)` for indexed access in a worker. A job can
 build a private `AStar2D` graph with `addPoint` and `connectPoints` and return `getIDPath` or
 `getPointPath` as a packed array. A `Task.run` parameter declared as a Godot reference object, including `Image` or `AStar2D`,
 fails the type check. A reference hidden inside an `Array` or `Object` raises an error when

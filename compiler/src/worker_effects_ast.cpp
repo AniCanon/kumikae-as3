@@ -32,15 +32,32 @@ bool node_type(const Symbol *p_type, const Symbol *p_node) {
 bool unavailable_member(const Symbol &p_member, const Member *p_access, const Symbol *p_object, const Package *p_godot) {
 	if (!p_access || !p_member.owner || p_member.owner->package != p_godot || p_member.is_const) return false;
 	if (p_member.is_static()) {
-		return worker_api::resource(p_member.owner->name) &&
+		return (worker_api::resource(p_member.owner->name) || worker_api::value(p_member.owner->name)) &&
 				!(p_member.owner->name == "Image" && p_member.name == "createEmpty");
 	}
 	const auto *type = p_access->object->type;
 	if (!p_member.is_instance_member() || !type || type->kind != Type::Instance || type->symbol->package != p_godot) return false;
 	const auto &receiver = type->symbol->name;
-	if (!node_type(type->symbol, p_object) && !worker_api::contains(worker_api::packed_types, receiver)) return false;
+	if (!node_type(type->symbol, p_object) && !worker_api::value(receiver)) return false;
 	const auto name = godot_name(p_member.owner->name, p_member.name);
-	return !name || !worker_api::instance_method(receiver, *name);
+	return !name || !(worker_api::component(receiver, *name) || worker_api::instance_method(receiver, *name));
+}
+
+const Symbol *engine_value(const Expr *p_expr, const Package *p_package) {
+	const auto *type = p_expr ? p_expr->type : nullptr;
+	auto *s = type && type->kind == Type::Instance ? type->symbol : nullptr;
+	return s && s->package == p_package && worker_api::value(s->name) ? s : nullptr;
+}
+
+bool shared_constant(Compilation &p_compilation, Symbol &p_symbol) {
+	const auto *type = p_compilation.type_of(p_symbol.type);
+	// Only value slots and immutable strings can be copied by the isolated VM.
+	if (type->kind == Type::Instance && type->symbol && type->symbol->unit->is_builtin) {
+		for (auto scalar : { "int", "uint", "Int64", "Number", "Boolean", "byte", "float", "String" }) {
+			if (type->symbol == p_compilation.builtin(scalar)) return false;
+		}
+	}
+	return true;
 }
 
 } // namespace
@@ -55,17 +72,40 @@ WorkerSummary worker_summary(Compilation &p_compilation, Node *p_body) {
 		const auto report = [&](uint32_t offset, std::string what) {
 			result.issues.push_back({ offset, "worker code cannot " + std::move(what) });
 		};
+		const auto operation = [&](TokenKind op, Expr *left, Expr *right = nullptr) {
+			auto *value = engine_value(left, godot);
+			if (!value) value = engine_value(right, godot);
+			if (value) report(part->offset, "use operator " + quoted(token_kind_spelling(op)) + " on Godot " + quoted(value->name));
+		};
 		switch (part->kind) {
 			case NodeKind::FunctionDecl: case NodeKind::FunctionExpr:
 				return false; // Defining a function does not run its body.
 			case NodeKind::Assign: {
 				auto *assignment = static_cast<Assign *>(part);
 				writes[assignment->target] = assignment->op != TokenKind::Assign;
+				if (assignment->op != TokenKind::Assign) operation(assignment->op, assignment->target, assignment->value);
 			} break;
 			case NodeKind::Postfix: writes[static_cast<Postfix *>(part)->operand] = true; break;
 			case NodeKind::Unary: {
 				auto *prefix = static_cast<Unary *>(part);
+				if (prefix->op == TokenKind::Plus || prefix->op == TokenKind::Minus) operation(prefix->op, prefix->operand);
 				if (prefix->op == TokenKind::PlusPlus || prefix->op == TokenKind::MinusMinus) writes[prefix->operand] = true;
+			} break;
+			case NodeKind::Index: {
+				const auto *value = engine_value(static_cast<Index *>(part)->object, godot);
+				if (value) report(part->offset, "index Godot " + quoted(value->name));
+			} break;
+			case NodeKind::Binary: {
+				auto *binary = static_cast<Binary *>(part);
+				switch (binary->op) {
+					case TokenKind::Plus: case TokenKind::Minus: case TokenKind::Star: case TokenKind::Slash:
+					case TokenKind::Percent: case TokenKind::Equal: case TokenKind::NotEqual: case TokenKind::Less:
+					case TokenKind::LessEqual: case TokenKind::Greater: case TokenKind::GreaterEqual:
+					case TokenKind::StrictEqual: case TokenKind::StrictNotEqual:
+						operation(binary->op, binary->left, binary->right);
+						break;
+					default: break;
+				}
 			} break;
 			case NodeKind::Call: {
 				auto *callee = static_cast<Call *>(part)->callee;
@@ -92,9 +132,10 @@ WorkerSummary worker_summary(Compilation &p_compilation, Node *p_body) {
 				if (!s || !s->unit) break;
 				auto *member = part->kind == NodeKind::Member ? static_cast<Member *>(part) : nullptr;
 				const uint32_t at = member ? member->name_offset : part->offset;
-				if (!s->unit->is_declaration && !s->is_const &&
+				if (!s->unit->is_declaration &&
 						(s->kind == SymbolKind::Variable || (s->kind == SymbolKind::Field && s->is_static()))) {
-					report(at, "access mutable global " + quoted(p_compilation.qualified_name(s)));
+					if (!s->is_const) report(at, "access mutable global " + quoted(p_compilation.qualified_name(s)));
+					else if (shared_constant(p_compilation, *s)) report(at, "access shared constant " + quoted(p_compilation.qualified_name(s)));
 				} else if (s->is_static() && !s->is_const && s->owner && s->owner->package == godot &&
 						(has_tag(s->owner, "Singleton") || s->owner->name == "FileAccess" || s->owner->name == "DirAccess") &&
 						!worker_api::allows(s->owner->name, s->name, false)) {

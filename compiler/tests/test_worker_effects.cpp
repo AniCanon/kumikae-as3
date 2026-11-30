@@ -39,7 +39,39 @@ static void interface_dispatch_edits() {
 	CHECK(project.format_diagnostics(false).find("worker code cannot access mutable global 'Other.shared'") != std::string::npos);
 }
 
+static void worker_values_and_defaults() {
+	Compilation project;
+	project.add(GODOT_DECLARATIONS_PATH, godot_declarations(), true);
+	project.add("Job.as", R"(package { import godot.*; public class Job {
+		private static const lookup:Array = [1];
+		private static const count:int = 2;
+		private static var shared:int;
+		private static function pick(n:int = shared):int { return n; }
+		public static function work():void {
+			var point:Vector3 = new Vector3(1, 2, 3);
+			var scaled:Vector3 = point * 2;
+			var unit:Vector3 = point.normalized();
+			var shade:Color = new Color(0, 0, 0).lerp(new Color(1, 1, 1), 0.5);
+			var packed:PackedInt32Array = new PackedInt32Array();
+			packed[0] = int(point.length());
+			trace(packed[0], lookup.length, pick(), count, point.x);
+		}
+		public function start():void { Task.run(work); }
+	} })");
+	project.check();
+	const auto report = project.format_diagnostics(false);
+	for (const auto *message : { "worker code cannot use operator '*' on Godot 'Vector3'", "worker code cannot use Godot 'Vector3.normalized'",
+			"worker code cannot use Godot 'Color.lerp'", "worker code cannot index Godot 'PackedInt32Array'",
+			"worker code cannot access shared constant 'Job.lookup'", "worker code cannot access mutable global 'Job.shared'" }) {
+		CHECK(report.find(message) != std::string::npos);
+	}
+	CHECK(report.find("Job.count") == std::string::npos);
+	CHECK(report.find("Vector3.length") == std::string::npos);
+	CHECK(report.find("Vector3.x") == std::string::npos);
+}
+
 int main() {
+	worker_values_and_defaults();
 	interface_dispatch_edits();
 	const std::string root = "package { public class Game { public static function job():int { return Util.middle(); } "
 			"public function start():void { Task.run(job); } } }";
