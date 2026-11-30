@@ -35,6 +35,7 @@ dependencies {
         local(riderHome.get())
         bundledPlugin("org.jetbrains.plugins.textmate")
         bundledModule("intellij.platform.lsp")
+        bundledModule("intellij.platform.dap")
         bundledPlugin("intellij.testRunner.plugin")
         plugin("com.redhat.devtools.lsp4ij", lsp4ijVersion)
         pluginVerifier()
@@ -130,6 +131,19 @@ val ideaAdapterJar = tasks.register<Jar>("ideaAdapterJar") {
 }
 tasks.withType<PrepareSandboxTask>().configureEach {
     from(ideaAdapterJar) { into("${intellijPlatform.projectName.get()}/lib/modules") }
+}
+
+// DAP is a bundled platform module. Load the debugger only in IDEs which provide it.
+val debugger = sourceSets.create("debugger") {
+    compileClasspath += sourceSets.main.get().compileClasspath
+}
+kotlin.target.compilations.named(debugger.name) { associateWith(kotlin.target.compilations.getByName("main")) }
+val debuggerJar = tasks.register<Jar>("debuggerJar") {
+    archiveFileName = "kumikae.as3.debugger.jar"
+    from(debugger.output)
+}
+tasks.withType<PrepareSandboxTask>().configureEach {
+    from(debuggerJar) { into("${intellijPlatform.projectName.get()}/lib/modules") }
 }
 
 tasks.test { useJUnitPlatform() }

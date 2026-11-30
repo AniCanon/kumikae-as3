@@ -238,6 +238,8 @@ index, read captured numeric scalars, and update local numeric values or an `Ato
 A secure, cross-origin-isolated Web page can share the same counter with jobs and persistent workers
 even though each has its own Wasm heap. To enable this on your server, send the response headers
 `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp`.
+In the JetBrains Web run configuration, **Enable cross-origin isolation** turns on both headers for the local preview. Third-party assets need CORS or a compatible cross-origin resource policy.
+
 Check `Task.supportsWorkerType("AtomicInt")` at runtime. A counter used locally works on every export.
 `load()` reads it and `store(value)` replaces it. `add(delta)` and
 `compareExchange(expected, replacement)` return the previous value. The latter writes only when

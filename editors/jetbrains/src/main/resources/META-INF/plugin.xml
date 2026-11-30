@@ -9,6 +9,7 @@
     <depends optional="true" config-file="as3-rider.xml">com.intellij.modules.rider</depends>
     <content>
         <module name="kumikae.as3.lsp4ij"/>
+        <module name="kumikae.as3.debugger"/>
     </content>
     <extensionPoints>
         <extensionPoint name="gameTarget" beanClass="app.anicanon.kumikae.as3.project.GameTargetContribution" dynamic="true"/>

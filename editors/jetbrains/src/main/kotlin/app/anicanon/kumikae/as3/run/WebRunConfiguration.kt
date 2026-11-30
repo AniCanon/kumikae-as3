@@ -29,6 +29,7 @@ class WebRunConfiguration(project: Project, factory: ConfigurationFactory, name:
                     godot.toString(),
                     selectedPreset(),
                 )
+                if (options.isolatedPreview) line.addParameter("--isolated")
                 return KillableColoredProcessHandler(line).also { ProcessTerminatedListener.attach(it) }
             }
         }

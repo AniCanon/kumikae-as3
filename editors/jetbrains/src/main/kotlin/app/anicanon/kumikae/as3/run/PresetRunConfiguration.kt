@@ -20,12 +20,17 @@ import com.intellij.openapi.project.Project
 import com.intellij.util.concurrency.AppExecutorUtil
 import org.jetbrains.compose.swing.components.ComboBox
 import org.jetbrains.compose.swing.components.Label
+import org.jetbrains.compose.swing.components.button.CheckBox
 import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.Path
 
 class PresetOptions : RunConfigurationOptions() {
     private val presetProperty = string("").provideDelegate(this, "preset")
+    private val isolatedProperty = property(false).provideDelegate(this, "isolatedPreview")
+    var isolatedPreview: Boolean
+        get() = isolatedProperty.getValue(this)
+        set(value) = isolatedProperty.setValue(this, value)
     var preset: String
         get() = presetProperty.getValue(this).orEmpty()
         set(value) = presetProperty.setValue(this, value)
@@ -76,8 +81,10 @@ internal class PresetEditor(
     private var presets by mutableStateOf(emptyList<String>())
     private var selected by mutableStateOf("")
     private var problem by mutableStateOf("")
+    private var isolated by mutableStateOf(false)
 
     override fun resetEditorFrom(configuration: PresetRunConfiguration) {
+        isolated = configuration.options.isolatedPreview
         selected = configuration.options.preset
         presets = emptyList()
         problem = "Loading export presets…"
@@ -95,11 +102,18 @@ internal class PresetEditor(
     }
 
     override fun applyEditorTo(configuration: PresetRunConfiguration) {
+        if (platform == "Web") configuration.options.isolatedPreview = isolated
         if (selected.isNotEmpty()) configuration.options.preset = selected
     }
 
     override fun createEditor() = composePanel(this) {
         SettingsSection("$platform launch") {
+            if (platform == "Web") {
+                CheckBox("Enable cross-origin isolation", isolated, { value: Boolean ->
+                    isolated = value
+                    fireEditorStateChanged()
+                })
+            }
             Label("Godot export preset")
             if (problem.isNotEmpty()) {
                 StatusLine(problem)

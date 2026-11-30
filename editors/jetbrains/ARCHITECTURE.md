@@ -53,6 +53,8 @@ Both IDEs talk to the same `kas3c lsp`. The descriptors keep the two clients apa
 | `as3-rider.xml` | In Rider | Rider's own LSP client (`As3LspSupportProvider`) |
 | `kumikae.as3.lsp4ij.xml` | In IntelliJ IDEA with LSP4IJ installed | The LSP4IJ server, parameter help and outline |
 
+The optional `kumikae.as3.debugger` module registers a line breakpoint type and the desktop Game profile with the IDE's bundled DAP client. During Debug, Godot’s editor owns the game process. The client sends the project path, scene and a per-run AS3 debugger flag over loopback. During Run, the plugin launches the game executable directly.
+
 The IDEA adapter declares its LSP4IJ dependency in an optional content module. Its own class loader
 uses the protocol types supplied by LSP4IJ. Rider uses the types shipped with the IDE, including when
 LSP4IJ is installed for another language. An IntelliJ IDEA project without LSP4IJ gets one notification when an AS3 file

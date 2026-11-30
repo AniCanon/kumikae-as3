@@ -20,13 +20,17 @@ internal class GodotRunEditor : SettingsEditor<GodotRunConfiguration>() {
     private var folder by mutableStateOf("")
     private var scene by mutableStateOf("")
 
+    private var debugPort by mutableStateOf("")
+
     override fun resetEditorFrom(configuration: GodotRunConfiguration) {
+        debugPort = configuration.options.debugPort
         godot = configuration.options.godot
         folder = configuration.options.projectFolder
         scene = configuration.options.scene
     }
 
     override fun applyEditorTo(configuration: GodotRunConfiguration) {
+        configuration.options.debugPort = debugPort.trim()
         configuration.options.godot = godot.trim()
         configuration.options.projectFolder = folder.trim()
         configuration.options.scene = scene.trim()
@@ -44,6 +48,7 @@ internal class GodotRunEditor : SettingsEditor<GodotRunConfiguration>() {
                     edited { godot = it }
                 }, placeholder = "Find Godot automatically")
                 LabelledField("Project folder", folder, { edited { folder = it } }, placeholder = "Current project")
+                LabelledField("Godot debugger port", debugPort, { edited { debugPort = it } }, placeholder = "6006")
                 LabelledField("Scene", scene, { edited { scene = it } }, placeholder = "Project main scene")
             }
         }

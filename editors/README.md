@@ -104,6 +104,6 @@ declarations, which the server writes to the system's temporary folder.
 
 - Rename and code actions.
 - Godot's documentation in hover.
-- A debugger. See the [roadmap](../docs/roadmap.md).
+- On-device AS3 stepping. Desktop source breakpoints and stepping are available in [Rider](jetbrains/README.md#debug-a-desktop-game).
 - Windows and Linux. The server and the plugin are written to run there, and neither has been built or
   run on them.

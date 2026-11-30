@@ -1,0 +1,10 @@
+<idea-plugin package="app.anicanon.kumikae.as3.debugger">
+    <dependencies>
+        <module name="intellij.platform.dap"/>
+    </dependencies>
+    <extensions defaultExtensionNs="com.intellij">
+        <platform.dap.debugAdapterSupportProvider implementation="app.anicanon.kumikae.as3.debugger.GodotAdapterProvider"/>
+        <platform.dap.launchArgumentsProvider implementation="app.anicanon.kumikae.as3.debugger.GameDebugArguments"/>
+        <xdebugger.breakpointType implementation="app.anicanon.kumikae.as3.debugger.As3LineBreakpoint"/>
+    </extensions>
+</idea-plugin>

@@ -40,6 +40,11 @@ internal object UiProbeGameRun {
             val app = ApplicationManager.getApplication()
             try {
                 val root = checkNotNull(LocalFileSystem.getInstance().refreshAndFindFileByNioFile(folder))
+                val debugPort = System.getenv("KUMIKAE_DEBUG_PROBE_PORT")
+                if (debugPort != null) {
+                    UiProbeDebugger.run(project, root, debugPort, report)
+                    return
+                }
                 if (System.getenv("KUMIKAE_ARTWORK_UI_ONLY") == "1") {
                     UiProbeGameSettings.run(project, root, report)
                     return

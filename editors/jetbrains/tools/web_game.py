@@ -1,4 +1,5 @@
 """Export a single-threaded Godot Web game and preview its files on loopback."""
+import argparse
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -41,18 +42,28 @@ def build(project, native, godot, preset):
 
 
 class PreviewHandler(SimpleHTTPRequestHandler):
+    def __init__(self, *args, isolated=False, **kwargs):
+        self.isolated = isolated
+        super().__init__(*args, **kwargs)
+
+    def end_headers(self):
+        if self.isolated:
+            self.send_header("Cross-Origin-Opener-Policy", "same-origin")
+            self.send_header("Cross-Origin-Embedder-Policy", "require-corp")
+        super().end_headers()
+
     def log_request(self, code="-", size="-"):
         if isinstance(code, int) and code >= 400:
             super().log_request(code, size)
 
 
-def server_for(product):
-    handler = partial(PreviewHandler, directory=str(product.parent))
+def server_for(product, isolated=False):
+    handler = partial(PreviewHandler, directory=str(product.parent), isolated=isolated)
     return ThreadingHTTPServer(("127.0.0.1", 0), handler)
 
 
-def preview(product):
-    with server_for(product) as server:
+def preview(product, isolated=False):
+    with server_for(product, isolated) as server:
         url = f"http://127.0.0.1:{server.server_port}/{product.name}"
         print(url, flush=True)
         webbrowser.open(url)
@@ -62,21 +73,27 @@ def preview(product):
             return
 
 
-def run(project, native, godot, preset):
+def run(project, native, godot, preset, isolated=False):
     def stop(signum, frame):
         raise SystemExit(128 + signum)
 
     previous = signal.signal(signal.SIGTERM, stop)
     try:
         with tempfile.TemporaryDirectory(prefix="kumikae-preview-") as output:
-            preview(export_project(project, native, godot, preset, Path(output)))
+            preview(export_project(project, native, godot, preset, Path(output)), isolated)
     finally:
         signal.signal(signal.SIGTERM, previous)
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("project", type=Path)
+    parser.add_argument("native", type=Path)
+    parser.add_argument("godot")
+    parser.add_argument("preset")
+    parser.add_argument("--isolated", action="store_true", help="Enable cross-origin isolation in the preview.")
+    args = parser.parse_args()
     try:
-        project, native, godot, preset = sys.argv[1:]
-        run(Path(project), Path(native), godot, preset)
+        run(args.project, args.native, args.godot, args.preset, args.isolated)
     except (ValueError, OSError) as error:
         sys.exit(str(error))
