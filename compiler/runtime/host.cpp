@@ -1,5 +1,6 @@
 #include "native_host.h"
 
+#include "async_protocol.h"
 #include "fast.h"
 #include "held.h"
 #include "ir_binary.h"
@@ -296,9 +297,12 @@ bool is_class(const Context *c, const Object *p_object, uint32_t p_class) {
 		}
 		return false;
 	}
+	const auto &wanted = classes[p_class];
 	for (uint32_t at = p_object->klass; at != NONE; at = classes[at].base) {
-		if (at == p_class) {
-			return true;
+		if (at == p_class) return true;
+		const auto &type = classes[at];
+		if (type.base == NONE && wanted.field_count) {
+			return ir::async_protocol::accepts_typed_task(type.name, wanted.name, wanted.fields[0].name);
 		}
 	}
 	return false;

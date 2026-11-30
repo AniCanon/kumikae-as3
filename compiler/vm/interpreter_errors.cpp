@@ -1,3 +1,4 @@
+#include "async_protocol.h"
 #include "async_handlers.h"
 #include "source_function.h"
 #include "task_scheduler.h"
@@ -143,7 +144,7 @@ bool Interpreter::catch_error(size_t p_depth) {
 			// throws the error again.
 			const bool task_failure = ir::task_failure_handler(function, handler);
 			const bool cancelled = task_failure && any::tag(pending_) == AnyTag::Object &&
-					module_.classes[static_cast<Object *>(any::pointer(pending_))->klass].name == "Cancelled";
+					ir::async_protocol::is_cancelled(module_.classes[static_cast<Object *>(any::pointer(pending_))->klass]);
 			if (handler.rethrows || (task_failure && !cancelled)) {
 				std::string trace = trace_;
 				size_t lines = trace_lines_;

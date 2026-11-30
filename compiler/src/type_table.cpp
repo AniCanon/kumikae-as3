@@ -159,6 +159,7 @@ const Type *Compilation::type_of(const TypeRef *p_type, const Type *p_element) {
 }
 
 Symbol *Compilation::builtin(std::string_view p_name) const {
+	if (p_name == "Cancelled") return cancelled_;
 	if (p_name == "Task") {
 		return task_;
 	}

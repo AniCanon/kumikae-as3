@@ -1,3 +1,4 @@
+#include "async_protocol.h"
 #include "source_function.h"
 // Errors in generated code: raising, catching, the stack trace, and the report of one nothing caught.
 // Each follows what the interpreter does (vm/interpreter_errors.cpp), so that both say the same.
@@ -219,7 +220,7 @@ Slot caught(Context *c, uint32_t p_function, uint32_t p_line, uint32_t p_registe
 	if (p_mode == 2) {
 		const Slot thrown = c->pending;
 		const bool cancelled = vm::any::tag(thrown) == vm::AnyTag::Object &&
-				host.module.classes[static_cast<Object *>(vm::any::pointer(thrown))->klass].name == "Cancelled";
+				ir::async_protocol::is_cancelled(host.module.classes[static_cast<Object *>(vm::any::pointer(thrown))->klass]);
 		if (!cancelled) {
 			const auto &fn = host.module.functions[origin];
 			if (awaited) host.caught_async = { host.trace, std::move(awaited->function), std::move(awaited->file), awaited->line };

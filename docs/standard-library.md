@@ -63,8 +63,9 @@ and `GodotDictionary`. Their declarations and calling conventions are in [Using 
 
 ## Concurrency
 
-`Task`, `Cancelled`, `Sequence` and `Stream` are top-level types. Import `Worker`, `Parallel`
-and `AtomicInt` from `kumikae.concurrent`. Godot types such as `Image` and `Color` stay in `godot`.
+`Task`, `Sequence` and `Stream` can be written without imports. The cancellation type is
+`kumikae.concurrent.Cancelled`. Its short name also works when a project has no other
+`Cancelled` in scope. Import `Worker`, `Parallel` and `AtomicInt` from `kumikae.concurrent`. Godot types such as `Image` and `Color` stay in `godot`.
 
 | What your game needs | AS3 |
 | --- | --- |

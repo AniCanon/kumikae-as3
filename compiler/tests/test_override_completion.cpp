@@ -117,6 +117,8 @@ static void empty_names_before_members() {
 }
 
 int main() {
+	CHECK(!complete("package { public class Player implements Other { public async function st| } }",
+			"package { public interface Other { function step():void; } }").has("step"));
 	qualified_defaults();
 	accessor_slots();
 	inherited_slots();

@@ -192,7 +192,7 @@ bool Typer::callback_fits(Expr *p_value, const Type *p_to) {
 			decl = static_cast<FunctionDecl *>(symbol->node);
 		}
 	}
-	bool matches = decl && decl->parameters.count == p_to->parameters.size() && compilation_.type_of(decl->return_type) == p_to->element;
+	bool matches = decl && decl->parameters.count == p_to->parameters.size() && compilation_.function_result(decl) == p_to->element;
 	for (size_t i = 0; matches && i < p_to->parameters.size(); ++i) {
 		const Parameter &param = decl->parameters[i];
 		matches = !param.is_rest && !param.default_value && compilation_.type_of(param.type) == p_to->parameters[i];
