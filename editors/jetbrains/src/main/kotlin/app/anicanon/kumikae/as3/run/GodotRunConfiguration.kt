@@ -85,8 +85,14 @@ class GodotRunConfiguration(project: Project, factory: ConfigurationFactory, nam
         val tools = native.resolve("tools")
         val scene = GodotLaunch.debugArguments(root, options.scene).getValue("scene").toString()
         val launcher = GeneralCommandLine(
-            "python3", "-I", "-u", tools.resolve("desktop_debug_launch.py").toString(),
-            root.toString(), native.toString(), engine.toString(), scene,
+            "python3",
+            "-I",
+            "-u",
+            tools.resolve("desktop_debug_launch.py").toString(),
+            root.toString(),
+            native.toString(),
+            engine.toString(),
+            scene,
         )
         return mobileDebugCommand(root, native, engine, launcher)
     }
