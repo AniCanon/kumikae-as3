@@ -1,3 +1,4 @@
+#include "async_protocol.h"
 #include "interpreter.h"
 #include "task_scheduler.h"
 
@@ -6,7 +7,7 @@ namespace vm {
 
 void TaskScheduler::remember_failure(Object *p_task, Slot p_value) {
 	auto *error = any::tag(p_value) == AnyTag::Object ? static_cast<Object *>(any::pointer(p_value)) : nullptr;
-	if (error && vm_.module_.classes[error->klass].name == "Cancelled") return;
+	if (error && ir::async_protocol::is_cancelled(vm_.module_.classes[error->klass])) return;
 	auto &failures = vm_.heap_.task_failures;
 	if (!failures) failures = std::make_unique<TaskFailures>(vm_.host_.output);
 	const bool source_error = error && vm_.is_class(error, vm_.module_.error_class);

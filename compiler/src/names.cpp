@@ -382,6 +382,9 @@ void Compilation::declare_package_level(Unit &p_unit, Symbol *p_symbol, bool p_i
 	if (p_unit.is_builtin && p_unit.package->name == "kumikae.concurrent" && p_symbol->name == "Worker") {
 		worker_ = p_symbol;
 	}
+	if (p_unit.is_builtin && p_unit.package->name == "kumikae.concurrent" && p_symbol->name == "Cancelled") {
+		cancelled_ = p_symbol;
+	}
 	if (p_unit.is_builtin && p_symbol->name == "Task") {
 		task_ = p_symbol;
 		return;

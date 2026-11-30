@@ -18,9 +18,12 @@ package {
 			data.pushBack(7);
 			var path:PackedInt32Array = await Task.run(computePath, data);
 			var services:Boolean = await Task.run(checkServices);
-			var same:Array = await Task.run(makeResource);
+			var firstResource:Task.<Array> = Task.run(makeResource);
+			var secondResource:Task.<Array> = Task.run(makeResource);
+			var same:Array = await firstResource;
+			var other:Array = await secondResource;
 			var resource:Image = same[1] as Image;
-			var identity:Boolean = same[0] == resource.getInstanceID() && same[1] == same[2];
+			var identity:Boolean = same[0] == resource.getInstanceID() && same[1] == same[2] && other[1] != resource && other[1] == other[2];
 			var graph:AStar2D = await Task.run(makeGraph);
 			identity = identity && graph.hasPoint(3);
 			var packed:Boolean = data.get(0) == 7 && path.get(0) == 42 && path.size() == 2 && path.get(1) == 2;

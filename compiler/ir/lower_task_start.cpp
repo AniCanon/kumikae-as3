@@ -173,7 +173,7 @@ Function task_start(const Function &p_original, const Class &p_frame, uint32_t p
 		}
 		if (in.op == Op::Return) code.emit(p_original.registers[in.a] == Kind::Any ? Op::Move : Op::ToAny, result, in.a);
 		else code.emit(Op::AnyConst, result);
-		if (in.op == Op::Return && p_original.result == Kind::Any) {
+		if (in.op == Op::Return && p_plan.result_may_be_task) {
 			// A caller can return the very kind of Task used to signal suspension. Preserve its
 			// identity as the payload of a settled outer Task; never await it a second time.
 			const uint32_t collides = code.reg(Kind::Bool);

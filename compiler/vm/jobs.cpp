@@ -79,6 +79,10 @@ void Jobs::send() {
 			pending_.pop_front();
 			continue;
 		}
+		// A Web worker can exit while idle, or just after publishing its last failed request.
+		lanes_.erase(std::remove_if(lanes_.begin(), lanes_.end(), [](const auto &lane) {
+			return !lane.task && lane.transport->finished();
+		}), lanes_.end());
 		auto lane = std::find_if(lanes_.begin(), lanes_.end(), [](const auto &each) { return !each.retiring && !each.task; });
 		if (lane == lanes_.end()) {
 			if (lanes_.size() >= limit_) return;

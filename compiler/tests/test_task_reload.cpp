@@ -32,6 +32,33 @@ ir::Module build(int p_value) {
 	return result;
 }
 
+void reload_unwinding_cleanup() {
+	Compilation source;
+	source.add("Test.as", R"(package { public class Test {
+		public function Test() { work(); }
+		private function fail():void { throw "during cleanup"; }
+		private async function work():void {
+			try { fail(); } finally { await Task.delay(1); }
+		}
+	} })");
+	source.check();
+	ir::Module module;
+	CHECK(ir::lower(source, &module));
+	Host host;
+	vm::Interpreter old(module, host), fresh(module, host);
+	CHECK(old.run_program());
+	{
+		vm::Reload migration(old, fresh);
+		migration.globals({});
+		CHECK(migration.tasks());
+		migration.commit_task_waits();
+	}
+	host.time = 1001;
+	fresh.drain_tasks();
+	CHECK_EQ(host.lines.size(), size_t(1));
+	if (!host.lines.empty()) CHECK(host.lines.front().find("at Test/fail()[Test.as:3]") != std::string::npos);
+}
+
 void reload(int p_new_value) {
 	Host host;
 	auto before = build(5);
@@ -198,6 +225,7 @@ void deleted_producers() {
 } // namespace
 
 int main() {
+	reload_unwinding_cleanup();
 	reload(5);
 	reload(6);
 	timer_after_idle();

@@ -7,7 +7,7 @@ using namespace godot;
 namespace kas3 {
 bool source_debug_enabled() { return false; }
 std::shared_ptr<vm::WorkerDebugger> make_worker_debugger(const ir::Module &) { return {}; }
-void poll_worker_debugger() {}
+void poll_worker_debugger(bool) {}
 void attach_source_debugger(vm::Interpreter &) {}
 } // namespace kas3
 

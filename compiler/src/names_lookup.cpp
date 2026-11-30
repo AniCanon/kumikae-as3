@@ -55,7 +55,7 @@ static void add_match(const Compilation &p_compilation, const Context &p_from, S
 // a library's `Object` is the library's.
 Found Compilation::lookup_package_level(const Context &p_from, std::string_view p_name, bool p_applied_type) const {
 	Found found;
-	if (p_from.unit->is_builtin && (p_name == "float" || p_name == "byte" || p_name == "Task")) {
+	if (p_from.unit->is_builtin && (p_name == "float" || p_name == "byte" || p_name == "Task" || p_name == "Cancelled")) {
 		found.first = builtin(p_name);
 		return found;
 	}
@@ -91,7 +91,7 @@ Found Compilation::lookup_package_level(const Context &p_from, std::string_view 
 		}
 	}
 	if (!found.first && !found.hidden && !found.suppressed) {
-		if (p_name == "float" || p_name == "byte" || p_name == "Task") {
+		if (p_name == "float" || p_name == "byte" || p_name == "Task" || p_name == "Cancelled") {
 			found.first = builtin(p_name);
 		} else if (p_applied_type && p_name == "Stream") {
 			found.first = stream_;

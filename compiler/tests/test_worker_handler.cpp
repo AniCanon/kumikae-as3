@@ -11,6 +11,7 @@ namespace {
 struct Provider : vm::NativeCode {
 	mutable int opened = 0;
 	mutable int closed = 0;
+	mutable uint32_t timeout = ir::NONE;
 	uint32_t denied = ir::NONE;
 	uint32_t other_program = ir::NONE;
 	struct Private final : vm::NativeJob {
@@ -22,8 +23,9 @@ struct Provider : vm::NativeCode {
 		vm::Interpreter &machine() override { return vm; }
 	};
 	static std::unique_ptr<vm::NativeJob> open(const void *p_provider, const ir::Module &p_module, const vm::Host &p_host,
-			uint32_t, const std::atomic<bool> *p_stop) {
+			uint32_t p_timeout, const std::atomic<bool> *p_stop) {
 		auto host = std::make_unique<Private>(p_module, p_host, *static_cast<const Provider *>(p_provider));
+		host->owner.timeout = p_timeout;
 		return host->vm.start_isolated(p_stop) ? std::move(host) : nullptr;
 	}
 	vm::WorkerCode worker_code(uint32_t p_fn) override {
@@ -59,7 +61,9 @@ int main() {
 	CHECK(code.open != nullptr);
 	{
 		vm::WorkerSession first(module, klass, 1000, nullptr, code);
-		vm::WorkerSession second(module, klass, 1000, nullptr, code);
+		CHECK_EQ(provider.timeout, uint32_t(1000));
+		vm::WorkerSession second(module, klass, 0, nullptr, code);
+		CHECK_EQ(provider.timeout, uint32_t(0));
 		CHECK_EQ(provider.opened, 2);
 		struct Message { vm::WorkerSession *worker; int input; int output; };
 		for (auto message : { Message{ &first, 3, 14 }, { &first, -1, 0 }, { &second, 1, 12 }, { &first, 8, 22 } }) {

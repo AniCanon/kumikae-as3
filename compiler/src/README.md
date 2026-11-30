@@ -88,7 +88,8 @@ one file at a time, in any order. A full check is the same pipeline with every f
   their bodies checked again.
 - **Worker safety** (`worker_effects`). Starting at typed `Task.run` jobs and the handlers passed to
   `new Worker`, the checker follows resolved calls, property accessors and constructors across files.
-  A mutable global, scene node or engine singleton is reported at its use. Each reachable body has a
+  Default arguments are checked along with each called body. Reads of shared reference constants,
+  mutable globals and unsupported Godot value operations are reported at their source positions. Each reachable body has a
   cached summary until its file is rechecked. Removing the last launch also clears its helpers' errors.
   For a call through an interface or an extensible class, the checker examines its project
   implementations. The first such call builds an inheritance index. Editing a declaration replaces

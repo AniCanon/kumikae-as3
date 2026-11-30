@@ -149,6 +149,10 @@ private async function spawnWaves():void {
 }
 ```
 
+Constructors, property getters and setters, and the instance method `toString` run synchronously.
+An async method returning `Stream.<T>` produces elements with `yield` and ends with a bare
+`return` or at the end of the body. To forward an existing stream, return it from a regular function.
+
 `Task.delay(seconds)` uses game time. A task can have several awaiters. A failed child throws at
 the caller's `await`. Calling `task.cancel()` delivers `Cancelled` at a suspension point on the
 next drain or at the next await in a running frame. Catch `Cancelled` explicitly or use `finally` for cleanup.

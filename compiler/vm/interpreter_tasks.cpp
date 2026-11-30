@@ -15,7 +15,7 @@ using namespace ir::async_protocol;
 
 Slot Interpreter::cancelled_value() {
 	for (uint32_t i = 0; i < module_.classes.size(); ++i) {
-		if (module_.classes[i].name == "Cancelled") {
+		if (ir::async_protocol::is_cancelled(module_.classes[i])) {
 			if (Object *token = object_new(library_, i)) return any::object(token);
 			break;
 		}

@@ -120,7 +120,7 @@ Function close(Module &p_module, uint32_t p_stream, uint32_t p_step, Awaits &r_p
 	cancellation.end = cancellation.target = c.pc();
 	cancellation.reg = c.reg(Kind::Obj);
 	for (uint32_t i = 0; i < p_module.classes.size(); ++i) {
-		if (p_module.classes[i].name == "Cancelled" || p_module.classes[i].name == "kumikae.concurrent.Cancelled") {
+		if (async_protocol::is_cancelled(p_module.classes[i])) {
 			cancellation.type = i;
 			f.handlers.push_back(cancellation);
 			break;
