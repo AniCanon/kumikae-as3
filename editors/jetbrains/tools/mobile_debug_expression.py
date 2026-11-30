@@ -1,5 +1,5 @@
 """Read watch paths on the paused target and compute scalar AS3 expressions with the bundled compiler."""
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from functools import lru_cache
 import json
 import math
@@ -9,6 +9,7 @@ import subprocess
 
 INTEGER = {"int", "uint", "Int64", "byte"}
 NUMERIC = INTEGER | {"float", "Number"}
+SCALAR_TYPES = NUMERIC | {"Boolean", "String", "void", "null", "undefined", "*"}
 # Short watches stay cached between steps. Frame values are cached only for one evaluation.
 MAX_SOURCE_BYTES = 8192
 MAX_SCALAR_BYTES = 131072
@@ -53,6 +54,11 @@ class MethodCall:
     """A live-path segment for a checked native query. Arguments are wire scalar values."""
     name: str
     args: tuple
+    # True, 1 and 1.0 compare equal in Python, but the engine checks their distinct Variant types.
+    argument_types: tuple = field(init=False, repr=False)
+
+    def __post_init__(self):
+        object.__setattr__(self, "argument_types", tuple(type(arg) for arg in self.args))
 
 
 @dataclass(frozen=True)
@@ -67,11 +73,11 @@ class Scalar:
 
 def kind(item):
     # The runtime can report a Godot type on an engine property.
-    return {"bool": "Boolean", "StringName": "String", "Nil": "null"}.get(item["type"], item["type"])
+    return {"bool": "Boolean", "StringName": "String", "NodePath": "String", "Nil": "null"}.get(item["type"], item["type"])
 
 
 def object_value(item):
-    return "raw" not in item and (item.get("identity") is not None or bool(item.get("expandable")))
+    return "raw" not in item and kind(item) not in SCALAR_TYPES
 
 
 def literal(value):
@@ -144,6 +150,15 @@ class Evaluation:
             return True
         return materialize(Scalar("Boolean(" + literal(value) + ")"), self.program)["raw"]
 
+    def argument(self, node):
+        result = materialize((yield from self.value(node)), self.program)
+        if "raw" not in result or kind(result) == "undefined":
+            raise ValueError("Engine queries take scalar arguments.")
+        raw = result["raw"]
+        if raw is not None and kind(result) in ("Number", "float"):
+            return float(raw)  # Nonfinite numbers have text displays but use the numeric wire type.
+        return raw
+
     def path(self, node):
         tag = node[0]
         if tag == "name":
@@ -162,12 +177,12 @@ class Evaluation:
         if tag == "call":
             args = []
             for arg in node[3]:
-                result = materialize((yield from self.value(arg)), self.program)
-                if "raw" not in result or kind(result) == "undefined":
-                    raise ValueError("Engine queries take scalar arguments.")
-                args.append(result["raw"])
+                args.append((yield from self.argument(arg)))
             return (*parent, MethodCall(node[2], tuple(args)))
-        key = materialize((yield from self.value(node[2])), self.program).get("raw")
+        key_value = materialize((yield from self.value(node[2])), self.program)
+        key = key_value.get("raw")
+        if kind(key_value) in ("Number", "float") and key is not None:
+            key = float(key)
         if isinstance(key, float) and key.is_integer():
             key = int(key)
         if isinstance(key, bool) or not isinstance(key, (str, int)):
@@ -181,6 +196,8 @@ class Evaluation:
         if op not in ("==", "===", "!=", "!=="):
             raise ValueError(f"Operator {op} requires scalar operands in a watch.")
         if len(objects) == 2:
+            if any(item.get("valueEquality") for item in objects):
+                raise ValueError("Inspect the components to compare engine values.")
             if left.get("identity") is not None and right.get("identity") is not None:
                 equal = left["identity"] == right["identity"]
             elif left["path"] == right["path"]:
@@ -190,6 +207,8 @@ class Evaluation:
         else:
             other = right if objects[0] is left else left
             other = materialize(other, self.program)
+            if "raw" not in other:
+                raise ValueError("The target did not expose the value needed for this comparison.")
             if op in ("==", "!=") and other["raw"] is not None:
                 raise ValueError("Converting an object to a primitive can call game code.")
             equal = False
@@ -213,8 +232,12 @@ class Evaluation:
             return Scalar(op + "(" + literal(left) + ")")
         if tag == "unary":
             if isinstance(left, dict) and object_value(left):
-                if op in ("typeof", "!", "void"):
-                    return Scalar({"typeof": '"object"', "!": "false", "void": "undefined"}[op])
+                if op == "typeof":
+                    return Scalar('"function"' if kind(left) in ("Function", "Callable") else '"object"')
+                if op == "!":
+                    return Scalar("false")
+                if op == "void":
+                    return Scalar("undefined")
             return Scalar("(" + op + " " + literal(left) + ")")
         if op == "&&":
             return (yield from self.value(node[3])) if self.condition(left) else left

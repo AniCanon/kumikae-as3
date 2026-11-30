@@ -5,7 +5,7 @@ import sys
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
-from mobile_debug_expression import compiler, evaluate, target
+from mobile_debug_expression import MethodCall, compiler, evaluate, target
 
 
 def drive(job, data):
@@ -66,8 +66,7 @@ class DebugExpressionTest(unittest.TestCase):
         self.assertEqual(value["raw"], "a\n\0b")
 
     def test_native_queries_are_resolved_on_the_paused_target(self):
-        from mobile_debug_expression import MethodCall
-        path = ("roster", MethodCall("getChild", (2,)), "name")
+        path = ("roster", MethodCall("getChild", (2.0,)), "name")
         name = {"type": "StringName", "raw": "Hero", "value": "Hero"}
         index = {"type": "int", "raw": 1, "value": "1"}
         value, reads = drive(evaluate('roster.getChild(i + 1).name'), {path: name, ("i",): index})
@@ -75,6 +74,49 @@ class DebugExpressionTest(unittest.TestCase):
         self.assertEqual(value["raw"], "Hero")
         with self.assertRaises(ValueError):
             drive(target("roster.getChildCount()"), {})
+
+    def test_native_scalar_types_and_function_identity(self):
+        values = {
+            ("path",): {"type": "NodePath", "value": "root/World", "raw": "root/World"},
+            ("name",): {"type": "StringName", "value": "World", "raw": "World"},
+            ("fn",): {"type": "Function", "value": "Function", "identity": "fn42"},
+            ("cb",): {"type": "Callable", "value": "native call"},
+            ("onReady",): {"type": "Signal", "value": "node::ready"},
+            ("a",): {"type": "Hero", "identity": "r1"}, ("b",): {"type": "Hero", "identity": "r1"},
+            ("c",): {"type": "Hero", "identity": "r2"},
+            ("empty",): {"type": "Hero", "raw": None, "value": "null"},
+        }
+        for expr, expected in (('path + "/" + name', "root/World/World"), ('typeof fn', "function"),
+                               ('typeof cb', 'function'), ('typeof onReady', 'object'), ('Boolean(onReady)', True),
+                               ('a === b', True), ('a == c', False), ('empty == undefined', True),
+                               ('a === empty', False), ('empty || a', "r1")):
+            with self.subTest(expr=expr):
+                result = drive(evaluate(expr), values)[0]
+                self.assertEqual(result.get("identity", result.get("raw")), expected)
+        result = drive(evaluate("fn ? b : c"), values)[0]
+        self.assertEqual(result["path"], ("b",))
+
+    def test_native_query_cache_validates_distinct_wire_types(self):
+        expr = "roster.getChildCount(true) + roster.getChildCount(1)"
+        job = evaluate(expr)
+        self.assertEqual(next(job), ("roster", MethodCall("getChildCount", (True,))))
+        path = job.send({"type": "Int64", "raw": 3, "value": "3"})
+        self.assertEqual(path, ("roster", MethodCall("getChildCount", (1,))))
+        self.assertIs(type(path[-1].args[0]), int)
+        self.assertNotEqual(MethodCall("f", (True,)), MethodCall("f", (1,)))
+        self.assertNotEqual(MethodCall("f", (1.0,)), MethodCall("f", (1,)))
+        path = next(evaluate('roster.hasNode(Number("Infinity"))'))
+        self.assertEqual(path[-1].args, (math.inf,))
+        with self.assertRaisesRegex(ValueError, "index"):
+            drive(evaluate("a[Infinity]"), {})
+        with self.assertRaisesRegex(ValueError, "(arguments|query)"):
+            drive(evaluate("roster.getChild(1,2,3,4,5,6,7,8,9)"), {})
+
+    def test_native_value_equality_never_compares_display_strings_or_object_ids(self):
+        values = {("a",): {"type": "Array", "identity": "1", "valueEquality": True},
+                  ("b",): {"type": "Array", "identity": "2", "valueEquality": True}}
+        with self.assertRaisesRegex(ValueError, "value"):
+            drive(evaluate("a === b"), values)
 
     def test_set_targets_and_unsupported_syntax_diagnose_before_any_frame_read(self):
         for text in ("i++", "sideEffect()", "i = 1", "x["):
