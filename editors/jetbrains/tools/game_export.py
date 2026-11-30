@@ -158,8 +158,8 @@ def verify_play_bundle(path):
         raise ValueError("The bundle is missing the ARM64 AS3 runtime.")
 
 
-def validate_web_preset(stage, preset):
-    # Read only the scalar fields used by Web. Other export options can span multiple lines.
+def preset_sections(stage):
+    # Read only the scalar fields used during staging. Other export options can span multiple lines.
     sections = {}
     fields = {}
     for line in (stage / "export_presets.cfg").read_text().splitlines():
@@ -168,11 +168,60 @@ def validate_web_preset(stage, preset):
             fields = sections.setdefault(line[1:line.index("]")], {})
             continue
         key, _, value = line.partition("=")
-        if key.strip() in ("name", "platform", "variant/extensions_support", "variant/thread_support"):
+        if key.strip() in ("name", "platform", "custom_features", "variant/extensions_support", "variant/thread_support"):
             try:
                 fields[key.strip()] = json.JSONDecoder().raw_decode(value.lstrip())[0]
             except json.JSONDecodeError:
                 pass
+    return sections
+
+
+def stage_mobile_debug(stage, kit, platform, preset):
+    for fields in preset_sections(stage).values():
+        if fields.get("platform") == platform and fields.get("name") == preset:
+            features = fields.get("custom_features", "").split(",")
+            if "kas3_source_debug" in (feature.strip() for feature in features):
+                break
+    else:
+        return
+
+    if platform == "Android":
+        key, relative = "android.debug.kas3_source_debug.arm64", Path("debug/android/arm64-v8a/libkas3_godot.so")
+    elif platform == "iOS":
+        key, relative = "ios.debug.kas3_source_debug", Path("debug/ios/kas3_godot.xcframework")
+    else:
+        raise ValueError(f"No source debugger kit for {platform}.")
+
+    descriptor = stage / "kas3.gdextension"
+    text = descriptor.read_text()
+    expected = "res://bin/" + relative.as_posix()
+    entries = re.findall(r'^\s*([\w.-]+)\s*=\s*"([^"]+)"', text, re.MULTILINE)
+    existing = next((path for name, path in entries if set(name.split(".")) == set(key.split("."))), None)
+    if existing and existing != expected:
+        return  # The project already selects its own source debugger.
+    source = kit / relative
+    destination = stage / "bin" / relative
+    if source.is_dir():
+        if source.resolve() != destination.resolve():
+            if destination.exists():
+                shutil.rmtree(destination)
+            shutil.copytree(source, destination, symlinks=True)
+    elif source.is_file():
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        if source.resolve() != destination.resolve():
+            shutil.copy2(source, destination)
+    elif not destination.exists():
+        raise ValueError(f"The {platform} source debugger is missing. Install {relative} in the matching native kit.")
+    if not existing:
+        updated, count = re.subn(r"(?m)^\[libraries\][ \t]*$", f'[libraries]\n{key} = "{expected}"',
+                                 text, count=1)
+        if not count:
+            raise ValueError("The AS3 extension descriptor needs a libraries section.")
+        descriptor.write_text(updated)
+
+
+def validate_web_preset(stage, preset):
+    sections = preset_sections(stage)
     for name, fields in sections.items():
         if fields.get("platform") == "Web" and fields.get("name") == preset:
             options = sections.get(name + ".options", {})
@@ -359,6 +408,12 @@ def export(project, destination, godot, native, presets, keys=None, private_file
 
 if __name__ == "__main__":
     install_sigterm_handler()
+    if len(sys.argv) == 6 and sys.argv[1] == "--stage-mobile-debug":
+        try:
+            stage_mobile_debug(Path(sys.argv[2]), Path(sys.argv[3]), sys.argv[4], sys.argv[5])
+        except (OSError, ValueError) as error:
+            sys.exit(str(error))
+        sys.exit(0)
     if len(sys.argv) not in (6, 7):
         sys.exit(
             "Usage: game_export.py <project> <destination> <godot> <native> <presets-json> "

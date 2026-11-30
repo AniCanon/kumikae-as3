@@ -163,6 +163,14 @@ if [ -n "$library" ] && [ -d "$library/kas3_godot.xcframework" ]; then
 fi
 [ -d "$project/bin/ios/kas3_godot.xcframework" ] || fail "The AS3 runtime for iOS is missing."
 
+# When run from an IDE the shell script may have been extracted to a temporary file.
+debug_kit="${library:-$project/bin/ios}/.."
+debug_helper="$debug_kit/tools/game_export.py"
+if [ ! -f "$debug_helper" ]; then debug_helper="$(dirname "$0")/game_export.py"; fi
+if [ -f "$debug_helper" ]; then
+    python3 -I "$debug_helper" --stage-mobile-debug "$project" "$debug_kit" iOS "$preset"
+fi
+
 # The caller normally supplies the parsed section. Older CLI callers use the standard iOS preset.
 if [ -z "$section" ]; then
     section=$(KUMIKAE_PRESET=$preset awk '

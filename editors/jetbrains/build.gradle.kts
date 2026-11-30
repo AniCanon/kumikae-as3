@@ -297,6 +297,10 @@ tasks.withType<PrepareSandboxTask>().configureEach {
     ) {
         into("${intellijPlatform.projectName.get()}/native/android/arm64-v8a")
     }
+    from(root.resolve("compiler/tests/godot_project/bin/debug")) {
+        include("android/arm64-v8a/libkas3_godot.so", "ios/kas3_godot.xcframework/**")
+        into("${intellijPlatform.projectName.get()}/native/debug")
+    }
     // The extension for iOS, when it has been built (compiler/tests/build_ios.sh).
     from(root.resolve("compiler/tests/godot_project/bin/ios")) {
         into("${intellijPlatform.projectName.get()}/native/ios")

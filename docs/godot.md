@@ -442,8 +442,7 @@ Native code, worker threads and Web expose runtime diagnostics. Stepping across 
 ### Debug a mobile export
 
 Add `kas3_source_debug` to **Export → Features → Custom Features** in an Android or iOS preset.
-Install the optional debugger library alongside the regular runtime and put the matching entry
-in your project’s `.gdextension` file under `[libraries]`.
+The JetBrains Android and iOS runners stage the matching debugger library for that preset when the native kit includes it. If you export directly from Godot, install the optional debugger library alongside the regular runtime and add the matching entry under `[libraries]` in your project’s `.gdextension` file.
 
 ```ini
 android.debug.kas3_source_debug.arm64 = "res://bin/debug/android/arm64-v8a/libkas3_godot.so"

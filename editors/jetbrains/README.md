@@ -151,6 +151,8 @@ application identifier from the preset, exports and builds the game, installs it
   the **AS3 execution** override (`Automatic`, `Interpreter`, or `Native`).
 - On macOS, the plugin bundles the AS3 runtimes and Simulator template when built alongside the compiler.
 
+For a mobile source-debug build, add `kas3_source_debug` to the preset’s **Custom Features**. The Android and iOS runners stage the matching optional debugger from the installed native kit. Attach a Godot remote debugger to inspect the running game. See [mobile debug exports and connection settings](../../docs/godot.md#debug-a-mobile-export).
+
 ## Release a mobile game
 
 Open **project.godot → Settings → Build & Release** and select the target. Each preset has its own application

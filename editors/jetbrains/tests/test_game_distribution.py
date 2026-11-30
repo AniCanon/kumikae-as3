@@ -19,6 +19,36 @@ class GameDistributionTest(unittest.TestCase):
         cls.exporter = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(cls.exporter)
 
+    def test_mobile_source_debug_stages_only_the_selected_preset(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            stage = root / "stage"
+            kit = root / "kit"
+            stage.mkdir()
+            cfg = stage / "export_presets.cfg"
+            cfg.write_text('[preset.0]\nname="Phone"\nplatform="Android"\ncustom_features="kas3_source_debug_extra"\n'
+                           '[preset.1]\nname="Inspect"\nplatform="Android"\ncustom_features="other, kas3_source_debug"\n'
+                           '[preset.2]\nname="Inspect iOS"\nplatform="iOS"\ncustom_features="kas3_source_debug"\n')
+            descriptor = stage / "kas3.gdextension"
+            ordinary = '[libraries]\nandroid.arm64="res://bin/ordinary.so"\nios="res://bin/existing.xcframework"\n'
+            descriptor.write_text(ordinary)
+            self.exporter.stage_mobile_debug(stage, kit, "Android", "Phone")
+            self.assertEqual(ordinary, descriptor.read_text())
+            with self.assertRaisesRegex(ValueError, "source debugger"):
+                self.exporter.stage_mobile_debug(stage, kit, "Android", "Inspect")
+            android = Path("debug/android/arm64-v8a/libkas3_godot.so")
+            ios = Path("debug/ios/kas3_godot.xcframework/Info.plist")
+            for path in (android, ios):
+                (kit / path).parent.mkdir(parents=True)
+                (kit / path).write_bytes(b"debug runtime")
+            for platform, preset in (("Android", "Inspect"), ("iOS", "Inspect iOS")):
+                self.exporter.stage_mobile_debug(stage, kit, platform, preset)
+                self.exporter.stage_mobile_debug(stage, kit, platform, preset)
+            self.assertEqual(descriptor.read_text().count("kas3_source_debug"), 2)
+            self.assertIn('android.arm64="res://bin/ordinary.so"', descriptor.read_text())
+            for path in (android, ios):
+                self.assertEqual((stage / "bin" / path).read_bytes(), b"debug runtime")
+
     def test_unified_run_type_is_registered(self):
         plugin = ET.parse(self.root / "src/main/resources/META-INF/plugin.xml")
         names = [node.get("implementation", "").split(".")[-1] for node in plugin.iter("configurationType")]
