@@ -11,4 +11,3 @@ const char *web_worker_script();
 inline void poll_web_worker_debug() {}
 #endif
 } // namespace kas3
-

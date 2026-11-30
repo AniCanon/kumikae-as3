@@ -101,4 +101,3 @@ function installKumikaeWorkerDebugger(runtime, remote) {
     if (remote) { heartbeat(); publish({kind:'hello'}); }
     globalThis.dispatchEvent(new CustomEvent('kumikae-worker-debug-online'));
 }
-

@@ -13,4 +13,3 @@ func _process(_delta: float) -> void:
 	if game.jobResult == 42 or frame > 1200:
 		set_process(false)
 		print("KAS3_GAME_DONE ", game.background, " ", game.replies, " ", game.last, " ", game.jobResult)
-

@@ -43,4 +43,3 @@ if __name__ == "__main__":
         destination = make_export(args.godot, args.kit, root)
         for isolated in [False, True]:
             check(args.chrome, destination, root, isolated)
-

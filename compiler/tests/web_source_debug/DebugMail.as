@@ -45,4 +45,3 @@ class Calculator implements Handler {
         return value + calls;
     }
 }
-

@@ -5,4 +5,3 @@
 script = ExtResource("1")
 [node name="Game" type="Node" parent="."]
 script = ExtResource("2")
-
