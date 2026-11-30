@@ -120,7 +120,7 @@ bool make_task_frame(Module &p_module, uint32_t p_function, uint32_t p_base, con
 	if (p_debug) {
 		for (const auto &local : original.locals) {
 			const auto field = spills.field[local.reg];
-			if (field != NONE) frame.fields[field].name = async_protocol::DEBUG_LOCAL + local.name;
+			if (field != NONE && local.name != async_protocol::DEBUG_GENERATOR) frame.fields[field].name = async_protocol::DEBUG_LOCAL + local.name;
 		}
 	}
 	const uint32_t index = static_cast<uint32_t>(p_module.classes.size());

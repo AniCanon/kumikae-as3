@@ -349,8 +349,11 @@ The tests also hold the benchmarks to the number of times native code falls back
 
 `debugger_godot.py <godot> <extension>` drives Godot's local debugger in a temporary project.
 It sets an AS3 source breakpoint, inspects running and suspended locals, and steps across `await`
-while another invocation of the same method completes. It also runs the scene with debugging
-disabled. The `godot_extension` CTest runs this check with the configured desktop extension.
+while another invocation of the same method completes. The producer tests step across a sequence
+yield, an immediately available stream item and a stream that also awaits a timer. The same
+scene runs once with debugging disabled. The `godot_extension` CTest runs this check with the configured desktop extension.
+
+### Worker reload
 
 `test_worker_reload` covers owner rollback, multiple queued edits, handler recovery and request IDs.
 `test_worker_reload_values` keeps an old handler executing while the owner reloads, then verifies cyclic

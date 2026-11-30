@@ -219,7 +219,7 @@ export’s capabilities. [Worker example and platform support](standard-library.
 
 ### Inspect waiting tasks and failures
 
-On desktop, Step Over can follow one AS3 invocation across `await`. At a breakpoint,
+On desktop, Step Over follows an AS3 invocation across `await` and a sequence or stream producer across `yield`. At a breakpoint,
 **Globals → Suspended tasks** shows the source location, wait reason and saved locals for
 other waiting calls. [Enable source debugging](godot.md#debug-as3-on-desktop).
 

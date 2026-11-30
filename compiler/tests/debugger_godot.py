@@ -31,6 +31,57 @@ SCRIPT = """package {
 """
 
 
+def check_yield(root, cmd, env, stream, asynchronous_pull=False):
+    modifier = "async " if stream else ""
+    generator = "Stream" if stream else "Sequence"
+    each = "for each await" if stream else "for each"
+    wait = 'await Task.delay(id == 2 ? 0.002 : 0.08);' if asynchronous_pull else 'trace("advance", id);'
+    source = f"""package {{
+    import godot.Node;
+    public class DebugProbe extends Node {{
+        override public function _ready():void {{ consume(1); }}
+        private {modifier}function values(id:int):{generator}.<int> {{
+            var remembered:int = id * 10;
+            var unused:int = id + 200;
+            if (id == 1) {{
+                yield id;
+            }}
+            {wait}
+            trace("producer", id, remembered);
+            yield id + 1;
+        }}
+        private {modifier}function consume(id:int):void {{
+            {each} (var item:int in values(id)) {{
+                trace("consumer", id, item);
+                if (id == 1 && item == 1) consume(2);
+            }}
+        }}
+    }}
+}}
+"""
+    (root / "DebugProbe.as").write_text(source)
+    lines = source.splitlines()
+    expected = [next(i for i, line in enumerate(lines, 1) if target in line)
+                for target in ("yield id;", wait, 'trace("producer"')]
+    run = list(cmd)
+    run[run.index("--breakpoints") + 1] = f"res://DebugProbe.as:{expected[0]}"
+    result = subprocess.run(run + ["--", "--kas3-debug"], input="lv\nn\nlv\nn\nlv\nc\n",
+                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=env, timeout=15)
+    stops = re.findall(r"\*Frame 0 - res://DebugProbe.as:(\d+) in function '([^']+)'", result.stdout)
+    if (result.returncode or stops != [(str(line), "DebugProbe/values") for line in expected]
+            or result.stdout.count("unused: 201") != 3 or result.stdout.count("remembered: 10") != 3
+            or "consumer 1 1" not in result.stdout or "producer 2 20" not in result.stdout or "$debug:" in result.stdout):
+        raise AssertionError(f"Expected {generator} to step into its own next pull at {expected}.\n{result.stdout}")
+    if not stream:
+        result_out = subprocess.run(run + ["--", "--kas3-debug"], input="o\nlv\nc\n",
+                                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=env, timeout=15)
+        consumer = next(i for i, line in enumerate(lines, 1) if 'trace("consumer"' in line)
+        stop_out = re.findall(r"\*Frame 0 - res://DebugProbe.as:(\d+) in function '([^']+)'", result_out.stdout)
+        if result_out.returncode or stop_out != [(str(expected[0]), "DebugProbe/values"), (str(consumer), "DebugProbe/consume")]:
+            raise AssertionError(f"Expected Step Out at yield to return to the consumer.\n{result_out.stdout}")
+    return result.stdout
+
+
 def check(godot, extension):
     with tempfile.TemporaryDirectory(prefix="kas3-debug-") as temporary:
         root = Path(temporary)
@@ -74,7 +125,8 @@ def check(godot, extension):
             raise AssertionError(f"Expected saved locals, suspended sibling and read-only watches.\n{output}")
         if output.index("finished 2 20") > output.index("finished 1 10"):
             raise AssertionError("The second invocation must resume first")
-        return output
+        return (output + check_yield(root, cmd, env, False) + check_yield(root, cmd, env, True)
+                + check_yield(root, cmd, env, True, asynchronous_pull=True))
 
 
 if __name__ == "__main__":

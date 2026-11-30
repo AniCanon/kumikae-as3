@@ -427,7 +427,8 @@ godot --debug --path . --breakpoints res://Player.as:27 -- --kas3-debug
 
 At a breakpoint, Godot shows the AS3 stack with source locations, locals and fields of `this`.
 Select **Step Over** on `await` to stop at the next statement in that invocation when it resumes.
-The game can process frames and other invocations in the meantime. An explicit breakpoint in
+At `yield`, Step Over follows the same sequence or asynchronous stream to its next pull.
+The consumer and other producers can run in the meantime. An explicit breakpoint in
 any of them still stops the debugger. Expand **Globals → Suspended tasks** to see each waiting
 AS3 call, its file and line, its dependency, and the locals saved at that suspension.
 Godot’s terminal debugger offers `bt`, `lv`, `mv`, `gv`, `n` and `c` for these operations.
@@ -436,8 +437,7 @@ Use `p name` or `p this.field` to read a value. AS3 object values show their cla
 Source debugging runs the main-thread interpreter from the desktop project folder. It keeps
 named locals available even when the program no longer reads them. Ordinary Play and exports use
 their usual optimizations. Native code, worker threads, Web and mobile currently expose runtime
-diagnostics only. Cross-`yield` stepping, stepping across a hot reload and evaluating arbitrary
-AS3 expressions are outside the current debugger’s coverage.
+diagnostics only. Stepping across a hot reload and evaluating arbitrary AS3 expressions are outside the current debugger’s coverage.
 
 ## Tests in a project
 

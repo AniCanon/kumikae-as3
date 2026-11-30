@@ -1,4 +1,5 @@
 #include "lower_sequence_frames.h"
+#include "async_protocol.h"
 #include "lower_frame_code.h"
 #include "lower_stream_frames.h"
 
@@ -103,11 +104,11 @@ Function entry(const Function &p_step, uint32_t p_owner, uint32_t p_target, bool
 }
 
 void generator(Module &p_module, uint32_t p_factory, uint32_t p_base, const Yields &p_yields, const Yields &p_awaits,
-		std::string_view p_source, uint32_t p_pull, uint32_t p_close) {
+		std::string_view p_source, uint32_t p_pull, uint32_t p_close, bool p_debug) {
 	Function source = std::move(p_module.functions[p_factory]);
 	const uint32_t state = static_cast<uint32_t>(p_module.classes[p_base].fields.size());
-	const SequenceSpills spills = sequence_spills(source, p_yields, state + 1, p_awaits);
-	Class frame = frames::layout(p_module, source, p_base, spills, p_source, p_pull == NONE ? "$sequence:" : "$stream:");
+	const SequenceSpills spills = sequence_spills(source, p_yields, state + 1, p_awaits, {}, true, p_debug);
+	Class frame = frames::layout(p_module, source, p_base, spills, p_source, p_pull == NONE ? "$sequence:" : "$stream:", p_debug ? "source-debug-v1" : "");
 	const uint32_t index = static_cast<uint32_t>(p_module.classes.size());
 	p_module.functions[p_factory] = frames::factory(source, index, spills);
 	const bool owned = p_pull != NONE && !source.is_static && source.owner != NONE && !p_module.classes[source.owner].native_base.empty();
@@ -127,6 +128,7 @@ void generator(Module &p_module, uint32_t p_factory, uint32_t p_base, const Yiel
 	step.registers = { Kind::Obj, Kind::Bool };
 	step.parameter_classes = { index };
 	step.result = Kind::Bool;
+	if (p_debug) step.locals.push_back({ async_protocol::DEBUG_GENERATOR, 0 });
 	frames::copy_body(step, source);
 	finish_step(step, source, p_yields, frame.fields[CURRENT].kind, spills, state, p_awaits, p_pull != NONE);
 	const uint32_t target = static_cast<uint32_t>(p_module.functions.size());
@@ -134,7 +136,7 @@ void generator(Module &p_module, uint32_t p_factory, uint32_t p_base, const Yiel
 	p_module.functions.push_back(std::move(step));
 	p_module.classes.push_back(std::move(frame));
 	if (p_pull != NONE) {
-		stream_entries(p_module, index, target, p_pull, p_close, p_awaits);
+		stream_entries(p_module, index, target, p_pull, p_close, p_awaits, p_debug);
 	} else {
 		p_module.functions.push_back(entry(p_module.functions[target], index, target, false));
 		p_module.functions.push_back(entry(p_module.functions[target], index, target, true));
@@ -143,13 +145,13 @@ void generator(Module &p_module, uint32_t p_factory, uint32_t p_base, const Yiel
 
 } // namespace
 
-void make_sequence_frame(Module &p_module, uint32_t p_factory, uint32_t p_base, const Yields &p_yields, std::string_view p_source) {
-	generator(p_module, p_factory, p_base, p_yields, {}, p_source, NONE, NONE);
+void make_sequence_frame(Module &p_module, uint32_t p_factory, uint32_t p_base, const Yields &p_yields, std::string_view p_source, bool p_debug) {
+	generator(p_module, p_factory, p_base, p_yields, {}, p_source, NONE, NONE, p_debug);
 }
 
 void make_stream_frame(Module &p_module, uint32_t p_factory, uint32_t p_base, const Yields &p_yields, const Yields &p_awaits,
-		std::string_view p_source, uint32_t p_pull_task, uint32_t p_close_task) {
-	generator(p_module, p_factory, p_base, p_yields, p_awaits, p_source, p_pull_task, p_close_task);
+		std::string_view p_source, uint32_t p_pull_task, uint32_t p_close_task, bool p_debug) {
+	generator(p_module, p_factory, p_base, p_yields, p_awaits, p_source, p_pull_task, p_close_task, p_debug);
 }
 
 } // namespace ir

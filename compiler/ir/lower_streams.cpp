@@ -103,7 +103,7 @@ void Streams::finish(FunctionDecl *p_decl) {
 	const uint32_t stream = base(l_.result_type_);
 	const uint32_t pull = Tasks(l_).base(l_.compilation_.task_type(l_.compilation_.instance_type(l_.boolean_)));
 	const uint32_t close = Tasks(l_).base(l_.compilation_.task_type(l_.compilation_.void_type()));
-	make_stream_frame(l_.module_, l_.function_index_, stream, l_.yields_, l_.awaits_, source, pull, close);
+	make_stream_frame(l_.module_, l_.function_index_, stream, l_.yields_, l_.awaits_, source, pull, close, l_.debugging_);
 }
 
 } // namespace ir

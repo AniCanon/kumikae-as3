@@ -92,7 +92,7 @@ void Sequences::yield_value(Yield *p_yield) {
 void Sequences::finish(FunctionDecl *p_decl) {
 	const uint32_t klass = base(l_.result_type_);
 	const std::string_view source = l_.unit_->source.text();
-	make_sequence_frame(l_.module_, l_.function_index_, klass, l_.yields_, source.substr(p_decl->offset, p_decl->end - p_decl->offset));
+	make_sequence_frame(l_.module_, l_.function_index_, klass, l_.yields_, source.substr(p_decl->offset, p_decl->end - p_decl->offset), l_.debugging_);
 }
 
 } // namespace ir

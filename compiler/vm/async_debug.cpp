@@ -14,7 +14,29 @@ namespace kas3::vm {
 Object *AsyncDebug::activation_at(size_t p_frame) const {
 	const auto &frame = vm_.frames_[p_frame];
 	const auto &fn = vm_.module_.functions[frame.function];
+	// A stream starts a new pull Task after each yield. Its producer is the stable identity across pulls.
+	Slot generator{};
+	ir::Kind kind;
+	if (vm_.local_at(p_frame, ir::async_protocol::DEBUG_GENERATOR, &generator, &kind)) {
+		return static_cast<Object *>(generator.p);
+	}
 	return ir::async_resume(fn.name) && fn.parameters ? static_cast<Object *>(vm_.stack_[frame.base].p) : nullptr;
+}
+
+bool AsyncDebug::returned(Object *p_frame, bool p_step_out) const {
+	const auto &type = vm_.module_.classes[p_frame->klass];
+	const bool stream = type.name.compare(0, 8, "$stream:") == 0;
+	if (!stream && type.name.compare(0, 10, "$sequence:") != 0) {
+		return own_field(p_frame, ir::async_protocol::STATUS).i != ir::async_protocol::PENDING;
+	}
+	if (p_frame->references == 1) return true; // Only the debugger still holds an abandoned producer.
+	const auto state = vm_.module_.classes[type.base].fields.size();
+	if (field(type, p_frame, state).i != -1) return p_step_out; // Yielded to the consumer, ready for a later pull.
+	if (stream) {
+		auto *pull = static_cast<Object *>(own_field(p_frame, ir::stream_protocol::ACTIVE).p);
+		if (pull && own_field(pull, ir::async_protocol::STATUS).i == ir::async_protocol::PENDING) return false;
+	}
+	return true;
 }
 
 uint32_t AsyncDebug::line() const {

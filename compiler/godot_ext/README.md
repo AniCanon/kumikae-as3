@@ -283,7 +283,9 @@ The desktop extension installs a statement hook on the project interpreter when 
 active and the game opted in. `source_debugger.cpp` calls `EngineDebugger::script_debug`, so the
 local console and remote editor use Godot’s existing debugger transport. The language extension
 reads the stopped VM's frames synchronously. A pending step retains the current async activation
-across suspension. The resumed activation can have a different VM stack depth and different callers.
+across suspension. For a sequence or stream, it retains the producer so later pulls remain
+identifiable even when a stream creates a fresh task for each read. The resumed activation can
+have a different VM stack depth and different callers.
 
 Debug-library lowering preserves source locals in typed task frame fields, including values that
 production liveness analysis discards. Debug runs bypass the native Play cache and its background

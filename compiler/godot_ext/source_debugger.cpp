@@ -1,5 +1,26 @@
 #include "source_debugger.h"
 #include "language.h"
+
+#if defined(IOS_ENABLED) || defined(__ANDROID__) || defined(__EMSCRIPTEN__) || defined(KAS3_RUNTIME_ONLY)
+// These targets use the runtime diagnostics and do not link the desktop statement hook or its inspector.
+using namespace godot;
+namespace kas3 {
+bool source_debug_enabled() { return false; }
+void attach_source_debugger(vm::Interpreter &) {}
+} // namespace kas3
+
+String AS3Language::_debug_get_error() const { return {}; }
+int32_t AS3Language::_debug_get_stack_level_count() const { return 0; }
+int32_t AS3Language::_debug_get_stack_level_line(int32_t) const { return 0; }
+String AS3Language::_debug_get_stack_level_function(int32_t) const { return {}; }
+String AS3Language::_debug_get_stack_level_source(int32_t) const { return {}; }
+Dictionary AS3Language::_debug_get_stack_level_locals(int32_t, int32_t, int32_t) { return {}; }
+Dictionary AS3Language::_debug_get_stack_level_members(int32_t, int32_t, int32_t) { return {}; }
+Dictionary AS3Language::_debug_get_globals(int32_t, int32_t) { return {}; }
+String AS3Language::_debug_parse_stack_level_expression(int32_t, const String &, int32_t, int32_t) { return {}; }
+TypedArray<Dictionary> AS3Language::_debug_get_current_stack_info() { return {}; }
+
+#else
 #include "sources.h"
 
 #include "async_debug.h"
@@ -18,15 +39,11 @@ using namespace godot;
 namespace kas3 {
 
 bool source_debug_enabled() {
-#if defined(IOS_ENABLED) || defined(__ANDROID__) || defined(__EMSCRIPTEN__) || defined(KAS3_RUNTIME_ONLY)
-	return false;
-#else
 	return !Engine::get_singleton()->is_editor_hint() && EngineDebugger::get_singleton()->is_active() &&
 			(OS::get_singleton()->get_cmdline_user_args().has("--kas3-debug") ||
 			 OS::get_singleton()->get_environment("KAS3_DEBUG") == "1" ||
 			 static_cast<bool>(ProjectSettings::get_singleton()->get_setting("actionscript/debugger/enabled", false))) &&
 			DirAccess::dir_exists_absolute(ProjectSettings::get_singleton()->globalize_path(scripts_root()));
-#endif
 }
 
 namespace {
@@ -83,7 +100,7 @@ struct DebugSession {
 					return step.mode < 0 || (step.mode == 0 && above <= step.depth) || (step.mode > 0 && above < step.depth);
 				}
 			}
-			return vm::own_field(step.activation, ir::async_protocol::STATUS).i != ir::async_protocol::PENDING;
+			return vm::AsyncDebug(vm).returned(step.activation, step.mode > 0);
 		}
 		return step.mode < 0 || (step.mode == 0 && depth <= step.depth) || (step.mode > 0 && depth < step.depth);
 	}
@@ -159,7 +176,7 @@ Dictionary variables(size_t p_frame, bool p_members) {
 		}
 	} else {
 		for (const auto &local : vm.function_at(p_frame).locals) {
-			if (vm.local_at(p_frame, local.name, &value, &kind)) {
+			if (local.name != ir::async_protocol::DEBUG_GENERATOR && vm.local_at(p_frame, local.name, &value, &kind)) {
 				names.push_back(text(local.name));
 				values.push_back(debug_value(value, kind));
 			}
@@ -264,3 +281,4 @@ TypedArray<Dictionary> AS3Language::_debug_get_current_stack_info() {
 	}
 	return result;
 }
+#endif

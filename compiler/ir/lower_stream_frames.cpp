@@ -188,7 +188,7 @@ Function ready_pull(const Function &p_body, uint32_t p_step, uint32_t p_task) {
 } // namespace
 
 void stream_entries(Module &p_module, uint32_t p_stream, uint32_t p_step, uint32_t p_pull_task, uint32_t p_close_task,
-		const Awaits &p_awaits) {
+		const Awaits &p_awaits, bool p_debug) {
 	Awaits closes;
 	// A directly awaited scalar leaf may have no suspension sites but still checks its parent for cancellation.
 	const auto &body = p_module.functions[p_step];
@@ -208,7 +208,7 @@ void stream_entries(Module &p_module, uint32_t p_stream, uint32_t p_step, uint32
 		sync.name += "$yield";
 		p_module.functions.push_back(std::move(sync));
 	} else {
-		make_task_frame(p_module, p_step, p_pull_task, shifted, "");
+		make_task_frame(p_module, p_step, p_pull_task, shifted, "", NONE, p_debug);
 	}
 	make_task_frame(p_module, close_index, p_close_task, closes, "");
 }

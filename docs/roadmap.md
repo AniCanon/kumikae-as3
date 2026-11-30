@@ -109,7 +109,7 @@ state of the project changes.
    steady-state Web delivery and paired desktop C# workloads.
 5. **A restart action in the IDE,** to go with hot reload.
 6. **Debugger.** Desktop AS3 breakpoints, locals, suspended-task inspection and stepping across
-   `await` are available in Godot. Add device debugging, step across `yield` and show the site
+   `await` and `yield` are available in Godot. Add device debugging and show the site
    that submitted a failed worker request. [Source debugger](godot.md#debug-as3-on-desktop).
 7. **Windows and Linux.** Neither has been built or run.
 8. **Consoles.** Console support lives in a separate repository, because console SDKs are confidential.
