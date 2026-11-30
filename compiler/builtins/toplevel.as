@@ -117,12 +117,6 @@ package {
 		public native function valueOf():Int64;
 	}
 
-	/** Thrown at a waiting await when its task is cancelled. */
-	public final class Cancelled {
-		/** Returns the stack at the point where the cancellation is inspected. */
-		public native function getStackTrace():String;
-	}
-
 	/** Represents the eventual result of an async call. */
 	public final native class Task {
 		/** Lane budget for isolated background jobs. Other work on the host can occupy these lanes. */

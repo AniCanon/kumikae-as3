@@ -14,7 +14,17 @@ void TaskFailures::record(Object *p_task, Object *p_error, AsyncFailure p_report
 	readers[p_error].insert(p_task);
 }
 
+std::optional<TaskFailures::Cleanup> TaskFailures::take_cleanup(Object *p_frame, uint32_t p_register) {
+	auto frame = cleanups.find(p_frame);
+	if (frame == cleanups.end()) return {};
+	auto saved = frame->second.extract(p_register);
+	if (frame->second.empty()) cleanups.erase(frame);
+	if (!saved) return {};
+	return std::move(saved.mapped());
+}
+
 void TaskFailures::released(Object *p_object) {
+	cleanups.erase(p_object);
 	causes.erase(p_object);
 	auto failed = pending.extract(p_object);
 	if (failed) {

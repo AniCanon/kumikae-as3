@@ -39,9 +39,8 @@ class WorkerHost final : public vm::NoEngine {
 		return true;
 	}
 	bool component(void *p_receiver, std::string_view p_name) {
-		return (local_.is_class(p_receiver, "Vector3") && (p_name == "x" || p_name == "y" || p_name == "z")) ||
-				(local_.is_class(p_receiver, "Vector2") && (p_name == "x" || p_name == "y")) ||
-				(local_.is_class(p_receiver, "Color") && (p_name == "r" || p_name == "g" || p_name == "b" || p_name == "a"));
+		const auto &value = *static_cast<godot::Variant *>(p_receiver);
+		return worker_api::component(value_name(value.get_type()), p_name);
 	}
 
 public:

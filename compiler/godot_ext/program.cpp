@@ -298,7 +298,7 @@ void Project::collect_step() {
 	free_instances_freed_elsewhere();
 	free_detached();
 	if (program && program->valid_) {
-		poll_worker_debugger();
+		poll_worker_debugger(true);
 		program->host().drain_signal_waits();
 		program->interpreter().drain_workers();
 		if (program->interpreter().has_scheduled_work()) program->interpreter().drain_tasks(Engine::get_singleton()->get_time_scale());

@@ -63,8 +63,9 @@ and `GodotDictionary`. Their declarations and calling conventions are in [Using 
 
 ## Concurrency
 
-`Task`, `Cancelled`, `Sequence` and `Stream` are top-level types. Import `Worker`, `Parallel`
-and `AtomicInt` from `kumikae.concurrent`. Godot types such as `Image` and `Color` stay in `godot`.
+`Task`, `Sequence` and `Stream` can be written without imports. The cancellation type is
+`kumikae.concurrent.Cancelled`. Its short name also works when a project has no other
+`Cancelled` in scope. Import `Worker`, `Parallel` and `AtomicInt` from `kumikae.concurrent`. Godot types such as `Image` and `Color` stay in `godot`.
 
 | What your game needs | AS3 |
 | --- | --- |
@@ -142,7 +143,7 @@ class Counter implements CounterHandler {
 
 The two replies print `1 4` and `2 7`. A successful `post(message):uint` snapshots the input
 before returning its request ID. Posting a message a host cannot transfer, or posting after
-`close()`, throws on the caller. Callbacks run on the owner during Godot's frame update. `drain()` polls for completed replies
+`close()`, throws on the caller. Godot delivers up to 64 replies per frame on the owner, rotating among mailboxes with ready replies. `drain()` polls for completed replies
 when you drive the interpreter yourself. `close()` stops new posts and lets accepted messages finish.
 A thrown error reaches `onFailure` with its request ID and AS3 stack. The next message can still run.
 
@@ -270,7 +271,7 @@ Godot's supported packed values are `PackedByteArray`, `PackedInt32Array`, `Pack
 `PackedVector3Array`, `PackedVector4Array` and `PackedColorArray`. AS3 code imports their
 classes from `godot`.
 A native Godot worker can construct vectors and colors, access their components, and call `length()` on
-`Vector2` and `Vector3`. Packed arrays can be constructed, read and updated in a worker. A job can
+`Vector2` and `Vector3`. Use the packed array methods `get(index)` and `set(index, value)` for indexed access in a worker. A job can
 build a private `AStar2D` graph with `addPoint` and `connectPoints` and return `getIDPath` or
 `getPointPath` as a packed array. A `Task.run` parameter declared as a Godot reference object, including `Image` or `AStar2D`,
 fails the type check. A reference hidden inside an `Array` or `Object` raises an error when

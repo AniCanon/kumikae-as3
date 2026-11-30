@@ -1,0 +1,3 @@
+unobserved after finally
+	at SuspendedRethrow/fail()[SuspendedRethrow.as:5]
+	at SuspendedRethrow/work()[SuspendedRethrow.as:9]

@@ -172,7 +172,7 @@ void Typer::returned(Return *p_return) {
 	leaves_ = true;
 	bool constructor = class_ && class_->klass->constructor && class_->klass->constructor->node == current_;
 	TypeRef *declared = current_->return_type;
-	if (current_->is_generator) {
+	if (current_->is_generator || (current_->is_async && compilation_.type_of(declared)->kind == Type::Stream)) {
 		error(p_return->value->offset, current_->is_async ? "a stream generator ends with a bare 'return'" : "a sequence generator ends with a bare 'return'");
 	} else if (constructor) {
 		error(p_return->value->offset, "a constructor can't return a value");
@@ -189,6 +189,12 @@ void Typer::returned(Return *p_return) {
 
 void Typer::function(FunctionDecl *p_function) {
 	const bool is_constructor = class_ && class_->klass && class_->klass->constructor && class_->klass->constructor->node == p_function;
+	if (p_function->is_async) {
+		if (is_constructor) error(p_function->name_offset, "a constructor cannot be async");
+		else if (p_function->accessor != FunctionDecl::None) error(p_function->name_offset, "an accessor cannot be async");
+		else if (p_function->symbol && p_function->symbol->kind == SymbolKind::Method && !p_function->symbol->is_static() &&
+				p_function->name == "toString") error(p_function->name_offset, "toString cannot be async");
+	}
 	if (!p_function->return_type && !is_constructor && !p_function->name.empty() && p_function->accessor != FunctionDecl::Setter) {
 		no_type(p_function->name_offset, "what " + quoted(p_function->name) + " gives back");
 	}
@@ -209,11 +215,10 @@ void Typer::function(FunctionDecl *p_function) {
 	infer_storage(p_function->body);
 	// Paths are not followed: only a body with no `return <value>` and no `throw` anywhere is reported.
 	TypeRef *declared = p_function->return_type;
-	bool constructor = class_ && class_->klass->constructor && class_->klass->constructor->node == p_function;
-	if (p_function->body && !p_function->is_generator && !leaves_ && !constructor && declared &&
+	if (p_function->body && !p_function->is_generator && !leaves_ && !is_constructor && declared &&
 			declared->form != TypeRef::Void && declared->form != TypeRef::Any) {
 		const Type *type = compilation_.type_of(declared);
-		if (type->kind != Type::Unknown) {
+		if (type->kind != Type::Unknown && !(p_function->is_async && type->kind == Type::Stream)) {
 			bool named = !p_function->name.empty();
 			error(named ? p_function->name_offset : p_function->offset,
 					(named ? quoted(p_function->name) : std::string("this function")) + " is declared to return " +

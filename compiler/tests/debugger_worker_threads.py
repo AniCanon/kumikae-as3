@@ -153,6 +153,55 @@ def check_simultaneous(root, godot, env):
     return output + disconnect(godot, env, game)
 
 
+def check_step_past_request(root, godot, env):
+    two = SOURCE.replace("mailbox.post(7);", "mailbox.post(7);\n            mailbox.post(3);")
+    (root / "DebugProbe.as").write_text(two)
+    line = max(i for i, text in enumerate(two.splitlines(), 1) if "return saved;" in text)
+    command = [godot, "--headless", "--debug", "--path", str(root), "--max-fps", "120", "--quit-after", "120",
+               "--breakpoints", f"res://DebugProbe.as:{line}", "--", "--kas3-debug"]
+    run = subprocess.run(command, input="lv\ngv\nn\nlv\ngv\nc\n", env=env,
+                         stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=12)
+    stops = re.findall(r"\*Frame 0 - res://DebugProbe.as:(\d+) in function '([^']+)'", run.stdout)
+    expected = [(str(line), "Calculator/onMessage")] * 2
+    if run.returncode or stops != expected or any(token not in run.stdout for token in ("saved: 22", "saved: 10", "value: 7", "value: 3")):
+        raise AssertionError(f"Stepping off the first return must finish that request. Expected {expected}.\n{run.stdout}")
+    return run.stdout
+
+
+def check_edited_breakpoints(root, godot, env):
+    # Both worker sites fall past the first refresh slice. Edit the live debugger table twice.
+    source = SOURCE.replace("mailbox.post(7);\n            mailbox.close();", "")
+    padding = "private function unused(x:int):int {\n" + "x += 1;\n" * 700 + "return x;\n}"
+    source = source.replace("private function reply", padding + "\npublic function post(x:int):void { mailbox.post(x); }\nprivate function reply")
+    source = source.replace("            runJob();", "")
+    (root / "DebugProbe.as").write_text(source)
+    first = max(i for i, stmt in enumerate(source.splitlines(), 1) if "return saved;" in stmt)
+    second = next(i for i, stmt in enumerate(source.splitlines(), 1) if "saved += calls" in stmt)
+    (root / "edit.gd").write_text(f"""extends Node
+func _ready() -> void:
+    await get_tree().create_timer(0.15).timeout
+    EngineDebugger.insert_breakpoint({first}, "res://DebugProbe.as")
+    await get_tree().create_timer(0.35).timeout
+    get_parent().post(7)
+    await get_tree().create_timer(0.15).timeout
+    EngineDebugger.remove_breakpoint({first}, "res://DebugProbe.as")
+    EngineDebugger.insert_breakpoint({second}, "res://DebugProbe.as")
+    await get_tree().create_timer(0.35).timeout
+    get_parent().post(3)
+""")
+    scene = (root / "main.tscn").read_text().replace('[node name="Probe"',
+                 '[ext_resource type="Script" path="res://edit.gd" id="2"]\n[node name="Probe"')
+    (root / "main.tscn").write_text(scene + '[node name="Edit" type="Node" parent="."]\nscript = ExtResource("2")\n')
+    command = [godot, "--headless", "--debug", "--path", str(root), "--max-fps", "120", "--quit-after", "210",
+               "--", "--kas3-debug"]
+    run = subprocess.run(command, input="lv\nc\nlv\nc\n", stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                         env=env, text=True, timeout=12)
+    stops = re.findall(r"\*Frame 0 - res://DebugProbe.as:(\d+) in function 'Calculator/onMessage'", run.stdout)
+    if run.returncode or stops != [str(first), str(second)] or "saved: 22" not in run.stdout or "saved: 9" not in run.stdout:
+        raise AssertionError("Later refresh slices must observe inserted and removed breakpoints.\n" + run.stdout)
+    return run.stdout
+
+
 def check(root, godot, env):
     (root / "DebugProbe.as").write_text(SOURCE)
     lines = SOURCE.splitlines()
@@ -173,7 +222,7 @@ def check(root, godot, env):
         if debug and any(f"{name}: {n}" not in out for name, n in
                          (("value", 7), ("saved", 21), ("saved", 22), ("calls", 1), ("value", 5), ("saved", 20), ("saved", 25))):
             raise AssertionError(f"Missing AS3 worker parameters, members or stepped locals.\n{out}")
-    return out + check_nested(root, godot, env) + check_simultaneous(root, godot, env)
+    return out + check_nested(root, godot, env) + check_simultaneous(root, godot, env) + check_step_past_request(root, godot, env) + check_edited_breakpoints(root, godot, env)
 
 
 if __name__ == "__main__":
