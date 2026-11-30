@@ -110,6 +110,12 @@ def kill_group():
         except subprocess.TimeoutExpired:
             pass
 
+def stop(signum, _frame):
+    raise SystemExit(128 + signum)
+
+for sig in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
+    signal.signal(sig, stop)
+
 def on_timeout():
     timed_out.set()
     kill_group()
@@ -165,10 +171,12 @@ fi
 
 # When run from an IDE the shell script may have been extracted to a temporary file.
 debug_kit="${library:-$project/bin/ios}/.."
-debug_helper="$debug_kit/tools/game_export.py"
-if [ ! -f "$debug_helper" ]; then debug_helper="$(dirname "$0")/game_export.py"; fi
+debug_helper="$(dirname "$0")/game_export.py"
+if [ ! -f "$debug_helper" ]; then debug_helper="$debug_kit/tools/game_export.py"; fi
 if [ -f "$debug_helper" ]; then
     python3 -I "$debug_helper" --stage-mobile-debug "$project" "$debug_kit" iOS "$preset"
+elif [ -n "${KAS3_MOBILE_DEBUG_PORT:-}" ]; then
+    fail "The installed iOS debugger is missing its staging helper."
 fi
 
 # The caller normally supplies the parsed section. Older CLI callers use the standard iOS preset.

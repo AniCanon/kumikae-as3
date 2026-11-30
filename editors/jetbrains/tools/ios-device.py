@@ -15,6 +15,7 @@ import tempfile
 
 # Isolated Python excludes the script directory. Import the staging helper shipped beside this file.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from mobile_launch import check_ios_app, debug_args, debug_port, ios_debug_host
 from game_export import install_sigterm_handler, run_export, stage_game, stage_ios_runtime, stage_mobile_debug, update_preset_options
 
 
@@ -109,13 +110,19 @@ def build(args, output):
             stage_ios_runtime(stage, Path(args.library).parent)
         elif not (stage / "bin/ios/kas3_godot.xcframework").is_dir():
             raise ValueError("The iOS AS3 runtime is missing from the game.")
+        kit = Path(args.library).parent if args.library else stage / "bin"
+        stage_mobile_debug(stage, kit, "iOS", args.preset)
         print("Importing game resources…", flush=True)
         run([args.godot, "--headless", "--path", stage, "--editor", "--quit-after", "120", "--max-fps", "60"])
         print("Exporting for iPhone…", flush=True)
-        kit = Path(args.library).parent if args.library else stage / "bin"
-        stage_mobile_debug(stage, kit, "iOS", args.preset)
         run_export([args.godot, "--headless", "--path", stage, "--language", "en",
                     "--export-debug", args.preset, output / "Game.ipa"])
+    if debug_port() is not None:
+        info_path = output / "Game/Game-Info.plist"
+        info = plistlib.loads(info_path.read_bytes())
+        if "NSLocalNetworkUsageDescription" not in info:
+            info["NSLocalNetworkUsageDescription"] = "Connect to Rider to debug this development build."
+            info_path.write_bytes(plistlib.dumps(info))
     print("Building and signing for the selected iPhone…", flush=True)
     run(["/usr/bin/xcrun", "xcodebuild", "-project", output / "Game.xcodeproj", "-scheme", "Game",
          "-configuration", "Debug", "-sdk", "iphoneos", "-destination", "id=" + (args.destination or args.device),
@@ -129,16 +136,17 @@ def install_and_launch(args):
     output = Path(args.project).resolve() / ".godot/ios-device"
     with build_lock(output), tempfile.TemporaryDirectory(dir=output) as temporary:
         app = Path(args.app).expanduser().resolve() if args.app else build(args, Path(temporary))
-        if not app.is_dir() or app.suffix != ".app":
-            raise ValueError("The signed iOS .app folder does not exist: " + str(app))
-        with (app / "Info.plist").open("rb") as stream:
-            if plistlib.load(stream).get("CFBundleIdentifier") != args.bundle:
-                raise ValueError("The app's bundle identifier differs from the run configuration.")
+        check_ios_app(app, args.bundle, debug=debug_port() is not None)
         print("Installing on the selected iOS device…", flush=True)
         run(["/usr/bin/xcrun", "devicectl", "device", "install", "app", "--device", args.device, app], 180)
-    print("Launching with console output. Stop ends this run.", flush=True)
+    flags = []
+    if debug_port() is not None:
+        flags = ["--", *debug_args(os.environ.get("KAS3_MOBILE_DEBUG_HOST") or ios_debug_host(args.device))]
+        print("Launching AS3 debugger on iPhone…", flush=True)
+    else:
+        print("Launching with console output. Stop ends this run.", flush=True)
     os.execv("/usr/bin/xcrun", ["xcrun", "devicectl", "device", "process", "launch", "--device", args.device,
-                              "--console", "--terminate-existing", args.bundle])
+                              "--console", "--terminate-existing", args.bundle, *flags])
 
 
 def main():
