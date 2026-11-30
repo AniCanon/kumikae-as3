@@ -181,7 +181,7 @@ A signal stream grows its typed queue as emissions arrive. A positive capacity e
 
 ### Async error traces
 
-Stream and sequence traces show one entry per AS3 activation. An unobserved stream failure reports the original AS3 throw site, including when a producer throws a primitive value. An Error crossing an await keeps its AS3 identity. While the awaiting function or a synchronous helper handles it, `getStackTrace()` includes the original stack followed by the `awaited at` lines on that path. Two functions awaiting the same failed task see their own paths. Reading the Error outside those contexts returns its original stack. `Cancelled.getStackTrace()` formats the current observation site on request.
+Stream and sequence traces show one entry per AS3 activation. An unobserved stream failure reports the original AS3 throw site, including when a producer throws a primitive value. When a finally block suspends during unwinding, its frame preserves the original throw site through suspension and compatible reload. An Error crossing an await keeps its AS3 identity. While the awaiting function or a synchronous helper handles it, `getStackTrace()` includes the original stack followed by the `awaited at` lines on that path. Two functions awaiting the same failed task see their own paths. Reading the Error outside those contexts returns its original stack. `Cancelled.getStackTrace()` formats the current observation site on request.
 
 An embedding can supply a worker debugger in the immutable worker image. The isolated interpreter attaches it when it starts. A cancellation token lets it abandon a debugger wait during shutdown. The request counter distinguishes successive messages and jobs served by the same interpreter.
 

@@ -132,7 +132,8 @@ void Workers::drain(Object *p_handle) {
 	draining_ = true;
 	size_t remaining = entries_.size();
 	size_t delivered = 0;
-	while (remaining-- && delivered < 64) {
+	while (remaining && !entries_.empty() && delivered < 64) {
+		--remaining;
 		auto it = entries_.begin();
 		entries_.splice(entries_.end(), entries_, it);
 		if (!it->transport || (p_handle && it->handle != p_handle)) continue;
@@ -140,7 +141,11 @@ void Workers::drain(Object *p_handle) {
 		while (it->transport->poll(reply)) {
 			deliver(*it, reply);
 			++delivered;
-			if (!p_handle || delivered == 64) break;
+			if (!p_handle) {
+				remaining = entries_.size(); // Another round can make progress. Rotate after each reply.
+				break;
+			}
+			if (delivered == 64) break;
 		}
 		if (it->transport->finished()) {
 			release(*it);

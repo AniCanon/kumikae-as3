@@ -55,7 +55,9 @@ void WorkerEffects::settle(Compilation &p_compilation) {
 		return !unit->broken && !unit->unchecked;
 	};
 	const auto method = [&](Unit *unit, FunctionDecl *fn, Symbol *receiver) {
-		if (fn && fn->body) bodies.push_back({ unit, fn->body, receiver });
+		if (!fn || !fn->body) return;
+		for (auto &param : fn->parameters) if (param.default_value) bodies.push_back({ unit, param.default_value, receiver });
+		bodies.push_back({ unit, fn->body, receiver });
 	};
 	const auto construct = [&](Symbol *klass) {
 		for (Symbol *base = klass; base && base->klass && usable(base->unit); base = base->klass->base) {

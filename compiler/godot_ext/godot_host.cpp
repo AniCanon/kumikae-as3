@@ -30,6 +30,7 @@
 #include <cstdlib>
 #include <functional>
 #include <map>
+#include <mutex>
 #include <new>
 #include <optional>
 #include <string>
@@ -105,7 +106,10 @@ std::map<std::string, String, std::less<>> &class_texts() {
 	return *made;
 }
 
-const String &class_text(std::string_view p_name) {
+std::mutex class_text_lock;
+
+String class_text(std::string_view p_name) {
+	const std::lock_guard<std::mutex> lock(class_text_lock);
 	auto &made = class_texts();
 	if (const auto found = made.find(p_name); found != made.end()) {
 		return found->second;
@@ -116,6 +120,7 @@ const String &class_text(std::string_view p_name) {
 } // namespace
 
 void forget_class_text() {
+	const std::lock_guard<std::mutex> lock(class_text_lock);
 	class_texts().clear();
 }
 

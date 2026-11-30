@@ -101,6 +101,9 @@ bool make_task_frame(Module &p_module, uint32_t p_function, uint32_t p_base, con
 	// Stream pull/close methods are internal protocol entries. Their caller needs the frame immediately.
 	const bool script = !p_source.empty();
 	auto plan = script && !p_debug ? task_promotion_points(original, owned) : TaskStart{};
+	const Field &result = p_module.classes[p_base].fields[async_protocol::RESULT];
+	plan.result_may_be_task = result.kind == Kind::Any || (result.kind == Kind::Obj && result.klass != NONE &&
+			async_protocol::task_name(p_module.classes[result.klass].name));
 	// A Godot method with no successful on-stack path has to register with its owner on every call.
 	// Enter its body once, without spilling temporaries at artificial promotion states.
 	const bool eager = p_debug || (script && owned && !plan.immediate_return && !plan.entries.empty());

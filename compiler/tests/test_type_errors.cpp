@@ -93,6 +93,17 @@ static void test_sequences() {
 }
 
 static void test_async_functions() {
+	expect(program("", "async function empty():Stream.<int> { return; }"), {});
+	expect("package { public class Main { public async function /*!*/Main() {} } }", { "a constructor cannot be async" });
+	expect(program("", "public async function get /*!*/text():String { return 'x'; } "
+				"public async function set /*!*/text(v:String):void {} "
+				"public async function /*!*/toString():String { return 'x'; }"),
+			{ "an accessor cannot be async", "an accessor cannot be async", "toString cannot be async" });
+	expect(program("", "public async function wrap():Stream.<int> { return /*!*/source(); } "
+				"public async function source():Stream.<int> { yield 1; }"),
+			{ "a stream generator ends with a bare 'return'" });
+	expect(program("var f:()=>int = /*!*/later;", "public async function later():int { return 3; }"),
+			{ "callback requires the exact signature '()=>int'" });
 	expect("package { public class Main implements Loader { public async function load():int { return 2; } "
 		   "public async function read():int { var t:Task.<int> = load(); return 1 + await t; } "
 		   "public async function idle():void { await Task.delay(0.5); } "
