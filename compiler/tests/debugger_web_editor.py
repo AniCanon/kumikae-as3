@@ -12,6 +12,7 @@ from debugger_godot import make_project
 
 PEER = """extends SceneTree
 var phase := 0
+var cleared := false
 
 func _initialize() -> void:
     EngineDebugger.register_message_capture("kas3_web", receive)
@@ -42,8 +43,10 @@ func receive(kind: String, data: Array) -> bool:
         send({"kind":"stopped","worker":"7","request":13,"stop":22,"reason":"step","frames":[
             {"source":"res://DebugProbe.as","function":"Calculator/onMessage","line":9,
              "locals":{"saved":22},"members":{"calls":1}}]})
+    elif kind == "breakpoints" and phase == 2 and packet.breakpoints == []:
+        cleared = true
     elif kind == "step" and phase == 2:
-        if packet.mode != "continue" or packet.stop != 22:
+        if packet.mode != "continue" or packet.stop != 22 or not cleared:
             quit(1)
             return true
         phase = 3
@@ -58,6 +61,7 @@ func receive(kind: String, data: Array) -> bool:
 EDITOR = """@tool
 extends EditorPlugin
 var step := 0
+var code: CodeEdit
 
 func _enter_tree() -> void:
     call_deferred("seed")
@@ -67,7 +71,7 @@ func seed() -> void:
     var editor := EditorInterface.get_script_editor().get_current_editor()
     if editor == null:
         return
-    var code := editor.get_base_editor() as CodeEdit
+    code = editor.get_base_editor() as CodeEdit
     code.set_line_as_breakpoint(7, true)
     FileAccess.open("res://editor-ready", FileAccess.WRITE).close()
 
@@ -87,6 +91,8 @@ func _process(_delta: float) -> void:
     var button_text := "Step Over" if step == 0 else "Continue"
     for control in panel.find_children("*","Button",true,false):
         if control.text == button_text and not control.disabled:
+            if step == 1:
+                code.set_line_as_breakpoint(7, false)
             step += 1
             control.pressed.emit()
             return

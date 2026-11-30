@@ -91,7 +91,7 @@ void AS3WebWorkerPanel::render(bool p_open) {
 		String label = "Worker " + id + " (" + String(state["backend"]) + ")";
 		if (state.has("snapshot")) {
 			const Dictionary snapshot = state["snapshot"];
-			label += " — " + String(snapshot.get("reason", "paused")) + ", request " + String::num_int64(snapshot.get("request", 0));
+			label += ", " + String(snapshot.get("reason", "paused")) + ", request " + String::num_int64(snapshot.get("request", 0));
 		}
 		threads_->add_item(label);
 		threads_->set_item_metadata(i, id);
@@ -145,6 +145,8 @@ void AS3WebWorkerPanel::show_frame(int64_t p_index, bool p_open) {
 }
 
 void AS3WebWorkerPanel::action(const String &p_mode) {
+	// A user may edit a gutter breakpoint and immediately resume from this panel.
+	sync_breakpoints();
 	const Dictionary state = workers_.get(selected_, Dictionary());
 	Dictionary command;
 	command["worker"] = selected_;
