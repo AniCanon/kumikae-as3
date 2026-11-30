@@ -16,19 +16,34 @@ import java.nio.file.Path
 
 /** Drives the desktop Game configuration and a real Godot editor through the IDE's debugger. */
 internal object UiProbeDebugger {
+    private data class Stop(val line: Int, val breakpoint: Boolean = false)
+
     fun run(project: Project, root: VirtualFile, port: String, report: Path) {
         val source = checkNotNull(root.findChild("DebugProbe.as"))
         val lines = Files.readAllLines(source.toNioPath())
         val debugger = XDebuggerManager.getInstance(project)
-        val stops = listOf("marker += 1;", "await Task.delay", "trace(\"finished").map { part ->
-            lines.indexOfFirst { part in it }.also { check(it >= 0) }
+        fun line(part: String) = lines.indexOfFirst { part in it }.also { check(it >= 0) { "Missing $part" } }
+        val worker = System.getenv("KUMIKAE_WORKER_DEBUG_PROBE") == "1"
+        val stops = if (worker) {
+            listOf("saved += calls;", "saved += value;").flatMap {
+                val first = line(it)
+                listOf(Stop(first, breakpoint = true), Stop(first + 1))
+            }
+        } else {
+            listOf(
+                Stop(line("marker += 1;"), breakpoint = true),
+                Stop(line("await Task.delay")),
+                Stop(line("trace(\"finished")),
+            )
         }
         UiProbeDispatch.edt {
             val type = XBreakpointType.EXTENSION_POINT_NAME.extensionList.single { it.id == "kumikae-as3-line" }
                 as XLineBreakpointType<*>
-            check(type.canPutAt(source, stops.first(), project))
             ApplicationManager.getApplication().runWriteAction {
-                debugger.breakpointManager.addLineBreakpoint(type, source.url, stops.first(), null)
+                for (stop in stops.filter { it.breakpoint }) {
+                    check(type.canPutAt(source, stop.line, project))
+                    debugger.breakpointManager.addLineBreakpoint(type, source.url, stop.line, null)
+                }
             }
             val manager = RunManager.getInstance(project)
             val settings = manager.createConfiguration(
@@ -45,22 +60,23 @@ internal object UiProbeDebugger {
         val observed = mutableListOf<String>()
         try {
             for ((index, expected) in stops.withIndex()) {
-                UiProbeDispatch.await("AS3 debugger at line ${expected + 1}") {
+                UiProbeDispatch.await("AS3 debugger at line ${expected.line + 1}") {
                     val session = debugger.currentSession
                     val location = session?.currentStackFrame?.sourcePosition
-                    session?.isSuspended == true && location?.file == source && location.line == expected
+                    session?.isSuspended == true && location?.file == source && location.line == expected.line
                 }
                 val frame = checkNotNull(debugger.currentSession?.currentStackFrame)
                 val scopes = UiProbeDebuggerVariables.children(frame)
                 val locals = scopes.entries.firstOrNull { it.key.equals("locals", ignoreCase = true) }
                 val variables = locals?.let { UiProbeDebuggerVariables.children(it.value) } ?: scopes
-                check("saved" in variables && "id" in variables) { "Missing locals in ${variables.keys}" }
-                observed += "${source.name}:${expected + 1} locals=${variables.keys}"
+                val argument = if (worker) "value" else "id"
+                check("saved" in variables && argument in variables) { "Missing locals in ${variables.keys}" }
+                observed += "${source.name}:${expected.line + 1} locals=${variables.keys}"
                 Files.write(report.resolve("debugger-stops.txt"), observed)
-                if (index <
-                    stops.lastIndex
-                ) {
-                    UiProbeDispatch.edt { checkNotNull(debugger.currentSession).stepOver(false) }
+                val next = stops.getOrNull(index + 1) ?: break
+                UiProbeDispatch.edt {
+                    val session = checkNotNull(debugger.currentSession)
+                    if (next.breakpoint) session.resume() else session.stepOver(false)
                 }
             }
         } finally {

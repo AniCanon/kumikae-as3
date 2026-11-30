@@ -192,6 +192,14 @@ Each of these is switched on by an environment variable and never runs in an ord
 | `KUMIKAE_FRAME_RETENTION_PROBE=1` | `:test --tests '*FrameRetentionProbe'` | Paints synthetic frames through the panel's own classes in a plain JVM, and counts retained images |
 | `KUMIKAE_NATIVE_LIFECYCLE_PROBE=1` | `:core:test --tests '*NativeLifecycleProbe'` | Creates one disposable Simulator and checks shutdown, reboot and reselection. It deletes only the device it created |
 
+To check worker breakpoints in Rider, stage the Godot debug project made by
+`compiler/tests/debugger_godot.py` under a temporary folder's `game/` directory. Use the
+`DebugProbe.as` source from `compiler/tests/debugger_worker_threads.py` and open the project in
+Godot. Set `KUMIKAE_GAME_RUN_PROBE` to the parent folder, `KUMIKAE_DEBUG_PROBE_PORT` to Godot's
+debug adapter port, and `KUMIKAE_WORKER_DEBUG_PROBE=1`. Run `./gradlew --offline runIde -PuiProbe`.
+The sandbox sets breakpoints inside the mailbox handler and job, steps over each addition and checks
+the locals in Rider's Variables view. The observed stops are in `build/reports/ui/debugger-stops.txt`.
+
 To check the iOS Run action end to end, make a private copy of `compiler/tests/godot_project` as
 `game/` in a temporary folder. Enable `debug/file_logging/enable_file_logging` in that copy and write
 the UDID of a new disposable simulator to `owned-device` in the temporary folder. For
