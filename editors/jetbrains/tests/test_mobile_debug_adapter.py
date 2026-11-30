@@ -185,6 +185,7 @@ class MobileAdapterIntegration(unittest.TestCase):
             addChild(widget);
             scores.push(3);
             work(2, 0.01);"""
+        script = script.replace("var unused:int", "const unused:int")
         self.source.write_text(script.replace("public var marker:int = 7;", fields).replace("work(2, 0.01);", setup))
         line = self.line("marker +=")
         thread = self.start(line)
@@ -195,7 +196,11 @@ class MobileAdapterIntegration(unittest.TestCase):
             return {v["name"]: v for v in self.client.request("variables", variablesReference=ref)["variables"]}
         def watch(expr):
             return self.client.request("evaluate", expression=expr, frameId=frame, context="watch")
-        self_object = children(locals_ref)["this"]
+        locals_by_name = children(locals_ref)
+        self.assertIn("readOnly", locals_by_name["unused"]["presentationHint"]["attributes"])
+        with self.assertRaisesRegex(AssertionError, "read-only"):
+            self.client.request("setVariable", variablesReference=locals_ref, name="unused", value="4")
+        self_object = locals_by_name["this"]
         self.assertTrue(self_object["variablesReference"], self_object)
         self.assertEqual(self_object["type"], "DebugProbe")
         fields = children(self_object["variablesReference"])
@@ -216,6 +221,9 @@ class MobileAdapterIntegration(unittest.TestCase):
         self.assertEqual(watch("typeof scratch")["result"], "undefined")
         self.client.request("setVariable", variablesReference=self_object["variablesReference"], name="other", value="widget")
         self.assertIn("Before", watch("other.name")["result"])
+        with self.assertRaisesRegex(AssertionError, "does not fit"):
+            self.client.request("setExpression", frameId=frame, expression="widget", value="widget.getParent()")
+        self.assertEqual(watch("other === widget")["result"], "true")
         self.assertEqual(watch("saved + this.marker * 2")["result"], "24")
         self.client.request("setVariable", variablesReference=locals_ref, name="saved", value="this.marker + 30")
         self.client.request("setExpression", frameId=frame, expression="widget.name", value='"After"')
