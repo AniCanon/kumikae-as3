@@ -178,6 +178,7 @@ class MobileAdapterIntegration(unittest.TestCase):
         fields = """public var marker:int = 7;
         public var widget:ColorRect;
         public var other:Node;
+        public var scratch:* = 1;
         public var scores:Vector.<int> = new Vector.<int>();"""
         setup = """widget = new ColorRect();
             widget.name = "Before";
@@ -211,6 +212,8 @@ class MobileAdapterIntegration(unittest.TestCase):
         self.assertEqual(float(watch("widget.color.a")["result"]), 0.25)
         self.client.request("setExpression", frameId=frame, expression="delay", value="NaN")
         self.assertEqual(watch("delay !== delay")["result"], "true")
+        self.client.request("setExpression", frameId=frame, expression="scratch", value="undefined")
+        self.assertEqual(watch("typeof scratch")["result"], "undefined")
         self.client.request("setVariable", variablesReference=self_object["variablesReference"], name="other", value="widget")
         self.assertIn("Before", watch("other.name")["result"])
         self.assertEqual(watch("saved + this.marker * 2")["result"], "24")

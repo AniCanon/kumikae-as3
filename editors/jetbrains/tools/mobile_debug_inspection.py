@@ -160,7 +160,9 @@ class LiveInspection:
             keys = yield from self.resolve(target(args["expression"]))
             path = ("auto", *keys)
         item = yield from self.resolve(evaluate(args["value"]))
-        if "raw" in item:
+        if item["type"] == "undefined":
+            value = {"undefined": True}
+        elif "raw" in item:
             value = item["raw"]
             if item["type"] in ("float", "Number") and isinstance(value, str):
                 value = float(value)
