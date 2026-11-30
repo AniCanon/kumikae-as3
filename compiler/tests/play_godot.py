@@ -32,6 +32,7 @@ import tempfile
 import time
 
 import native_godot
+import play_reload_race
 
 SWITCH = "KAS3_NATIVE_PLAY"
 BUILDS = "ActionScript: building the scripts as native code"
@@ -100,6 +101,7 @@ class Runner:
         if not self.native.compiler:
             print("godot: Play's build was not run (it needs a C++ compiler)")
             return
+        play_reload_race.check_latest_edit(self.native, self.check)
         sources = os.path.join(self.native.tests, "godot_native")
         with tempfile.TemporaryDirectory() as where:
             shared = [os.path.join(self.native.tests, "godot_project", name) for name in ("Places.as", "Emits.as", "EmitsChild.as", "emits_cases.gd")]

@@ -505,7 +505,7 @@ bool Project::reload_with_errors(std::string *r_errors) {
 	}
 	UtilityFunctions::print(message);
 	say_moved(moved);
-	if (!source_debug_enabled()) play::build_ahead(*program->module_);
+	if (!source_debug_enabled()) play::build_ahead(program->module_);
 	for (const auto &[name, why] : moved.in_place.left) {
 		if (std::find(left_since_start.begin(), left_since_start.end(), name) == left_since_start.end()) {
 			left_since_start.push_back(name);

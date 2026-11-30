@@ -23,8 +23,9 @@ std::string library_for(const ir::Module &) {
 	return {};
 }
 
-void build_ahead(const ir::Module &) {}
-void poll() {}
+void build_ahead(std::shared_ptr<const ir::Module>) {}
+std::string poll(bool) { return {}; }
+void forget_reload() {}
 void finish() {}
 
 } // namespace play
@@ -81,14 +82,14 @@ struct Asked {
 	std::string key;
 	std::string library;
 	toolchain::Compiler compiler;
-	bool ahead = false; // For the next run only: nothing is said of it unless it fails.
+	bool ahead = false; // Requested by an accepted source edit.
 };
 
 // The scripts written as C++ for a build, on a thread of its own: a game that starts, and one whose
-// scripts were just reloaded, does not wait for it. The module is a copy, the thread's alone; `done` is
+// scripts were just reloaded, does not wait for it. The module is immutable; `done` is
 // read by the main thread once the thread has been joined.
 struct Writing {
-	ir::Module module;
+	std::shared_ptr<const ir::Module> module;
 	Asked asked;
 	std::thread thread;
 	std::atomic<bool> ended{ false };
@@ -107,6 +108,12 @@ struct Running {
 Running running;
 // The build to start when that one ends: the newest written meanwhile.
 std::optional<Asked> waiting;
+
+struct Reload {
+	Asked build;
+	std::shared_ptr<const ir::Module> module;
+};
+std::optional<Reload> reload;
 std::string loaded_key; // The build whose library this run loaded.
 uint64_t polled = 0;
 
@@ -197,6 +204,7 @@ void clean(const fs::path &p_folder, const std::string &p_key) {
 		entries.push_back(Entry{ each.path().filename().string(), written(each.path()) });
 	}
 	std::vector<std::string> kept = { p_key, loaded_key, running.asked.key };
+	if (reload) kept.push_back(reload->build.key);
 	for (const Writing *each : { writing.get(), writing_next.get() }) {
 		kept.push_back(each ? each->asked.key : std::string());
 	}
@@ -207,12 +215,14 @@ void clean(const fs::path &p_folder, const std::string &p_key) {
 }
 
 void warn_failed(const Asked &p_asked) {
+	if (reload && reload->build.key != p_asked.key) return;
 	const std::string why = first_line(p_asked.folder / failed_name(p_asked.key));
 	const fs::path log = p_asked.folder / p_asked.key / "build.log";
 	std::error_code failed;
 	UtilityFunctions::push_warning(String("ActionScript: the scripts were not built as native code (") + text(why.empty() ? "the build failed" : why) +
 			(fs::exists(log, failed) ? String("; what the compiler said is in ") + text(log.string()) : String()) +
 			"): the interpreter runs them. This is no mistake of the scripts'.");
+	reload.reset();
 }
 
 // The compiler started on what was written, beside the game. If it can't be, the marker says so.
@@ -240,7 +250,7 @@ void write_on_thread(std::unique_ptr<Writing> p_work) {
 	Writing *const work = writing.get();
 	work->thread = std::thread([work] {
 		const auto &asked = work->asked;
-		const std::string error = write_sources(work->module, asked.folder / asked.key, true);
+		const std::string error = write_sources(*work->module, asked.folder / asked.key, true);
 		work->done = error.empty();
 		if (!work->done) {
 			write(asked.folder / failed_name(asked.key), error + "\n");
@@ -257,10 +267,12 @@ void written_out(bool p_wait) {
 		const std::unique_ptr<Writing> ended = std::move(writing);
 		if (!ended->done) {
 			warn_failed(ended->asked);
-		} else if (running.pid > 0 && !p_wait) {
-			waiting = ended->asked;
-		} else {
-			start(ended->asked);
+		} else if (p_wait || !reload || reload->build.key == ended->asked.key) {
+			if (running.pid > 0 && !p_wait) {
+				waiting = ended->asked;
+			} else {
+				start(ended->asked);
+			}
 		}
 		if (writing_next) {
 			write_on_thread(std::move(writing_next));
@@ -306,18 +318,25 @@ std::optional<Asked> asked(const ir::Module &p_module) {
 
 // Begins the build: the scripts are written on a thread, now or when the thread is free, and built once
 // they are (written_out).
-void begin(const ir::Module &p_module, const Asked &p_asked) {
+void begin(std::shared_ptr<const ir::Module> p_module, const Asked &p_asked) {
 	std::error_code failed;
 	fs::create_directories(p_asked.folder, failed);
 	clean(p_asked.folder, p_asked.key);
 	std::unique_ptr<Writing> work = std::make_unique<Writing>();
-	work->module = p_module;
+	work->module = std::move(p_module);
 	work->asked = p_asked;
 	if (writing) {
 		writing_next = std::move(work);
 	} else {
 		write_on_thread(std::move(work));
 	}
+}
+
+std::string use_library(const Asked &p_build) {
+	std::error_code failed;
+	fs::last_write_time(p_build.folder / p_build.key, fs::file_time_type::clock::now(), failed);
+	loaded_key = p_build.key;
+	return (p_build.folder / p_build.library).string();
 }
 
 } // namespace
@@ -362,14 +381,10 @@ std::string library_for(const ir::Module &p_module) {
 		return std::string();
 	}
 	switch (look(*build)) {
-		case Found::Library: {
-			std::error_code failed;
-			fs::last_write_time(build->folder / build->key, fs::file_time_type::clock::now(), failed); // In use: kept.
-			loaded_key = build->key;
-			return (build->folder / build->library).string();
-		}
+		case Found::Library:
+			return use_library(*build);
 		case Found::Nothing:
-			begin(p_module, *build);
+			begin(std::make_shared<ir::Module>(p_module), *build);
 			UtilityFunctions::print("ActionScript: building the scripts as native code, in the background. This run uses the interpreter; the "
 									"next one is native.");
 			break;
@@ -383,41 +398,68 @@ std::string library_for(const ir::Module &p_module) {
 	return std::string();
 }
 
-void build_ahead(const ir::Module &p_module) {
-	std::optional<Asked> build = asked(p_module);
-	if (build && look(*build) == Found::Nothing) {
-		build->ahead = true;
-		begin(p_module, *build);
-	}
+void forget_reload() {
+	reload.reset();
 }
 
-void poll() {
-	written_out(false);
-	if (running.pid <= 0) {
+void build_ahead(std::shared_ptr<const ir::Module> p_module) {
+	auto build = asked(*p_module);
+	if (!build) {
+		forget_reload();
 		return;
 	}
-	const uint64_t now = Time::get_singleton()->get_ticks_msec();
-	if (now - polled < POLL_MILLIS) {
-		return;
-	}
-	polled = now;
-	if (OS::get_singleton()->is_process_running(running.pid)) {
-		return;
-	}
-	const Running ended = running;
-	running = Running();
+	build->ahead = true;
+	reload = Reload{ std::move(*build), std::move(p_module) };
+	const Asked &latest = reload->build;
+	if (waiting && waiting->key != latest.key) waiting.reset();
+	if (writing_next && writing_next->asked.key != latest.key) writing_next.reset();
+	if (look(latest) == Found::Nothing) begin(reload->module, latest);
+}
+
+static void collect_compiler(uint64_t p_now) {
+	if (running.pid <= 0 || OS::get_singleton()->is_process_running(running.pid)) return;
+	const Running ended = std::move(running);
+	running = {};
 	std::error_code failed;
 	if (fs::exists(ended.asked.folder / failed_name(ended.asked.key), failed)) {
 		warn_failed(ended.asked);
-	} else if (!ended.asked.ahead) {
+	} else if (!ended.asked.ahead && !reload) {
 		UtilityFunctions::print(String("ActionScript: the scripts are built as native code (") +
-				String::num(static_cast<double>(now - ended.started) / 1000.0, 1) + " s): the next run uses it.");
+				String::num(static_cast<double>(p_now - ended.started) / 1000.0, 1) + " s): the next run uses it.");
 	}
 	if (waiting) {
-		const Asked next = *waiting;
+		const Asked next = std::move(*waiting);
 		waiting.reset();
 		start(next);
 	}
+}
+
+std::string poll(bool p_ready) {
+	written_out(false);
+	if (running.pid <= 0 && (!p_ready || !reload)) return {};
+	const uint64_t now = Time::get_singleton()->get_ticks_msec();
+	if (now - polled < POLL_MILLIS) return {};
+	polled = now;
+	collect_compiler(now);
+	if (!p_ready || !reload) return {};
+	const Asked &latest = reload->build;
+	switch (look(latest)) {
+		case Found::Library: {
+			std::string path = use_library(latest);
+			forget_reload();
+			return path;
+		}
+		case Found::Failed:
+			warn_failed(latest);
+			break;
+		case Found::Nothing:
+			// A different process may have abandoned its build since this edit was accepted.
+			begin(reload->module, latest);
+			break;
+		case Found::Building:
+			break;
+	}
+	return {};
 }
 
 void finish() {

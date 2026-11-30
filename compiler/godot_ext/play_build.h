@@ -1,7 +1,7 @@
 // Play builds the project's program library by itself: when a game is run from its folder, the scripts as
 // they are now are written as C++ (backend_cpp), built by the system's C++ compiler into a library under
 // the project's `.godot/kas3`, and loaded. The compiler runs beside the game, never in its way: a run that
-// finds no library for its scripts starts on the interpreter and says so, and the next run is native
+// finds no library for its scripts starts on the interpreter. Accepted edits can return to native code
 // (godot_ext/play_cache.h says what is kept where; godot_ext/README.md, when this is done and when not).
 #pragma once
 
@@ -9,6 +9,7 @@
 
 #include <cstddef>
 #include <filesystem>
+#include <memory>
 #include <string>
 
 namespace kas3 {
@@ -31,12 +32,13 @@ std::string write_sources(const ir::Module &p_module, const std::filesystem::pat
 // The library Play built for these scripts, by its path, if it is there. Empty otherwise, and then, where
 // Play builds (below), a build of it has been started and said, or why there is none has been said: once.
 std::string library_for(const ir::Module &p_module);
-// The scripts were reloaded into a running game: the library of what they are now is built for the next
-// run. Nothing is said unless it fails.
-void build_ahead(const ir::Module &p_module);
-// Once a frame: what was written is handed to the compiler, and whether the build this run started has
-// ended is said in one line.
-void poll();
+// Request the native library for an accepted edit. A newer edit supersedes the pending result.
+void build_ahead(std::shared_ptr<const ir::Module> p_module);
+// Advance background builds. When the caller can install native code, return the newest edited
+// program's complete library once. A busy caller leaves the result available for a later frame.
+std::string poll(bool p_ready = true);
+// The project has ended. No later game can consume its pending edit.
+void forget_reload();
 // The game is ending: what is being written is waited for and its build started, so that a game closed at
 // once still leaves the next run its library. The compiler itself is not waited for.
 void finish();
