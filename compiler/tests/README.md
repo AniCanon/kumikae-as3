@@ -372,6 +372,10 @@ scene runs once with debugging disabled. The `godot_extension` CTest runs this c
 
 The same CTest starts a headless Godot editor with a remote peer in `debugger_web_editor.py`. It seeds an AS3 gutter breakpoint, reads locals and members from the **Web Workers** tab, and drives Step Over and Continue. The peer checks the worker and stop IDs and the editor heartbeat.
 
+For a full browser-to-editor check, build the desktop editor extension and both Web debugger kits, then run
+`python3 compiler/tests/debugger_web_editor_browser.py --godot <godot> --chrome <chromium> --extension <desktop-library> <web-kit-directory>`.
+It exports the AS3 mailbox fixture, connects Chromium to a real Godot editor over WebSocket and presses the panel’s Step Over and Continue buttons. It checks that the worker’s local changes from 21 to 22 and its object member changes from 0 to 1.
+
 ### Worker reload
 
 `test_any_address` checks untyped pointer round trips and numeric tag boundaries. On 64-bit desktop
