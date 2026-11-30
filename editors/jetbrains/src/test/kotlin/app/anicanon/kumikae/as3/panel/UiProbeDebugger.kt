@@ -119,8 +119,18 @@ internal object UiProbeDebugger {
                     if (next.breakpoint) session.resume() else session.stepOver(false)
                 }
             }
+            if (mobile != null || (!web && port.isBlank())) {
+                UiProbeDispatch.edt { checkNotNull(debugger.currentSession).resume() }
+                UiProbeDispatch.await("AS3 debugger to resume") { debugger.currentSession?.isSuspended != true }
+            }
         } finally {
-            UiProbeDispatch.edt { debugger.currentSession?.stop() }
+            val session = debugger.currentSession
+            UiProbeDispatch.edt { session?.stop() }
+            if (session != null) {
+                UiProbeDispatch.await("debugger process to stop") {
+                    session.debugProcess.processHandler.isProcessTerminated
+                }
+            }
         }
     }
 }
