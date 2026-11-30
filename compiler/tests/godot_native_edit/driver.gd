@@ -34,6 +34,9 @@ func _ready() -> void:
 		return
 	var second = game.post(3)
 	game.prepare(ready_for_result)
+	# This edit compiles, but removes the construction site of a still-open mailbox.
+	apply_edit(path, edited.replace("new Worker.<int,int>(Accumulator, reply, failed)", "null"))
+	apply_edit(path, edited.replace("LiveOnlyInStatic", "DifferentStaticValue"))
 	var expires := Time.get_ticks_msec() + 30000
 	while library_count() < 2 and Time.get_ticks_msec() < expires:
 		await get_tree().process_frame
@@ -54,6 +57,10 @@ func _ready() -> void:
 	print("NATIVE_EDIT ", [first, second, third], " ", game.replies, " result=", game.result())
 	apply_edit(path, edited.replace("private var sum:int", "private var sum:MissingEditType"))
 	print("NATIVE_EDIT rejected value=", game.boxValue(), " job=", game.jobValue)
+	game.prepare(ready_for_result)
 	apply_edit(path, edited.replace("n + 20", "n + 30"))
+	while game.cancelledJobs == 0 and Time.get_ticks_msec() < expires:
+		await get_tree().process_frame
+	print("NATIVE_EDIT accepted cancellations=", game.cancelledJobs)
 	print("NATIVE_EDIT next constructor=", game.boxValue(), " closures=", game.result())
 	get_tree().quit()

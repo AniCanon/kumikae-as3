@@ -36,6 +36,9 @@ def check_native_edit(godot, project):
     assert "NATIVE_EDIT [1, 2, 3] 1/12 2/21 3/36  result=42" in output, output
     assert "kas3: typed call allocations 0" in output and "NATIVE_EDIT deferred=true" in output, output
     assert "scripts have errors and were not reloaded" in output and "NATIVE_EDIT rejected value=24 job=17" in output, output
+    assert "Reload cannot rebind the active worker handler Accumulator" in output, output
+    assert "object of the class 'LiveOnlyInStatic' is alive" in output, output
+    assert "NATIVE_EDIT accepted cancellations=1" in output, output
     assert "NATIVE_EDIT next constructor=34 closures=42" in output, output
     # Only onMessage uses AtomicAdd. Both native worker generations executed one call.
     assert output.count("kas3:   1 AtomicAdd") == 2, output

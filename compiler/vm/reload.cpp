@@ -403,6 +403,11 @@ void Reload::globals(const std::vector<std::string> &p_changed) {
 			if (to_.native_ && to_.class_used_[named->second]) to_.native_->mark_statics_given(named->second);
 		}
 	}
+	if (!missing_.empty()) return;
+	update_constants(p_changed);
+}
+
+void Reload::update_constants(const std::vector<std::string> &p_changed) {
 	changed_statics_ = p_changed;
 	for (const std::string &name : p_changed) {
 		constants_again(name);

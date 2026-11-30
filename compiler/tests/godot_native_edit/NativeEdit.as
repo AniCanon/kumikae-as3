@@ -8,14 +8,17 @@ package {
 		private var box:EditBox;
 		private var gate:AtomicInt;
 		public var jobValue:int;
+		public var cancelledJobs:int;
 		private var worker:Worker.<int,int>;
 		private var value:int = 2;
 		private static var shared:int = 4;
+		private static var keep:*;
 		private var first:Function;
 		private var second:Function;
 		public var replies:String = "";
 		public var waited:int;
 		public function bootstrap():void {
+			keep = new LiveOnlyInStatic();
 			box = new EditBox(4);
 			value = 8;
 			shared = 12;
@@ -28,7 +31,10 @@ package {
 			while (cell.load() == 0) {}
 			return 17;
 		}
-		private async function runJob():void { jobValue = await Task.run(gated, gate); }
+		private async function runJob():void {
+			try { jobValue = await Task.run(gated, gate); }
+			catch (cancelled:Cancelled) { cancelledJobs++; }
+		}
 		public function releaseJob():void { gate.store(1); }
 		public function prepare(s:Signal):void {
 			gate = new AtomicInt();
@@ -56,3 +62,4 @@ class EditBox {
 	public var value:int;
 	public function EditBox(n:int) { value = n + 20; }
 }
+class LiveOnlyInStatic {}

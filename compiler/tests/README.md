@@ -128,7 +128,8 @@ every run shares the test project.
   edited between runs, with the setting off, with no compiler, and with a compiler that fails.
   `play_reload_race.py` finishes an older compilation after a newer edit. `native_edit.py` checks a live
   return to generated code with an outstanding job, worker requests, a signal wait, static state, closures,
-  and a subsequent constructor edit in a real Godot game.
+  and a subsequent constructor edit in a real Godot game. An incompatible mailbox edit and a class
+  removal reachable only from static state must both leave a pending job running.
 - **`timeout.gd`** runs on the interpreter and from a native start: a script stuck in a loop is stopped.
 - **Reload and restart** run from an interpreted start and from a native start.
 
