@@ -110,8 +110,9 @@ class Adapter:
             args = req.get("arguments", {})
             self.session.line_base = int(args.get("linesStartAt1", True))
             self.session.column_base = int(args.get("columnsStartAt1", True))
+            self.session.supports_invalidated = args.get("supportsInvalidatedEvent", False)
             self.reply(req, {"supportsConfigurationDoneRequest": True, "supportsTerminateRequest": True,
-                             "supportsEvaluateForHovers": True})
+                             "supportsEvaluateForHovers": True, "supportsSetVariable": True, "supportsSetExpression": True})
             self.event("initialized", {})
         elif command == "launch":
             self.launched = True

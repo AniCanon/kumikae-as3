@@ -38,6 +38,15 @@ func receive_commands() -> void:
 			args[1] = int(args[1])
 		elif message[0] == "get_stack_frame_vars":
 			args[0] = int(args[0])
+		elif message[0] == "kas3_inspect:request":
+			var request: Dictionary = args[0]
+			# JSON decodes numbers as doubles. Restore types used for frames and array indices.
+			for key in ["id", "frame", "stop", "start", "count"]:
+				if request.has(key):
+					request[key] = int(request[key])
+			for i in request.path.size():
+				if request.path[i] is float:
+					request.path[i] = int(request.path[i])
 		if game and packets.put_var([message[0], int(message[1]), args]) != OK:
 			printerr("Could not send a debugger command to the game")
 			quit(1)
@@ -65,7 +74,7 @@ func handle(message: Array) -> void:
 	var command: String = message[0]
 	var data: Array = message[2]
 	match command:
-		"debug_enter", "debug_exit", "stack_dump", "stack_frame_vars", "output":
+		"debug_enter", "debug_exit", "stack_dump", "stack_frame_vars", "output", "kas3_inspect:ready", "kas3_inspect:result":
 			send([command, message[1], data])
 		"stack_frame_var":
 			# Serialize the presentation before JSON loses Godot's Variant types and integer precision.

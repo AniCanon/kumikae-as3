@@ -3,6 +3,8 @@ from collections import deque
 import itertools
 from pathlib import Path
 
+from mobile_debug_inspection import LiveInspection, LiveReference
+
 
 class Stop:
     def __init__(self, reason, description):
@@ -14,6 +16,7 @@ class Stop:
         self.refs = set()
         self.queue = deque()
         self.remaining = 0
+        self.inspection = None
 
 
 class MobileSession:
@@ -30,6 +33,8 @@ class MobileSession:
         self.frames = {}
         self.references = {}
         self.next_reason = {}
+        self.generations = {}
+        self.supports_invalidated = False
 
     def source(self, resource):
         if not resource.startswith("res://"):
@@ -77,6 +82,8 @@ class MobileSession:
         stop = self.stops.pop(thread, None)
         if not stop:
             return
+        if stop.inspection:
+            stop.inspection.close()
         for frame in stop.frames:
             self.frames.pop(frame["id"], None)
         for ref in stop.refs:
@@ -139,13 +146,18 @@ class MobileSession:
         if command == "connected":
             self.connected = True
             self.update_breakpoints(self.seeded, self.breakpoints)
+        elif command == "kas3_inspect:ready":
+            self.generations[thread] = data[0]["stop"]
         elif command == "debug_enter":
             self.clear(thread)
             description = data[1]
             reason = self.next_reason.pop(thread, "breakpoint")
             if description and "break" not in description.lower() and "step" not in description.lower():
                 reason = "exception"
-            self.stops[thread] = Stop(reason, description)
+            self.stops[thread] = stop = Stop(reason, description)
+            generation = self.generations.pop(thread, None)
+            if generation is not None:
+                stop.inspection = LiveInspection(self, stop, thread, generation)
             self.wire("get_stack_dump", thread, [])
         elif command == "debug_exit":
             self.clear(thread)
@@ -164,6 +176,8 @@ class MobileSession:
                                         "line": line - 1 + self.line_base, "column": self.column_base})
                 self.event("stopped", {"threadId": thread, "reason": stop.reason, "description": stop.description,
                                        "allThreadsStopped": False})
+            elif command == "kas3_inspect:result" and stop.inspection:
+                stop.inspection.receive(data[0])
             elif command == "stack_frame_vars" and stop.queue:
                 index = stop.queue[0][0]
                 stop.values[index] = [[], [], []]
@@ -198,28 +212,48 @@ class MobileSession:
             stop = self.stops[thread]
             if index not in stop.scopes:
                 stop.scopes[index] = [
-                    {"name": name, "variablesReference": self.reference(stop, (thread, index, n)), "expensive": False}
+                    {"name": name, "variablesReference":
+                     stop.inspection.reference(index, (name.lower(),)) if stop.inspection and n < 2
+                     else self.reference(stop, (thread, index, n)), "expensive": False}
                     for n, name in enumerate(("Locals", "Members", "Globals"))
                 ]
             self.reply(req, {"scopes": stop.scopes[index]})
-        elif command == "variables" and args.get("variablesReference") in self.references:
+        elif command in ("variables", "setVariable") and args.get("variablesReference") in self.references:
             ref = args["variablesReference"]
             value = self.references[ref]
-            if isinstance(value, list):
+            if isinstance(value, LiveReference):
+                value.inspection.request(req, value.frame, value)
+            elif command == "setVariable":
+                self.reply(req, error="This variable is read-only in the current AS3 frame.")
+            elif isinstance(value, list):
                 stop = next(s for s in self.stops.values() if ref in s.refs)
                 self.reply(req, self.present(stop, value))
             else:
                 thread, index, group = value
                 self.queue_values(thread, index, group, req)
-        elif command == "evaluate" and args.get("frameId") in self.frames:
-            thread, index = self.frames[args["frameId"]]
-            self.queue_values(thread, index, None, req)
+        elif command in ("evaluate", "setExpression"):
+            frame = args.get("frameId")
+            if frame is None and len(self.stops) == 1:
+                frames = next(iter(self.stops.values())).frames
+                frame = frames[0]["id"] if frames else None
+            if frame not in self.frames:
+                self.reply(req, error="Select a paused AS3 stack frame to evaluate this expression.")
+                return
+            thread, index = self.frames[frame]
+            inspection = self.stops[thread].inspection
+            if inspection:
+                inspection.request(req, index)
+            elif command == "evaluate":
+                self.queue_values(thread, index, None, req)
+            else:
+                self.reply(req, error="This AS3 runtime supports read-only variable inspection.")
         elif command in ("continue", "stepIn", "next", "stepOut") and stop:
             action = {"continue": "continue", "stepIn": "step", "next": "next", "stepOut": "out"}[command]
             if command != "continue":
                 self.next_reason[thread] = "step"
+            self.clear(thread)
             self.wire(action, thread, [])
-            self.reply(req, {"allThreadsContinued": len(self.stops) == 1} if command == "continue" else {})
+            self.reply(req, {"allThreadsContinued": not self.stops} if command == "continue" else {})
         elif command == "pause" and self.connected and not stop:
             self.next_reason[thread] = "pause"
             self.wire("break", thread, [])

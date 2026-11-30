@@ -1,0 +1,197 @@
+"""Serve DAP inspection requests against one suspended AS3 interpreter stop."""
+from collections import deque
+from dataclasses import dataclass
+import json
+import math
+import re
+
+
+
+PAGE_SIZE = 512
+IDENTIFIER = re.compile(r"(?:[^\W\d]|\$)[\w$]*\Z")
+
+
+def evaluate_name(path):
+    scope, *keys = path
+    text = "this" if scope == "members" else ""
+    for key in keys:
+        if isinstance(key, int):
+            text += f"[{key}]"
+        elif IDENTIFIER.fullmatch(key):
+            text += ("." if text else "") + key
+        else:
+            text += "[" + json.dumps(key, ensure_ascii=False) + "]"
+    return text
+
+
+@dataclass(frozen=True)
+class LiveReference:
+    inspection: object
+    frame: int
+    path: tuple
+    # Synthetic rows let a client browse a large collection without requesting every element.
+    start: int = 0
+    count: int = 0
+    filter: str = ""
+
+
+class LiveInspection:
+    def __init__(self, session, stop, thread, generation):
+        self.session = session
+        self.stop = stop
+        self.thread = thread
+        self.generation = generation
+        self.refs = {}
+        self.keys = {}
+        self.queue = deque()
+        self.pending = None
+
+    def reference(self, frame, path, start=0, count=0, filter_kind=""):
+        value = LiveReference(self, frame, tuple(path), start, count, filter_kind)
+        if value not in self.refs:
+            self.refs[value] = self.session.reference(self.stop, value)
+        return self.refs[value]
+
+    def display(self, frame, path, item):
+        ref = self.reference(frame, path) if path and item.get("expandable") else 0
+        result = {"value": item["value"], "type": item["type"], "variablesReference": ref}
+        for count in ("namedVariables", "indexedVariables"):
+            if count in item:
+                result[count] = int(item[count])
+        if not item.get("writable", False):
+            result["presentationHint"] = {"attributes": ["readOnly"]}
+        return result
+
+    def variable(self, frame, parent, item):
+        name = item["name"]
+        key = item.get("key", name)
+        # Godot JSON numbers are doubles; keep array indices integral up to the runtime's array limit.
+        if isinstance(key, float) and key.is_integer():
+            key = int(key)
+        self.keys[frame, parent, name] = key
+        path = (*parent, key)
+        return dict(self.display(frame, path, item), name=name, evaluateName=evaluate_name(path))
+
+    def ranges(self, frame, path, start, count, filter_kind):
+        width = 100
+        while count > width * 100:
+            width *= 100
+        rows = []
+        for i in range(start, start + count, width):
+            size = min(width, start + count - i)
+            rows.append({"name": f"[{i}…{i + size - 1}]", "value": f"{size} items",
+                         "variablesReference": self.reference(frame, path, i, size, filter_kind),
+                         "presentationHint": {"kind": "virtual", "attributes": ["readOnly"]}})
+        return {"variables": rows}
+
+    def children(self, ref, args):
+        start = max(0, args.get("start", 0))
+        count = max(0, args.get("count", 0))
+        filter_kind = ref.filter or args.get("filter", "")
+        if ref.count:
+            limit = max(0, ref.count - start)
+            count = min(count or limit, limit)
+            if count == 0:
+                return {"variables": []}
+        start += ref.start
+        result = yield {"op": "list", "path": ref.path, "start": start,
+                        "count": min(count or PAGE_SIZE, PAGE_SIZE), "filter": filter_kind}
+        available = max(0, int(result.get("total", start + len(result["variables"]))) - start)
+        amount = min(count or available, available)
+        if amount > PAGE_SIZE:
+            return self.ranges(ref.frame, ref.path, start, amount, filter_kind)
+        return {"variables": [self.variable(ref.frame, ref.path, item) for item in result["variables"]]}
+
+    def resolve(self, expression):
+        try:
+            path = next(expression)
+            while True:
+                response = yield {"op": "read", "path": ("auto", *path)}
+                item = response["variable"]
+                if item.get("type") in ("int", "uint", "Int64", "UInt64"):
+                    item["raw"] = int(item["value"])
+                path = expression.send(item)
+        except StopIteration as done:
+            return done.value
+
+    def expression(self, frame, text):
+        from mobile_debug_expression import evaluate
+        item = yield from self.resolve(evaluate(text))
+        path = ("auto", *item["path"]) if "path" in item else None
+        result = self.display(frame, path, item)
+        result.pop("presentationHint", None)
+        result["result"] = result.pop("value")
+        return result
+
+    def edit(self, frame, ref, args):
+        from mobile_debug_expression import evaluate, target
+        if ref:
+            name = args["name"]
+            key = self.keys.get((frame, ref.path, name), name)
+            path = (*ref.path, key)
+        else:
+            keys = yield from self.resolve(target(args["expression"]))
+            path = ("auto", *keys)
+        item = yield from self.resolve(evaluate(args["value"]))
+        if "raw" not in item:
+            raise ValueError("Choose a scalar value for this AS3 assignment.")
+        value = item["raw"]
+        if type(value) is int:
+            value = {"integer": str(value)}
+        if isinstance(value, float) and not math.isfinite(value):
+            raise ValueError("A debugger assignment requires a finite number.")
+        result = yield {"op": "write", "path": path, "value": value}
+        body = self.display(frame, path, result["variable"])
+        body.pop("presentationHint", None)
+        return body
+
+    def request(self, req, frame, ref=None):
+        args = req.get("arguments", {})
+        command = req["command"]
+        if command == "variables":
+            operation = self.children(ref, args)
+        elif command == "evaluate":
+            operation = self.expression(frame, args.get("expression", ""))
+        else:
+            operation = self.edit(frame, ref, args)
+        self.queue.append((req, frame, operation))
+        if len(self.queue) == 1:
+            self.advance()
+
+    def advance(self, result=None):
+        # Each user request is atomic relative to other evaluations and assignments at this stop.
+        while self.queue:
+            req, frame, operation = self.queue[0]
+            try:
+                if result is not None and not result["ok"]:
+                    raise ValueError(result.get("error") or "The AS3 runtime could not inspect this value.")
+                step = operation.send(result)
+            except (ValueError, OverflowError) as exc:
+                self.session.reply(req, error=str(exc))
+            except StopIteration as done:
+                self.session.reply(req, done.value)
+                if req["command"] in ("setVariable", "setExpression"):
+                    # Globals still use Godot's multi-packet snapshot protocol; preserve an active read.
+                    if not self.stop.queue:
+                        self.stop.values.clear()
+                    if self.session.supports_invalidated:
+                        self.session.event("invalidated", {"areas": ["variables"], "threadId": self.thread})
+            else:
+                self.pending = next(self.session.ids)
+                self.session.wire("kas3_inspect:request", self.thread, [
+                    dict(step, id=self.pending, frame=frame, stop=self.generation)])
+                return
+            self.queue.popleft()
+            result = None
+        self.pending = None
+
+    def receive(self, result):
+        if self.pending is not None and result.get("id") == self.pending:
+            self.advance(result)
+
+    def close(self):
+        while self.queue:
+            req, _, operation = self.queue.popleft()
+            operation.close()
+            self.session.reply(req, error="The AS3 frame has resumed.")
+        self.pending = None

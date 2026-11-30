@@ -173,6 +173,38 @@ class MobileAdapterIntegration(unittest.TestCase):
         self.client.request("disconnect")
         self.assertEqual(self.client.proc.wait(timeout=5), 0)
 
+    def test_inspect_watch_and_edit_real_paused_game(self):
+        self.source.write_text(self.source.read_text().replace(
+            "public var marker:int = 7;", "public var marker:int = 7;\n        public var widget:Node;").replace(
+            "work(2, 0.01);", "widget = new Node();\n            widget.name = \"Before\";\n            addChild(widget);\n            work(2, 0.01);"))
+        line = self.line("marker +=")
+        thread = self.start(line)
+        frame = self.frame_at(thread, line)
+        scopes = self.client.request("scopes", frameId=frame)["scopes"]
+        locals_ref = next(s["variablesReference"] for s in scopes if s["name"] == "Locals")
+        def children(ref):
+            return {v["name"]: v for v in self.client.request("variables", variablesReference=ref)["variables"]}
+        def watch(expr):
+            return self.client.request("evaluate", expression=expr, frameId=frame, context="watch")
+        self_object = children(locals_ref)["this"]
+        self.assertTrue(self_object["variablesReference"], self_object)
+        self.assertEqual(self_object["type"], "DebugProbe")
+        fields = children(self_object["variablesReference"])
+        self.assertEqual(fields["widget"]["type"], "Node")
+        self.assertTrue(fields["widget"]["variablesReference"])
+        self.assertEqual(children(fields["widget"]["variablesReference"])["name"]["evaluateName"], "this.widget.name")
+        self.assertEqual(watch("saved + this.marker * 2")["result"], "24")
+        self.client.request("setVariable", variablesReference=locals_ref, name="saved", value="this.marker + 30")
+        self.client.request("setExpression", frameId=frame, expression="widget.name", value='"After"')
+        self.client.request("setVariable", variablesReference=self_object["variablesReference"], name="marker", value="11")
+        self.assertEqual(watch("saved")["result"], "37")
+        self.assertIn("After", watch("widget.name")["result"])
+        self.client.request("next", threadId=thread)
+        self.client.event("stopped")
+        frame = self.frame_at(thread, self.line("await Task"))
+        self.assertEqual(watch("this.marker")["result"], "12")
+        self.assertEqual(watch("saved")["result"], "37")
+
     def test_step_into_and_out_of_nested_as3_call(self):
         code = self.source.read_text().replace("marker += 1;", "marker += increment(id);", 1)
         code = code.replace("        override public function _process", """        private function increment(id:int):int {
