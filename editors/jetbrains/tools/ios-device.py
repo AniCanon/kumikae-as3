@@ -141,7 +141,7 @@ def install_and_launch(args):
         run(["/usr/bin/xcrun", "devicectl", "device", "install", "app", "--device", args.device, app], 180)
     flags = []
     if debug_port() is not None:
-        flags = ["--", *debug_args(os.environ.get("KAS3_MOBILE_DEBUG_HOST") or ios_debug_host(args.device))]
+        flags = debug_args(os.environ.get("KAS3_MOBILE_DEBUG_HOST") or ios_debug_host(args.device))
         print("Launching AS3 debugger on iPhone…", flush=True)
     else:
         print("Launching with console output. Stop ends this run.", flush=True)

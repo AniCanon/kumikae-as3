@@ -6,6 +6,7 @@ import unittest
 import tempfile
 import base64
 import hashlib
+import os
 import plistlib
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -93,3 +94,17 @@ class DeviceBuildTest(unittest.TestCase):
     def test_missing_ios_preset_fails(self):
         with self.assertRaisesRegex(ValueError, "iOS export preset"):
             DEVICE.prepare_preset('', 'preset.0', '/template.zip', 'TESTTEAM01', 'org.example.game')
+
+    def test_physical_launch_passes_engine_flags_before_any_game_argument_separator(self):
+        with tempfile.TemporaryDirectory() as folder:
+            app = Path(folder) / "Game.app"
+            app.mkdir()
+            args = SimpleNamespace(project=folder, app=str(app), device="phone", bundle="org.example.game")
+            env = {"KAS3_MOBILE_DEBUG_PORT": "40213", "KAS3_MOBILE_DEBUG_HOST": "fd4d::2",
+                   "KAS3_MOBILE_BREAKPOINTS": '["res://Main.as:7"]'}
+            with patch.dict(os.environ, env), patch.object(DEVICE, "check_ios_app"), patch.object(DEVICE, "run"), \
+                    patch.object(DEVICE.os, "execv") as launch:
+                DEVICE.install_and_launch(args)
+                argv = launch.call_args.args[1]
+                self.assertEqual(argv[argv.index(args.bundle) + 1:],
+                                 ["--remote-debug", "tcp://fd4d::2:40213", "--breakpoints", "res://Main.as:7"])
