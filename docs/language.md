@@ -58,6 +58,7 @@ definition, named after the file. Inside Godot, the program is every `.as` file 
 | Statements | `if`, `switch`, `while`, `do`, `for`, `for in`, `for each`, labeled `break` and `continue`, `try`/`catch`/`finally`, `throw` |
 | Types | `int`, `uint`, `Number`, `Boolean`, `String`, `Object`, `*`, `Class`, `Function`, and your own classes |
 | Operators | All of AS3's, including `is`, `as`, `instanceof`, `in`, `delete` and `typeof` |
+| Equality | Loose equality converts operands where AS3 permits it, so `"2" == 2` is `true`. Strict equality preserves the distinction between a string, a Boolean and a number, so `"2" === 2` is `false`. Both `0 == null` and `false == null` are `false`. |
 | Casts and conversions | `Enemy(value)` casts to a class or an interface: it gives the value when it is one, `null` for `null`, and TypeError #1034 for anything else. `Dictionary(x)` is a cast too. `int(x)`, `uint(x)`, `Number(x)`, `String(x)` and `Boolean(x)` convert. The other library classes do what they do in Flash: `Array(x)`, `Object(x)` and `Vector.<T>(x)`; `Error(x)` and its subclasses create an error; `RegExp(x)` gives `x` itself when it's a `RegExp`, and a new one otherwise; `Date(x)` gives the current time as text |
 | Collections | `Array`, `Vector.<T>`, `flash.utils.Dictionary`, and object literals |
 | Untyped values | Properties, methods and library calls by name on a `*` or `Object` value. A name that isn't there is Flash's ReferenceError #1069 |
