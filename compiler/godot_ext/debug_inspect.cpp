@@ -221,7 +221,24 @@ class FrameInspection {
 		return self ? child(vm_, *self, p_key) : std::nullopt;
 	}
 
+	bool preview_key(const Variant &p_key) const {
+		return cursor_ && cursor_->native.get_type() == Variant::DICTIONARY && p_key.get_type() != Variant::STRING && p_key.get_type() != Variant::INT;
+	}
+
+	Dictionary dictionary_preview(const Variant &p_key) {
+		// A native dictionary can use any Variant as a key. Keep non-addressable keys inside the game.
+		const Variant v = Dictionary(cursor_->native)[p_key];
+		const String label = Variant::get_type_name(p_key.get_type());
+		auto item = describe(vm_, InspectValue{ nullptr, v, inspect_native_type(v), {} }, label);
+		if (p_key.get_type() <= Variant::COLOR) item["name"] = p_key.stringify();
+		item.erase("key");
+		item["unsupportedKey"] = label;
+		item["expandable"] = false;
+		return item;
+	}
+
 	std::optional<InspectValue> resolve(const Variant &p_key) {
+		if (preview_key(p_key)) return {};
 		if (cursor_) return child(vm_, *cursor_, p_key);
 		if (p_key.get_type() == Variant::DICTIONARY && root_ != "locals") return member(p_key);
 		if (p_key.get_type() != Variant::STRING) return {};
@@ -273,7 +290,8 @@ class FrameInspection {
 			const int64_t count = std::clamp<int64_t>(p_req.get("count", 100), 1, 512);
 			for (int64_t i = start; i < start + std::min(total - start, count); ++i) {
 				const Variant key = indexed ? Variant(i) : Variant(names[i]);
-				if (const auto item = resolve(key)) result.push_back(describe(vm_, *item, key));
+				if (preview_key(key)) result.push_back(dictionary_preview(key));
+				else if (const auto item = resolve(key)) result.push_back(describe(vm_, *item, key));
 			}
 		}
 		Dictionary response;

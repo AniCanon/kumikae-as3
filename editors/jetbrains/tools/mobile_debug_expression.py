@@ -184,6 +184,10 @@ class Evaluation:
         if kind(key_value) in ("Number", "float") and key is not None:
             key = float(key)
         if isinstance(key, float) and key.is_integer():
+            # Array indices accept whole Numbers. A native dictionary distinguishes 1.0 from 1.
+            owner = yield from self.read(parent)
+            if owner["type"] in ("Dictionary", "GodotDictionary"):
+                raise ValueError("A dictionary watch needs a string or integer key.")
             key = int(key)
         if isinstance(key, bool) or not isinstance(key, (str, int)):
             raise ValueError("An index in a watch must be an integer or string.")
