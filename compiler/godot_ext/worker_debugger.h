@@ -4,6 +4,7 @@
 
 #include "worker_code.h"
 
+#include <functional>
 #include <optional>
 
 namespace kas3 {
@@ -11,6 +12,8 @@ namespace kas3 {
 class WorkerStopView {
 public:
 	virtual ~WorkerStopView() = default;
+	// A bounded inspection may borrow the parked worker under its queue lock. Cancellation revokes access.
+	std::function<bool(const std::function<void()> &)> borrow;
 	// The inspector owns a snapshot. It can finish after cancellation has destroyed the worker VM.
 	virtual std::optional<int> show() = 0;
 };

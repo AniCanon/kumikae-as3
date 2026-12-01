@@ -92,6 +92,7 @@ cmake --build compiler/build-san -j && ctest --test-dir compiler/build-san --out
 |---|---|
 | `kas3c parse <file>...` | Reports syntax errors. `--dump-ast` also prints each file's syntax tree. |
 | `kas3c check <file>...` | Reads the files as one program and reports every error. |
+| `kas3c debug-expression [--value]` | Reads one read-only AS3 watch expression from standard input. The debugger consumes its JSON syntax tree. With `--value`, the compiler checks and runs an expression over scalar constants on the developer’s computer. |
 | `kas3c run <file>...` | Checks the program and runs it on the interpreter. |
 | `kas3c ir <file>...` | Prints the typed IR the interpreter runs. |
 | `kas3c pack [--godot] <file>... -o <file.kas3>` | Writes a precompiled binary IR module. With `--godot`, scripts under a Godot project retain their `res://` paths so scenes can attach them. |

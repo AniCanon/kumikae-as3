@@ -3,6 +3,7 @@
 #include "builtins.h"
 #include "ast_printer.h"
 #include "diagnostics.h"
+#include "debug_expression.h"
 #include "generate.h"
 #include "interpreter.h"
 #include "ir_binary.h"
@@ -26,6 +27,7 @@ static const char *const USAGE =
 		"usage: kas3c parse [--dump-ast] <file>...\n"
 		"       kas3c check [--dump-names] [--dump-types] [--no-godot] [--declarations <file>]... <file>...\n"
 		"       kas3c run <file>...\n"
+		"       kas3c debug-expression [--value]\n"
 		"       kas3c ir [--godot] <file>...\n"
 		"       kas3c pack [--godot] <file>... -o <file.kas3>\n"
 		"       kas3c cpp [--godot] [--unit] [--remember] <file>... -o <folder>\n"
@@ -433,6 +435,11 @@ int main(int p_argc, char **p_argv) {
 	}
 	if (command == "check") {
 		return run_check(p_argc, p_argv);
+	}
+	if (command == "debug-expression") {
+		if (p_argc == 2) return kas3::debug_expression(false);
+		if (p_argc == 3 && std::string_view(p_argv[2]) == "--value") return kas3::debug_expression(true);
+		return usage_error();
 	}
 	if (command == "run") {
 		return run_run(p_argc, p_argv);

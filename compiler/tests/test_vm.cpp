@@ -43,7 +43,7 @@ static const char *const PROGRAM =
 		"		trace(n);\n" // 6
 		"	}\n"
 		"	private function twice(value:int):int {\n" // 8
-		"		var result:int = value * 2;\n" // 9
+		"		const fixed:int = 2; var result:int = value * fixed;\n" // 9
 		"		return result;\n" // 10
 		"	}\n"
 		"}\n"
@@ -64,6 +64,11 @@ static bool on_statement(vm::Interpreter &p_interpreter, void *p_data) {
 	ir::Kind kind = ir::Kind::Void;
 	if (p_interpreter.local_at(top, "result", &value, &kind) && kind == ir::Kind::I32 && p_interpreter.line_at(top) == 10) {
 		steps->seen += "(result=" + std::to_string(value.i) + ") ";
+		value.i = 37;
+		CHECK(!p_interpreter.set_local_at(top, "this", kind, value));
+		CHECK(!p_interpreter.set_local_at(top, "fixed", kind, value));
+		CHECK(!p_interpreter.set_local_at(top, "result", ir::Kind::Bool, value));
+		CHECK(p_interpreter.set_local_at(top, "result", kind, value));
 	}
 	CHECK(!p_interpreter.local_at(top, "no such local", &value, &kind));
 	// A caller is on the line of its call, not the one after.
@@ -201,13 +206,45 @@ static void test_time_limit() {
 	CHECK_EQ(vm::live_strings(), (size_t)0);
 }
 
+static void test_debug_closure_cells() {
+	Compilation compilation;
+	compilation.add("Main.as", "package { public class Main { public function Main() {\n"
+			"var value:int = 4;\nconst locked:int = 3;\nvar call:Function = function():void {\n"
+			"trace(value, locked);\n};\ncall();\n} } }");
+	compilation.check();
+	ir::Module module;
+	CHECK(ir::lower(compilation, &module, ir::LowerMode::DebugLibrary));
+	for (uint32_t i = 0; i < module.classes.size(); ++i) if (module.classes[i].name == "Main") module.entry_class = i;
+	Recorder host;
+	vm::Interpreter interpreter(module, host);
+	int visits = 0;
+	interpreter.set_statement_hook([](vm::Interpreter &vm, void *data) {
+		const size_t frame = vm.depth() - 1;
+		const int line = vm.line_at(frame);
+		if (line != 5 && line != 7) return true;
+		vm::Slot slot{};
+		ir::Kind kind = ir::Kind::Void;
+		CHECK(vm.local_at(frame, "value", &slot, &kind) && kind == ir::Kind::I32);
+		CHECK_EQ(slot.i, line == 7 ? 4 : 8);
+		slot.i = line == 7 ? 8 : 9;
+		CHECK(vm.set_local_at(frame, "value", ir::Kind::I32, slot));
+		CHECK(!vm.set_local_at(frame, "locked", ir::Kind::I32, slot));
+		++*static_cast<int *>(data);
+		return true;
+	}, &visits);
+	CHECK(interpreter.run_program());
+	CHECK_EQ(visits, 2);
+	CHECK_EQ(host.printed, std::string("9 3\n"));
+}
+
 static void test_statement_hook() {
 	Compilation compilation;
 	compilation.add("Main.as", PROGRAM);
 	compilation.check();
 	CHECK_EQ(compilation.format_diagnostics(false), std::string());
 	ir::Module module;
-	CHECK(ir::lower(compilation, &module));
+	CHECK(ir::lower(compilation, &module, ir::LowerMode::DebugLibrary));
+	for (uint32_t i = 0; i < module.classes.size(); ++i) if (module.classes[i].name == "Main") module.entry_class = i;
 
 	// With no hook the program just runs.
 	{
@@ -224,8 +261,8 @@ static void test_statement_hook() {
 		vm::Interpreter interpreter(module, host);
 		interpreter.set_statement_hook(on_statement, &steps);
 		CHECK(interpreter.run_program());
-		CHECK_EQ(steps.seen, std::string("Main:4 Main:5 Main/twice:9 (from 5) Main/twice:10 (result=2) (from 5) Main:6 "));
-		CHECK_EQ(host.printed, std::string("2\n"));
+		CHECK_EQ(steps.seen, std::string("Main:4 Main:5 Main/twice:9 (from 5) Main/twice:9 (from 5) Main/twice:10 (result=2) (from 5) Main:6 "));
+		CHECK_EQ(host.printed, std::string("37\n"));
 	}
 	// Returning false stops the program there, without an error.
 	{
@@ -251,7 +288,7 @@ static void test_statement_hook() {
 			}
 		}
 	}
-	CHECK_EQ(locals, std::string("this=r0 value=r1 result=r2 "));
+	CHECK_EQ(locals, std::string("this=r0 value=r1 fixed=r2 result=r3 "));
 }
 
 static void test_refused_program() {
@@ -5013,6 +5050,7 @@ int main() {
 	test_entry_points();
 	test_time_limit();
 	test_statement_hook();
+	test_debug_closure_cells();
 	test_refused_program();
 	test_host_clock();
 	test_random_isolation();

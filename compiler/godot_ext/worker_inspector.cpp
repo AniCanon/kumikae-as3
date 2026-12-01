@@ -1,5 +1,6 @@
 #if !defined(__EMSCRIPTEN__) && (defined(KAS3_MOBILE_SOURCE_DEBUGGER) || (!defined(IOS_ENABLED) && !defined(__ANDROID__) && !defined(KAS3_RUNTIME_ONLY)))
 #include "worker_inspector.h"
+#include "debug_inspect.h"
 #include "language.h"
 
 #include <godot_cpp/classes/engine_debugger.hpp>
@@ -27,7 +28,9 @@ std::optional<int> source_break() {
 	engine.set_lines_left(remote ? no_command : -1);
 	engine.set_depth(-1);
 	showing = true;
+	if (remote) begin_inspection();
 	engine.script_debug(AS3Language::singleton, true, false);
+	if (remote) end_inspection();
 	showing = false;
 	std::optional<int> next;
 	if (remote && engine.get_lines_left() == no_command) disconnected = true;

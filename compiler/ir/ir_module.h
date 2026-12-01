@@ -17,6 +17,10 @@ namespace ir {
 struct Local {
 	std::string name;
 	uint32_t reg = 0;
+	enum Access : uint8_t { Unknown, Writable, Constant };
+	Access access = Unknown;
+	uint32_t klass = NONE; // Declared script class for a writable Obj register.
+	bool starts_null = false; // An Object (undefined coerces to null), rather than a * register.
 };
 
 // Where an error raised inside [start, end) of a function's code is caught: the error goes to register
@@ -77,6 +81,10 @@ struct Function {
 	std::vector<Instruction> code;
 	std::vector<std::vector<uint32_t>> argument_lists;
 	std::vector<Local> locals;
+	const Local *local(std::string_view p_name) const {
+		for (const auto &var : locals) if (var.name == p_name && var.reg < registers.size()) return &var;
+		return nullptr;
+	}
 	std::vector<Handler> handlers;
 };
 

@@ -107,6 +107,7 @@ public:
 		while (!stop->resumed && !p_shutdown.load(std::memory_order_acquire)) {
 			resumed_.wait_for(held, std::chrono::milliseconds(10));
 		}
+		stop->session = nullptr;
 		if (stop->resumed) return stop->step;
 		auto abandoned = std::find(waiting_.begin(), waiting_.end(), stop);
 		if (abandoned != waiting_.end()) {
@@ -132,6 +133,12 @@ public:
 			// the lock so an interrupt can tear down its VM while the editor still shows them.
 			view = stop->capture(stop->session);
 		}
+		view->borrow = [this, stop](const std::function<void()> &inspect) {
+			const std::lock_guard<std::mutex> held(lock_);
+			if (!stop->session) return false;
+			inspect();
+			return true;
+		};
 		const auto command = view->show(); // No queue lock or VM reference spans an interactive pause.
 		std::lock_guard<std::mutex> held(lock_);
 		stop->step = command;

@@ -17,8 +17,22 @@ func _initialize() -> void:
 		quit(1)
 
 func send(message: Array) -> void:
-	if control.put_data((JSON.stringify(message) + "\n").to_utf8_buffer()) != OK:
+	if control.put_data((JSON.stringify(message, "", false, true) + "\n").to_utf8_buffer()) != OK:
 		quit(1)
+
+func scalar(value: Variant) -> Variant:
+	if value is Dictionary and value.has("double"):
+		return String(value.double).hex_decode().decode_double(0)
+	return value
+
+func decode_path(path: Array) -> void:
+	for i in path.size():
+		if path[i] is float:
+			path[i] = int(path[i])
+		elif path[i] is Dictionary:
+			var call_args: Array = path[i].args
+			for j in call_args.size():
+				call_args[j] = scalar(call_args[j])
 
 func receive_commands() -> void:
 	var available := control.get_available_bytes()
@@ -38,6 +52,18 @@ func receive_commands() -> void:
 			args[1] = int(args[1])
 		elif message[0] == "get_stack_frame_vars":
 			args[0] = int(args[0])
+		elif message[0] == "kas3_inspect:request":
+			var request: Dictionary = args[0]
+			# JSON decodes numbers as doubles. Restore types used for frames and array indices.
+			for key in ["id", "frame", "stop", "start", "count"]:
+				if request.has(key):
+					request[key] = int(request[key])
+			if request.has("value"):
+				if request.value is Dictionary and request.value.has("path"):
+					decode_path(request.value.path)
+				else:
+					request.value = scalar(request.value)
+			decode_path(request.path)
 		if game and packets.put_var([message[0], int(message[1]), args]) != OK:
 			printerr("Could not send a debugger command to the game")
 			quit(1)
@@ -65,7 +91,7 @@ func handle(message: Array) -> void:
 	var command: String = message[0]
 	var data: Array = message[2]
 	match command:
-		"debug_enter", "debug_exit", "stack_dump", "stack_frame_vars", "output":
+		"debug_enter", "debug_exit", "stack_dump", "stack_frame_vars", "output", "kas3_inspect:ready", "kas3_inspect:result":
 			send([command, message[1], data])
 		"stack_frame_var":
 			# Serialize the presentation before JSON loses Godot's Variant types and integer precision.

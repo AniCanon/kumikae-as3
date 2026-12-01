@@ -292,7 +292,7 @@ target_sources(test_time_limit PRIVATE runtime/time_limit.cpp)
 target_include_directories(test_time_limit PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/runtime ${CMAKE_CURRENT_SOURCE_DIR}/vm ${CMAKE_CURRENT_SOURCE_DIR}/ir)
 
 # The command-line tool.
-add_executable(kas3c tools/kas3c.cpp)
+add_executable(kas3c tools/kas3c.cpp tools/debug_expression.cpp)
 target_link_libraries(kas3c PRIVATE kas3lsp kas3vm kas3ir kas3backend_cpp)
 target_compile_options(kas3c PRIVATE -fno-exceptions -fno-rtti -Wall -Wextra -Werror)
 

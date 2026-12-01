@@ -1,4 +1,5 @@
 """The kas3c command line: exit codes and where output goes. Usage: test_cli.py <path to kas3c>"""
+import json
 import os
 import resource
 import re
@@ -52,6 +53,24 @@ with tempfile.TemporaryDirectory() as folder:
 
     result = run("frobnicate")
     check("unknown command", result.returncode == 2 and "usage: kas3c parse" in result.stderr)
+
+    def watch(source, *options):
+        return subprocess.run([KAS3C, "debug-expression", *options], input=source,
+                              capture_output=True, text=True, timeout=5)
+
+    result = watch("this.cards[index].name")
+    check("watch uses AS3 syntax", result.returncode == 0 and json.loads(result.stdout) ==
+          ["member", ["index", ["member", ["name", "this"], "cards"], ["name", "index"]], "name"])
+    result = watch('Int64("9007199254740993") + 2', "--value")
+    check("watch preserves Int64", result.returncode == 0 and json.loads(result.stdout) ==
+          {"type": "Int64", "value": "9007199254740995"})
+    for unsafe in ("runGameCode()", "game.getChildCount()", "i++", "i = 5", "true); trace(5); //"):
+        result = watch(unsafe, "--value")
+        check("isolated watch refuses " + unsafe, result.returncode == 1 and not result.stdout and result.stderr)
+    result = watch("n" + ".name" * 100)
+    check("watch depth limit", result.returncode == 1 and "too complex" in result.stderr)
+    result = watch("x" * (131072 + 1))
+    check("watch byte limit", result.returncode == 1 and "too large" in result.stderr)
 
     # check: names across files.
     undefined = os.path.join(folder, "Undefined.as")

@@ -1,4 +1,6 @@
 #include "interpreter_internal.h"
+#include "debug_capture.h"
+#include "fields.h"
 #include "source_line.h"
 #include "workers.h"
 #include "jobs.h"
@@ -447,18 +449,36 @@ bool Interpreter::use_class_now(uint32_t p_class) {
 }
 
 bool Interpreter::local_at(size_t p_frame, std::string_view p_name, Slot *r_value, Kind *r_kind) const {
-	if (p_frame >= frames_.size()) {
-		return false;
+	if (p_frame >= frames_.size()) return false;
+	const auto &fn = function_at(p_frame);
+	const auto *var = fn.local(p_name);
+	if (const auto captured = debug_capture(*this, p_frame, p_name, var != nullptr)) {
+		const auto &type = module_.classes[captured->object->klass];
+		*r_kind = type.fields[captured->field].kind;
+		*r_value = field(type, captured->object, captured->field);
+		return true;
 	}
-	const Function &function = module_.functions[frames_[p_frame].function];
-	for (const ir::Local &local : function.locals) {
-		if (local.name == p_name && local.reg < function.registers.size()) {
-			*r_value = stack_[frames_[p_frame].base + local.reg];
-			*r_kind = function.registers[local.reg];
-			return true;
-		}
+	if (!var) return false;
+	*r_value = stack_[frames_[p_frame].base + var->reg];
+	*r_kind = fn.registers[var->reg];
+	return true;
+}
+
+bool Interpreter::set_local_at(size_t p_frame, std::string_view p_name, Kind p_kind, Slot p_value) {
+	if (p_frame >= frames_.size() || p_name == "this") return false;
+	const auto &fn = function_at(p_frame);
+	const auto *var = fn.local(p_name);
+	if (const auto captured = debug_capture(*this, p_frame, p_name, var != nullptr)) {
+		const auto &member = module_.classes[captured->object->klass].fields[captured->field];
+		if (member.constant || member.kind != p_kind) return false;
+		if (p_kind == Kind::Obj && p_value.p && (member.klass == NONE || !is_class(static_cast<Object *>(p_value.p), member.klass))) return false;
+		set_field(captured->object, captured->field, share(p_kind, p_value));
+		return true;
 	}
-	return false;
+	if (!var || var->access != ir::Local::Writable || fn.registers[var->reg] != p_kind) return false;
+	if (p_kind == Kind::Obj && p_value.p && (var->klass == NONE || !is_class(static_cast<Object *>(p_value.p), var->klass))) return false;
+	put(p_kind, stack_[frames_[p_frame].base + var->reg], share(p_kind, p_value));
+	return true;
 }
 
 bool Interpreter::start() {

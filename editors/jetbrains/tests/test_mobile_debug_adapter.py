@@ -17,6 +17,7 @@ from web_debug_adapter import read_packet
 
 sys.path.insert(0, str(TOOLS.parents[2] / "compiler/tests"))
 from debugger_godot import make_project
+from debugger_worker_threads import SOURCE as WORKER_SOURCE
 
 GODOT = os.environ.get("KAS3_TEST_GODOT")
 EXTENSION = os.environ.get("KAS3_TEST_EXTENSION")
@@ -70,9 +71,9 @@ class Client:
             if packet.get("event") == "terminated":
                 raise AssertionError(str(self.transcript))
 
-    def request(self, name, **args):
+    def request(self, command, **args):
         self.seq += 1
-        data = json.dumps(dict(type="request", seq=self.seq, command=name, arguments=args)).encode()
+        data = json.dumps(dict(type="request", seq=self.seq, command=command, arguments=args)).encode()
         self.proc.stdin.write(f"Content-Length: {len(data)}\r\n\r\n".encode() + data)
         self.proc.stdin.flush()
         return self.expect(lambda p: p.get("request_seq") == self.seq)
@@ -172,6 +173,96 @@ class MobileAdapterIntegration(unittest.TestCase):
         self.frame_at(thread, resume)
         self.client.request("disconnect")
         self.assertEqual(self.client.proc.wait(timeout=5), 0)
+
+    def test_inspect_watch_and_edit_real_paused_game(self):
+        script = self.source.read_text().replace("import godot.Node;", "import godot.Node; import godot.ColorRect;")
+        fields = """public var marker:int = 7;
+        public var widget:ColorRect;
+        public var other:Node;
+        public var scratch:* = 1;
+        public var scores:Vector.<int> = new Vector.<int>();"""
+        setup = """widget = new ColorRect();
+            widget.name = "Before";
+            addChild(widget);
+            scores.push(3);
+            work(2, 0.01);"""
+        script = script.replace("var unused:int", "const unused:int")
+        self.source.write_text(script.replace("public var marker:int = 7;", fields).replace("work(2, 0.01);", setup))
+        line = self.line("marker +=")
+        thread = self.start(line)
+        frame = self.frame_at(thread, line)
+        scopes = self.client.request("scopes", frameId=frame)["scopes"]
+        locals_ref = next(s["variablesReference"] for s in scopes if s["name"] == "Locals")
+        def children(ref):
+            return {v["name"]: v for v in self.client.request("variables", variablesReference=ref)["variables"]}
+        def watch(expr):
+            return self.client.request("evaluate", expression=expr, frameId=frame, context="watch")
+        locals_by_name = children(locals_ref)
+        self.assertIn("readOnly", locals_by_name["unused"]["presentationHint"]["attributes"])
+        with self.assertRaisesRegex(AssertionError, "read-only"):
+            self.client.request("setVariable", variablesReference=locals_ref, name="unused", value="4")
+        self_object = locals_by_name["this"]
+        self.assertTrue(self_object["variablesReference"], self_object)
+        self.assertEqual(self_object["type"], "DebugProbe")
+        fields = children(self_object["variablesReference"])
+        self.assertEqual(fields["widget"]["type"], "ColorRect")
+        self.assertTrue(fields["widget"]["variablesReference"])
+        self.assertEqual(children(fields["widget"]["variablesReference"])["name"]["evaluateName"], "this.widget.name")
+        array = watch("scores")["variablesReference"]
+        self.assertEqual(children(array)["[0]"]["value"], "3")
+        self.client.request("setVariable", variablesReference=array, name="[0]", value="saved + 1")
+        self.assertEqual(watch("scores[0]")["result"], "11")
+        self.assertEqual(watch("widget.getChildCount()")["result"], "0")
+        self.assertIn("Before", watch("widget.getParent().getChild(0).name")["result"])
+        self.client.request("setExpression", frameId=frame, expression="widget.color.a", value="0.25")
+        self.assertEqual(float(watch("widget.color.a")["result"]), 0.25)
+        self.client.request("setExpression", frameId=frame, expression="delay", value="NaN")
+        self.assertEqual(watch("delay !== delay")["result"], "true")
+        self.client.request("setExpression", frameId=frame, expression="scratch", value="undefined")
+        self.assertEqual(watch("typeof scratch")["result"], "undefined")
+        self.client.request("setVariable", variablesReference=self_object["variablesReference"], name="other", value="widget")
+        self.assertIn("Before", watch("other.name")["result"])
+        with self.assertRaisesRegex(AssertionError, "does not fit"):
+            self.client.request("setExpression", frameId=frame, expression="widget", value="widget.getParent()")
+        self.assertEqual(watch("other === widget")["result"], "true")
+        self.assertEqual(watch("saved + this.marker * 2")["result"], "24")
+        self.client.request("setVariable", variablesReference=locals_ref, name="saved", value="this.marker + 30")
+        self.client.request("setExpression", frameId=frame, expression="widget.name", value='"After"')
+        self.client.request("setVariable", variablesReference=self_object["variablesReference"], name="marker", value="11")
+        self.assertEqual(watch("saved")["result"], "37")
+        self.assertIn("After", watch("widget.name")["result"])
+        self.client.request("setExpression", frameId=frame, expression="delay", value="0.012345678901234567")
+        self.assertEqual(watch("delay == 0.012345678901234567")["result"], "true")
+        self.client.request("next", threadId=thread)
+        self.client.event("stopped")
+        frame = self.frame_at(thread, self.line("await Task"))
+        self.assertEqual(watch("this.marker")["result"], "12")
+        self.assertEqual(watch("saved")["result"], "37")
+
+    def test_parked_mailbox_edits_resume_in_the_worker(self):
+        self.source.write_text(WORKER_SOURCE)
+        line = self.line("saved += calls;")
+        thread = self.start(line)
+        frame = self.frame_at(thread, line)
+        def watch(expression):
+            return self.client.request("evaluate", frameId=frame, expression=expression, context="watch")
+        receiver = watch("this")
+        self.assertEqual(receiver["type"], "Calculator")
+        handle = receiver["variablesReference"]
+        members = self.client.request("variables", variablesReference=handle)["variables"]
+        self.assertEqual(next(v["value"] for v in members if v["name"] == "calls"), "1")
+        self.assertEqual(watch("saved")["result"], "21")
+        self.client.request("setVariable", variablesReference=handle, name="calls", value="value - 3")
+        self.client.request("setExpression", frameId=frame, expression="saved", value="40")
+        self.client.request("next", threadId=thread)
+        self.client.event("stopped")
+        frame = self.frame_at(thread, line + 1)
+        self.assertEqual(watch("saved")["result"], "44")
+        self.assertEqual(watch("this.calls")["result"], "4")
+        with self.assertRaisesRegex(AssertionError, "unavailable"):
+            self.client.request("variables", variablesReference=handle)
+        self.client.request("continue", threadId=thread)
+        self.client.expect(lambda p: "mail returned 44" in p.get("body", {}).get("output", ""))
 
     def test_step_into_and_out_of_nested_as3_call(self):
         code = self.source.read_text().replace("marker += 1;", "marker += increment(id);", 1)

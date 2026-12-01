@@ -25,6 +25,9 @@ TypedArray<Dictionary> AS3Language::_debug_get_current_stack_info() { return {};
 #else
 #include "sources.h"
 #include "worker_inspector.h"
+#include "debug_inspect.h"
+#include "debug_native_value.h"
+#include <godot_cpp/variant/callable_method_pointer.hpp>
 
 #include "async_debug.h"
 #include "async_protocol.h"
@@ -80,6 +83,7 @@ struct DebugSession {
 	const uint64_t *request = nullptr;
 	uint64_t stepped_request = 0;
 	std::thread::id thread;
+	InspectIdentities *identities = nullptr;
 
 	explicit DebugSession(vm::Interpreter &p_vm, WorkerBreakpoints *p_worker = nullptr,
 			const std::atomic<bool> *p_shutdown = nullptr, const uint64_t *p_request = nullptr) :
@@ -138,8 +142,11 @@ void visible_frames(DebugSession &p_session) {
 void inspect(DebugSession &p_session) {
 	p_session.clear_step();
 	visible_frames(p_session);
+	InspectIdentities identities(p_session.vm);
+	p_session.identities = &identities;
 	paused = &p_session;
 	const auto next = source_break();
+	p_session.identities = nullptr;
 	paused = nullptr;
 	p_session.frames.clear();
 	if (next) p_session.begin_step(*next);
@@ -155,6 +162,12 @@ std::unique_ptr<WorkerStopView> capture_worker(void *p_data) {
 		view->frames.push_back({ language->_debug_get_stack_level_source(i), language->_debug_get_stack_level_function(i),
 				language->_debug_get_stack_level_line(i), language->_debug_get_stack_level_locals(i, 0, 0), language->_debug_get_stack_level_members(i, 0, 0) });
 	}
+	auto &vm = session.vm;
+	view->inspect = [&vm, frames = session.frames, ids = session.identities](const Dictionary &p_req) -> Dictionary {
+		const int64_t i = p_req.get("frame", -1);
+		if (i < 0 || static_cast<size_t>(i) >= frames.size()) return {};
+		return inspect_values(vm, frames[i], *ids, p_req);
+	};
 	view->globals = language->_debug_get_globals(0, 0);
 	view->stepping = session.step.pending;
 	paused = nullptr;
@@ -169,7 +182,10 @@ bool worker_statement(vm::Interpreter &p_vm, void *p_data) {
 	const auto top = p_vm.depth() - 1;
 	if (session.worker->matches(p_vm.function_at(top).file, p_vm.line_at(top)) || session.reached()) {
 		session.thread = std::this_thread::get_id();
+		InspectIdentities identities(p_vm);
+		session.identities = &identities;
 		const auto next = session.worker->park(capture_worker, &session, *session.shutdown);
+		session.identities = nullptr;
 		session.clear_step();
 		if (next) {
 			session.begin_step(*next);
@@ -230,7 +246,7 @@ Dictionary variables(size_t p_frame, bool p_members) {
 		}
 	} else {
 		for (const auto &local : vm.function_at(p_frame).locals) {
-			if (local.name != ir::async_protocol::DEBUG_GENERATOR && vm.local_at(p_frame, local.name, &value, &kind)) {
+			if (!local.name.empty() && local.name.front() != '$' && vm.local_at(p_frame, local.name, &value, &kind)) {
 				names.push_back(text(local.name));
 				values.push_back(debug_value(value, kind));
 			}
@@ -242,7 +258,42 @@ Dictionary variables(size_t p_frame, bool p_members) {
 	return result;
 }
 
+// Only these live-stop requests can use a VM register or a native object's engine property API.
+int64_t stop_id = 0;
+
+bool inspect_request(const String &p_command, const Array &p_data) {
+	if (p_command != "request" || p_data.size() != 1 || p_data[0].get_type() != Variant::DICTIONARY) return false;
+	const Dictionary req = p_data[0];
+	Dictionary result;
+	if (static_cast<int64_t>(req.get("stop", 0)) == stop_id) {
+		if (const auto *view = WorkerInspector::visible()) {
+			view->borrow([&]() { result = view->inspect(req); });
+		} else if (const auto at = frame_at(req.get("frame", -1))) {
+			result = inspect_values(paused->vm, *at, *paused->identities, req);
+		}
+	}
+	if (result.is_empty()) {
+		result["ok"] = false;
+		result["error"] = "This AS3 frame is no longer paused.";
+	}
+	result["id"] = req.get("id", 0);
+	EngineDebugger::get_singleton()->send_message("kas3_inspect:result", Array::make(result));
+	return true;
+}
 } // namespace
+
+void begin_inspection() {
+	auto *engine = EngineDebugger::get_singleton();
+	engine->register_message_capture("kas3_inspect", callable_mp_static(&inspect_request));
+	Dictionary ready;
+	ready["stop"] = ++stop_id;
+	engine->send_message("kas3_inspect:ready", Array::make(ready));
+}
+
+void end_inspection() {
+	clear_inspect_properties();
+	EngineDebugger::get_singleton()->unregister_message_capture("kas3_inspect");
+}
 
 void attach_worker_source_debugger(vm::Interpreter &p_vm, WorkerBreakpoints &p_worker, const std::atomic<bool> &p_shutdown, const uint64_t &p_request) {
 	p_vm.set_owned_statement_hook(worker_statement, std::make_shared<DebugSession>(p_vm, &p_worker, &p_shutdown, &p_request));

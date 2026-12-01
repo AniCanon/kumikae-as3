@@ -490,10 +490,10 @@ public:
 	const ir::Function &function_at(size_t p_frame) const { return module_.functions[frames_[p_frame].function]; }
 	// The line (from 1) the frame is at.
 	int line_at(size_t p_frame) const;
-	// Reads a named local or parameter by reference. Returns false if the frame has no such local.
+	// The debugger reads borrowed values and writes a shared reference while the interpreter is paused.
 	bool local_at(size_t p_frame, std::string_view p_name, Slot *r_value, ir::Kind *r_kind) const;
+	bool set_local_at(size_t p_frame, std::string_view p_name, ir::Kind p_kind, Slot p_value);
 };
-
 // Flash's words for a run stopped after that many milliseconds.
 std::string timeout_message(uint32_t p_milliseconds);
 

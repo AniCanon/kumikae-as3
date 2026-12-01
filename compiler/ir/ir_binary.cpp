@@ -130,7 +130,7 @@ public:
 		text_list(p_class.signals);
 	}
 
-	void function(const Function &p_fn) {
+	void function(const Function &p_fn, bool p_debug) {
 		text(p_fn.name);
 		u32(p_fn.file);
 		u32(p_fn.position);
@@ -169,6 +169,10 @@ public:
 		for (const Local &local : p_fn.locals) {
 			text(local.name);
 			u32(local.reg);
+			if (p_debug) {
+				byte(static_cast<uint8_t>(local.access) | (local.starts_null ? 4u : 0u));
+				if (local.access == Local::Writable) u32(local.klass == NONE ? 0 : local.klass + 1);
+			}
 		}
 		u32(static_cast<uint32_t>(p_fn.handlers.size()));
 		for (const Handler &h : p_fn.handlers) {
@@ -412,7 +416,7 @@ public:
 		return u32_list(&r_out->interfaces) && u32_list(&r_out->interface_methods) && text_list(&r_out->signals);
 	}
 
-	bool function(Function *r_out) {
+	bool function(Function *r_out, bool p_debug) {
 		uint8_t bits = 0;
 		uint32_t count = 0;
 		if (!text(&r_out->name) || !u32(&r_out->file) || !u32(&r_out->position) || !u32(&r_out->owner) ||
@@ -469,8 +473,16 @@ public:
 		}
 		r_out->locals.resize(count);
 		for (uint32_t i = 0; i < count; i++) {
-			if (!text(&r_out->locals[i].name) || !u32(&r_out->locals[i].reg)) {
-				return false;
+			auto &local = r_out->locals[i];
+			if (!text(&local.name) || !u32(&local.reg)) return false;
+			if (p_debug) {
+				uint8_t access = 0;
+				if (!byte(&access) || (access & ~4u) > Local::Constant) return fail("invalid local access in binary IR module");
+				local.access = static_cast<Local::Access>(access & ~4u);
+				local.starts_null = (access & 4u) != 0;
+				uint32_t encoded = 0;
+				if (local.access == Local::Writable && !u32(&encoded)) return false;
+				if (encoded) local.klass = encoded - 1;
 			}
 		}
 		// Earlier modules identify a generated instance forwarder by its synthetic receiver.
@@ -510,7 +522,12 @@ std::vector<uint8_t> write_binary(const Module &p_module) {
 	for (uint8_t b : MAGIC) {
 		w.byte(b);
 	}
-	w.u32(BINARY_VERSION);
+	bool debug = false;
+	for (const auto &fn : p_module.functions) {
+		for (const auto &local : fn.locals) if (local.access != Local::Unknown) { debug = true; break; }
+		if (debug) break;
+	}
+	w.u32(debug ? BINARY_VERSION : 1);
 	w.text_list(p_module.files);
 	w.u32(static_cast<uint32_t>(p_module.lines.size()));
 	for (const auto &file_lines : p_module.lines) {
@@ -522,7 +539,7 @@ std::vector<uint8_t> write_binary(const Module &p_module) {
 	}
 	w.u32(static_cast<uint32_t>(p_module.functions.size()));
 	for (const Function &f : p_module.functions) {
-		w.function(f);
+		w.function(f, debug);
 	}
 	w.u32(static_cast<uint32_t>(p_module.globals.size()));
 	for (const Global &g : p_module.globals) {
@@ -592,7 +609,7 @@ std::optional<std::string> read_binary(const uint8_t *p_data, size_t p_size, Mod
 	if (!r.u32(&version)) {
 		return r.error();
 	}
-	if (version != BINARY_VERSION) {
+	if (version != 1 && version != BINARY_VERSION) {
 		return "unsupported binary IR version " + std::to_string(version);
 	}
 	Module module;
@@ -620,7 +637,7 @@ std::optional<std::string> read_binary(const uint8_t *p_data, size_t p_size, Mod
 	}
 	module.functions.resize(count);
 	for (uint32_t i = 0; i < count; i++) {
-		if (!r.function(&module.functions[i])) {
+		if (!r.function(&module.functions[i], version >= 2)) {
 			return r.error();
 		}
 	}

@@ -25,7 +25,7 @@ void copy_body(Function &r_step, const Function &p_source) {
 		}
 	}
 	for (const Local &l : p_source.locals) {
-		r_step.locals.push_back({ l.name, l.reg + OFFSET });
+		r_step.locals.push_back({ l.name, l.reg + OFFSET, l.access, l.klass, l.starts_null });
 	}
 	for (Handler h : p_source.handlers) {
 		h.start++;

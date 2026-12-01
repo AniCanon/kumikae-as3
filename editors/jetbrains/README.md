@@ -113,6 +113,26 @@ Set a breakpoint on an executable line in an `.as` file, select **Game**, and pr
 
 At a breakpoint, **Variables** shows the current invocation’s locals. **Step Over** on an `await` follows that invocation until it resumes, even if another call to the same function finishes first. The interpreter keeps these source locations and locals for the debug run. **Run** continues to use the normal playback configuration.
 
+### Inspect and change values at a breakpoint
+
+In **Game**, **iOS** or **Android** Debug, open **Threads & Variables** and select the paused frame.
+Expand `this` to see the fields of the AS3 instance. Expand a Godot node such as a `Label` to
+read its properties, or expand a vector to inspect its elements.
+
+In **Evaluate expression**, enter a name or an expression such as `this.score + 1`, `titleLabel.text`
+or `cards[0].visible`. Press Enter to evaluate it once. Use **Add to Watches** to evaluate it again
+when the game stops. A watch reads the selected frame, so its locals can change when you select another frame.
+
+You can also inspect a scene using queries such as `roster.getChildCount()` and
+`roster.getChild(0).name`. Watches support arithmetic, comparisons and conditional expressions.
+Calls to arbitrary AS3 functions are outside the watch evaluator’s scope.
+Web worker debugging currently exposes a read-only snapshot of the selected worker.
+
+To edit the game, select a writable local, field, element or Godot property and choose **Set Value**.
+Enter an AS3 expression for the replacement. For example, entering `40 + 2` for an `int` local stores
+`42` in that invocation. Enter a quoted string such as `"Ready"` for a label’s `text` property.
+Step or resume to run the game with the edited value.
+
 ## Add a run target
 
 In **Run > Edit Configurations…**, click **+**, then choose **Kumikae AS3 > Web**, **iOS**, or **Android**.
