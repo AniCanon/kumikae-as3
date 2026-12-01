@@ -50,11 +50,11 @@ def main():
         root = debug_project(args.project.resolve(), args.kit, Path(temp) / "game")
         if not (root / ".godot/uid_cache.bin").is_file():
             game_export.run_export([args.godot, "--headless", "--path", root, "--import"])
-        command = [args.godot, "--path", root, *debug_args("127.0.0.1")]
-        if args.scene != "main":
-            command.append(args.scene)
+        game_args = [args.scene] if args.scene != "main" else []
+        game_args.extend(["--", "--kas3-debug"])
+        command = [args.godot, "--path", root, *debug_args("127.0.0.1", game_args)]
         print("Launching AS3 debugger on desktop…", flush=True)
-        game_export.run_export(command + ["--", "--kas3-debug"], timeout=None)
+        game_export.run_export(command, timeout=None)
 
 
 if __name__ == "__main__":

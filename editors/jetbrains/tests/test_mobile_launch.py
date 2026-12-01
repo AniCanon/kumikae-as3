@@ -28,6 +28,18 @@ class MobileLaunchTest(unittest.TestCase):
         with patch.dict(os.environ, {}, clear=True):
             self.assertEqual(mobile_launch.debug_args("127.0.0.1"), [])
 
+    def test_only_managed_peer_opts_in_and_preserves_game_arguments(self):
+        existing = "--verbose -- --seed 4"
+        with patch.dict(os.environ, {"KAS3_MOBILE_DEBUG_PORT": "34567"}, clear=True):
+            base = ["--remote-debug", "tcp://127.0.0.1:34567"]
+            self.assertEqual(mobile_launch.debug_args("127.0.0.1"), base)
+            self.assertEqual(mobile_launch.android_command_line(existing).split(), base + existing.split())
+            os.environ["KAS3_LIVE_INSPECTION"] = "1"
+            self.assertEqual(mobile_launch.debug_args("127.0.0.1"), base + ["--", "--kas3-inspect"])
+            desktop = ["res://scenes/menu.tscn", "--", "--kas3-debug"]
+            self.assertEqual(mobile_launch.debug_args("127.0.0.1", desktop), base + desktop + ["--kas3-inspect"])
+            self.assertEqual(mobile_launch.android_command_line(existing).split(), base + existing.split() + ["--kas3-inspect"])
+
     def test_debug_upgrades_old_game_only_in_selected_stage(self):
         with tempfile.TemporaryDirectory() as folder, patch.dict(os.environ, {"KAS3_MOBILE_DEBUG_PORT": "34567"}):
             root = Path(folder)

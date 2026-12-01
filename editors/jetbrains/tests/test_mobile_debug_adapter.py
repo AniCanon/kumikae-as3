@@ -22,11 +22,9 @@ from debugger_worker_threads import SOURCE as WORKER_SOURCE
 GODOT = os.environ.get("KAS3_TEST_GODOT")
 EXTENSION = os.environ.get("KAS3_TEST_EXTENSION")
 LAUNCH_DEBUG_GAME = (
-    "import json,os,sys; p=os.environ['KAS3_MOBILE_DEBUG_PORT']; "
-    "b=json.loads(os.environ['KAS3_MOBILE_BREAKPOINTS']); "
+    f"import os,sys; sys.path.insert(0,{str(TOOLS)!r}); from mobile_launch import debug_args; "
     "os.execv(sys.argv[1], [sys.argv[1], '--path', sys.argv[2], '--headless', "
-    "'--remote-debug', 'tcp://127.0.0.1:'+p, '--breakpoints', ','.join(b), "
-    "'--max-fps','120','--quit-after','600','--','--kas3-debug'])"
+    "'--max-fps','120','--quit-after','600', *debug_args('127.0.0.1', ['--','--kas3-debug'])])"
 )
 
 

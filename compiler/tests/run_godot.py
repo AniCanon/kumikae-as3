@@ -27,6 +27,7 @@ import test_macos_export
 import test_mobile_debug_export
 import test_web_export
 import debugger_godot
+import debugger_native_editor
 import debugger_web_editor
 import native_edit
 import native_godot
@@ -75,6 +76,7 @@ def check(name, condition, detail=""):
 # The local Godot debugger drives two invocations of the same AS3 method across a real suspension.
 try:
     debugger_godot.check(godot, extension)
+    debugger_native_editor.check(godot, extension)
     debugger_web_editor.run(godot, extension)
 except (AssertionError, subprocess.TimeoutExpired) as error:
     check("AS3 source debugger", False, str(error))

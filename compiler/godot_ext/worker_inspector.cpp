@@ -4,6 +4,7 @@
 #include "language.h"
 
 #include <godot_cpp/classes/engine_debugger.hpp>
+#include <godot_cpp/classes/os.hpp>
 
 namespace kas3 {
 namespace {
@@ -28,9 +29,11 @@ std::optional<int> source_break() {
 	engine.set_lines_left(remote ? no_command : -1);
 	engine.set_depth(-1);
 	showing = true;
-	if (remote) begin_inspection();
+	// Only a peer that requested the live inspection protocol understands its ready/result messages.
+	const bool inspection = remote && godot::OS::get_singleton()->get_cmdline_user_args().has("--kas3-inspect");
+	if (inspection) begin_inspection();
 	engine.script_debug(AS3Language::singleton, true, false);
-	if (remote) end_inspection();
+	if (inspection) end_inspection();
 	showing = false;
 	std::optional<int> next;
 	if (remote && engine.get_lines_left() == no_command) disconnected = true;
