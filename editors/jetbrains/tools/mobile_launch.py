@@ -21,6 +21,10 @@ def debug_port():
     return int(value)
 
 
+def user_args_start(args):
+    return next((i for i, arg in enumerate(args) if arg in ("--", "++")), len(args))
+
+
 def debug_args(host, game_args=()):
     port = debug_port()
     if port is None:
@@ -39,7 +43,7 @@ def debug_args(host, game_args=()):
         args.extend(["--breakpoints", ",".join(startup)])
     args.extend(game_args)
     if os.environ.get("KAS3_LIVE_INSPECTION") == "1":
-        if "--" not in args:
+        if user_args_start(args) == len(args):
             args.append("--")
         args.append("--kas3-inspect")
     return args
@@ -48,7 +52,7 @@ def debug_args(host, game_args=()):
 def android_command_line(existing):
     # Godot's Android exporter itself splits on spaces. Preserve the user's arguments after --.
     tokens = existing.split()
-    rest = tokens.index("--") if "--" in tokens else len(tokens)
+    rest = user_args_start(tokens)
     engine = iter(tokens[:rest])
     keep = []
     for arg in engine:

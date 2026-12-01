@@ -39,6 +39,8 @@ class MobileLaunchTest(unittest.TestCase):
             desktop = ["res://scenes/menu.tscn", "--", "--kas3-debug"]
             self.assertEqual(mobile_launch.debug_args("127.0.0.1", desktop), base + desktop + ["--kas3-inspect"])
             self.assertEqual(mobile_launch.android_command_line(existing).split(), base + existing.split() + ["--kas3-inspect"])
+            alternate = "++ --breakpoints my-game-argument"
+            self.assertEqual(mobile_launch.android_command_line(alternate).split(), base + alternate.split() + ["--kas3-inspect"])
 
     def test_debug_upgrades_old_game_only_in_selected_stage(self):
         with tempfile.TemporaryDirectory() as folder, patch.dict(os.environ, {"KAS3_MOBILE_DEBUG_PORT": "34567"}):
