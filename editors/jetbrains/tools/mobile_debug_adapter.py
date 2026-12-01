@@ -100,7 +100,7 @@ class Adapter:
         self.session.seeded = self.session.breakpoints.copy()
         points = sorted(f"{path}:{line}" for path, line in self.session.seeded)
         env = dict(os.environ, KAS3_MOBILE_DEBUG_PORT=str(port), KAS3_MOBILE_DEBUG_HOST=self.host,
-                   KAS3_MOBILE_BREAKPOINTS=json.dumps(points), PYTHONUNBUFFERED="1")
+                   KAS3_MOBILE_BREAKPOINTS=json.dumps(points), KAS3_LIVE_INSPECTION="1", PYTHONUNBUFFERED="1")
         self.game = self.subprocess("game", self.args.child, self.args.project, env)
         self.deadline = None
 

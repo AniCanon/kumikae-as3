@@ -22,8 +22,21 @@ def wire_scalar(value):
 
 
 def wire_path(path):
-    return [{"method": key.name, "args": [wire_scalar(v) for v in key.args]}
-            if isinstance(key, MethodCall) else key for key in path]
+    result = []
+    for key in path:
+        if isinstance(key, MethodCall):
+            key = {"method": key.name, "args": [wire_scalar(v) for v in key.args]}
+        elif type(key) is int and abs(key) >= 1 << 53:
+            if not -(1 << 63) <= key < 1 << 63:
+                raise ValueError("The index is outside the range of an Int64.")
+            key = wire_scalar(key)
+        result.append(key)
+    return result
+
+
+def index_literal(key):
+    # Large AS3 number literals become doubles; keep a dictionary's exact signed 64-bit key.
+    return str(key) if -(1 << 31) <= key < 1 << 31 else f'Int64("{key}")'
 
 
 def evaluate_name(path):
@@ -31,7 +44,7 @@ def evaluate_name(path):
     text = "this" if scope == "members" else ""
     for key in keys:
         if isinstance(key, int):
-            text += f"[{key}]"
+            text += f"[{index_literal(key)}]"
         elif isinstance(key, MethodCall):
             arguments = ", ".join(json.dumps(v, ensure_ascii=False) for v in key.args)
             text += ("." if text else "") + f"{key.name}({arguments})"
@@ -61,6 +74,7 @@ class LiveInspection:
         self.generation = generation
         self.refs = {}
         self.keys = {}
+        self.dictionaries = set()
         self.queue = deque()
         self.pending = None
 
@@ -72,6 +86,11 @@ class LiveInspection:
 
     def display(self, frame, path, item):
         ref = self.reference(frame, path) if path and item.get("expandable") else 0
+        if ref:
+            if item["type"] in ("Dictionary", "GodotDictionary"):
+                self.dictionaries.add((frame, path))
+            else:
+                self.dictionaries.discard((frame, path))
         result = {"value": item["value"], "type": item["type"], "variablesReference": ref}
         for count in ("namedVariables", "indexedVariables"):
             if count in item:
@@ -80,12 +99,17 @@ class LiveInspection:
             result["presentationHint"] = {"attributes": ["readOnly"]}
         return result
 
-    def variable(self, frame, parent, item):
+    def variable(self, frame, parent, item, index):
         name = item["name"]
-        key = item.get("key", name)
-        # Godot JSON numbers are doubles; keep array indices integral up to the runtime's array limit.
-        if isinstance(key, float) and key.is_integer():
-            key = int(key)
+        key = int(item["integerKey"]) if "integerKey" in item else item.get("key", name)
+        if "unsupportedKey" in item or type(key) not in (str, int):
+            kind = item.get("unsupportedKey", type(key).__name__)
+            name = f"[{kind} key #{index + 1}: {name}]"
+            self.keys[frame, parent, name] = None
+            return {"name": name, "value": item["value"], "type": item["type"], "variablesReference": 0,
+                    "presentationHint": {"attributes": ["readOnly"]}}
+        if (frame, parent) in self.dictionaries:
+            name = "[" + (str(key) if type(key) is int else json.dumps(key, ensure_ascii=False)) + "]"
         self.keys[frame, parent, name] = key
         path = (*parent, key)
         return dict(self.display(frame, path, item), name=name, evaluateName=evaluate_name(path))
@@ -125,7 +149,7 @@ class LiveInspection:
             values.extend(page["variables"])
             if start + offset >= page.get("total", start + amount):
                 break
-        return {"variables": [self.variable(ref.frame, ref.path, item) for item in values]}
+        return {"variables": [self.variable(ref.frame, ref.path, item, i) for i, item in enumerate(values, start)]}
 
     def resolve(self, expression):
         try:
@@ -154,7 +178,10 @@ class LiveInspection:
     def edit(self, frame, ref, args):
         if ref:
             name = args["name"]
-            key = self.keys.get((frame, ref.path, name), name)
+            fallback = None if (frame, ref.path) in self.dictionaries else name
+            key = self.keys.get((frame, ref.path, name), fallback)
+            if key is None:
+                raise ValueError("This dictionary entry is read-only.")
             path = (*ref.path, key)
         else:
             keys = yield from self.resolve(target(args["expression"]))
@@ -197,6 +224,7 @@ class LiveInspection:
                 if result is not None and not result["ok"]:
                     raise ValueError(result.get("error") or "The AS3 runtime could not inspect this value.")
                 step = operation.send(result)
+                step["path"] = wire_path(step["path"])
             except (ValueError, OverflowError) as exc:
                 self.session.reply(req, error=str(exc))
             except StopIteration as done:
@@ -207,8 +235,10 @@ class LiveInspection:
                         self.stop.values.clear()
                     if self.session.supports_invalidated:
                         self.session.event("invalidated", {"areas": ["variables"], "threadId": self.thread})
+            except Exception as exc:
+                # A malformed runtime descriptor fails this DAP request. Other watches can still run.
+                self.session.reply(req, error=f"Could not inspect this AS3 frame: {exc}")
             else:
-                step["path"] = wire_path(step["path"])
                 self.pending = next(self.session.ids)
                 self.session.wire("kas3_inspect:request", self.thread, [
                     dict(step, id=self.pending, frame=frame, stop=self.generation)])

@@ -22,11 +22,9 @@ from debugger_worker_threads import SOURCE as WORKER_SOURCE
 GODOT = os.environ.get("KAS3_TEST_GODOT")
 EXTENSION = os.environ.get("KAS3_TEST_EXTENSION")
 LAUNCH_DEBUG_GAME = (
-    "import json,os,sys; p=os.environ['KAS3_MOBILE_DEBUG_PORT']; "
-    "b=json.loads(os.environ['KAS3_MOBILE_BREAKPOINTS']); "
+    f"import os,sys; sys.path.insert(0,{str(TOOLS)!r}); from mobile_launch import debug_args; "
     "os.execv(sys.argv[1], [sys.argv[1], '--path', sys.argv[2], '--headless', "
-    "'--remote-debug', 'tcp://127.0.0.1:'+p, '--breakpoints', ','.join(b), "
-    "'--max-fps','120','--quit-after','600','--','--kas3-debug'])"
+    "'--max-fps','120','--quit-after','600', *debug_args('127.0.0.1', ['--','--kas3-debug'])])"
 )
 
 
@@ -263,6 +261,30 @@ class MobileAdapterIntegration(unittest.TestCase):
             self.client.request("variables", variablesReference=handle)
         self.client.request("continue", threadId=thread)
         self.client.expect(lambda p: "mail returned 44" in p.get("body", {}).get("output", ""))
+
+    def test_native_property_names_with_digits(self):
+        script = self.source.read_text().replace("import godot.Node;", "import godot.Node; import godot.StandardMaterial3D;")
+        self.source.write_text(script.replace("public var marker:int = 7;",
+                                              "public var marker:int = 7; public var material:StandardMaterial3D;")
+                               .replace("work(2, 0.01);", "material = new StandardMaterial3D(); work(2, 0.01);"))
+        line = self.line("marker +=")
+        frame = self.frame_at(self.start(line), line)
+
+        def watch(expr):
+            return self.client.request("evaluate", expression=expr, frameId=frame, context="watch")
+
+        ref = watch("material")["variablesReference"]
+        rows = self.client.request("variables", variablesReference=ref, count=512)["variables"]
+        names = {row["name"] for row in rows}
+        self.assertIn("uv1Scale", names)
+        self.assertIn("detailUVLayer", names)
+        self.assertEqual(float(watch("material.uv1Scale.x")["result"]), 1.0)
+        self.client.request("setExpression", frameId=frame, expression="material.uv1Scale.x", value="2.5")
+        self.assertEqual(float(watch("material.uv1Scale.x")["result"]), 2.5)
+        self.client.request("setVariable", variablesReference=ref, name="detailUVLayer", value="1")
+        self.assertEqual(watch("material.detailUVLayer")["result"], "1")
+        self.assertEqual(watch("material.detailUvLayer")["result"], "1")
+        self.assertEqual(float(watch("material.uv1_scale.x")["result"]), 2.5)
 
     def test_step_into_and_out_of_nested_as3_call(self):
         code = self.source.read_text().replace("marker += 1;", "marker += increment(id);", 1)

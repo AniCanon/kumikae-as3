@@ -1,5 +1,10 @@
 #if !defined(__EMSCRIPTEN__) && (defined(KAS3_MOBILE_SOURCE_DEBUGGER) || (!defined(IOS_ENABLED) && !defined(__ANDROID__) && !defined(KAS3_RUNTIME_ONLY)))
 #include "debug_native_value.h"
+#include "debug_property_names.gen.h"
+#include <algorithm>
+#include <iterator>
+#include <string_view>
+#include <godot_cpp/templates/hash_map.hpp>
 #include <godot_cpp/classes/class_db_singleton.hpp>
 #include <godot_cpp/classes/global_constants.hpp>
 #include <godot_cpp/core/object.hpp>
@@ -27,12 +32,25 @@ String inspect_native_type(const Variant &p_value) {
 }
 
 namespace {
-std::optional<Dictionary> classes;
+struct NativeProperties {
+	Array names;
+	Dictionary by_name;
+};
+std::optional<HashMap<StringName, NativeProperties>> classes;
 
-Dictionary native_properties(const StringName &p_class) {
+String property_name(const String &p_native, const String &p_fallback) {
+	const CharString bytes = p_native.utf8();
+	const std::string_view name(bytes.get_data(), bytes.length());
+	const auto end = std::end(DEBUG_PROPERTY_NAMES);
+	const auto found = std::lower_bound(std::begin(DEBUG_PROPERTY_NAMES), end, name,
+			[](const DebugPropertyName &p_entry, std::string_view p_name) { return p_entry.native < p_name; });
+	return found != end && found->native == name ? String(found->as3) : p_fallback;
+}
+
+NativeProperties native_properties(const StringName &p_class) {
 	if (!classes) classes.emplace();
-	if (classes->has(p_class)) return (*classes)[p_class];
-	Dictionary result;
+	if (const auto *found = classes->getptr(p_class)) return *found;
+	NativeProperties result;
 	auto *db = ClassDBSingleton::get_singleton();
 	const auto properties = db->class_get_property_list(p_class);
 	for (int64_t i = 0; i < properties.size(); ++i) {
@@ -43,9 +61,15 @@ Dictionary native_properties(const StringName &p_class) {
 		const auto getter = db->class_get_property_getter(p_class, name);
 		// Indexed accessors dispatch through Object.callp in Godot, including user overrides.
 		if (getter.is_empty() || db->class_get_method_argument_count(p_class, getter) != 0) continue;
-		result[name] = property;
+		const String camel = String(name).to_camel_case();
+		const String shown = property_name(name, camel);
+		result.names.push_back(shown);
+		result.by_name[shown] = property;
+		// Accept raw engine names and names Rider displayed before using the generated AS3 spellings.
+		if (shown != name) result.by_name[name] = property;
+		if (camel != shown && camel != name) result.by_name[camel] = property;
 	}
-	(*classes)[p_class] = result;
+	classes->insert(p_class, result);
 	return result;
 }
 
@@ -64,8 +88,7 @@ Array inspect_native_keys(const Variant &p_value) {
 	if (p_value.get_type() == Variant::OBJECT) {
 		auto *obj = p_value.get_validated_object();
 		if (!obj) return keys;
-		const Array properties = native_properties(obj->get_class()).keys();
-		for (int64_t i = 0; i < properties.size(); ++i) keys.push_back(String(properties[i]).to_camel_case());
+		return native_properties(obj->get_class()).names;
 	} else if (p_value.get_type() >= Variant::VECTOR2 && p_value.get_type() <= Variant::COLOR) {
 		// Godot exposes has_member for builtins to extensions. List their value components without calling methods.
 		for (const char *key : { "x", "y", "z", "w", "r", "g", "b", "a", "position", "size", "end", "origin", "basis", "normal", "d" }) {
@@ -87,10 +110,10 @@ static std::optional<InspectValue> native_property(Object *p_object, const Strin
 	if (!p_object) return {};
 	auto *db = ClassDBSingleton::get_singleton();
 	const StringName klass = p_object->get_class();
-	const StringName key = p_key.to_snake_case();
-	const auto properties = native_properties(klass);
-	if (!properties.has(key)) return {};
-	const Dictionary property = properties[key];
+	const auto properties = native_properties(klass).by_name;
+	if (!properties.has(p_key)) return {};
+	const Dictionary property = properties[p_key];
+	const StringName key = property["name"];
 	Variant value = db->class_get_property(p_object, key);
 	InspectValue result{ nullptr, value, inspect_native_type(value), {} };
 	if (!(static_cast<int64_t>(property["usage"]) & PROPERTY_USAGE_READ_ONLY) && !db->class_get_property_setter(klass, key).is_empty()) {

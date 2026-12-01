@@ -25,15 +25,15 @@ class DebugExpressionTest(unittest.TestCase):
     def test_reads_only_selected_paths_and_preserves_object_lvalues(self):
         hero = {"name": "card", "type": "Hero", "value": "<Hero>", "expandable": True}
         depth = {"name": "n", "type": "int", "value": "1", "raw": 1}
-        data = {("n",): depth, ("this", "cards", 2): hero}
+        data = {("n",): depth, ("this", "cards"): {"type": "Vector.<Hero>"}, ("this", "cards", 2): hero}
         expression = "n > 0 ? this.cards[n + 1] : absent"
         result, reads = drive(evaluate(expression), data)
-        self.assertEqual(reads, [("n",), ("this", "cards", 2)])
+        self.assertEqual(reads, [("n",), ("this", "cards"), ("this", "cards", 2)])
         self.assertEqual(result["type"], "Hero")
         self.assertEqual(result["path"], ("this", "cards", 2))
         path, reads = drive(target("this.cards[n + 1].title"), data)
         self.assertEqual(path, ("this", "cards", 2, "title"))
-        self.assertEqual(reads, [("n",)])
+        self.assertEqual(reads, [("n",), ("this", "cards")])
 
     def test_operators_use_as3_types_and_short_circuit(self):
         examples = {

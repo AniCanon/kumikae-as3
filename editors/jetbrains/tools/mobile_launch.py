@@ -21,10 +21,14 @@ def debug_port():
     return int(value)
 
 
-def debug_args(host):
+def user_args_start(args):
+    return next((i for i, arg in enumerate(args) if arg in ("--", "++")), len(args))
+
+
+def debug_args(host, game_args=()):
     port = debug_port()
     if port is None:
-        return []
+        return list(game_args)
     # Godot splits the address at its final colon, including for unbracketed IPv6 addresses.
     address = ipaddress.ip_address(host)
     args = ["--remote-debug", f"tcp://{address}:{port}"]
@@ -37,13 +41,18 @@ def debug_args(host):
     startup = [e.replace(" ", "%20") for e in entries if "," not in e]
     if startup:
         args.extend(["--breakpoints", ",".join(startup)])
+    args.extend(game_args)
+    if os.environ.get("KAS3_LIVE_INSPECTION") == "1":
+        if user_args_start(args) == len(args):
+            args.append("--")
+        args.append("--kas3-inspect")
     return args
 
 
 def android_command_line(existing):
     # Godot's Android exporter itself splits on spaces. Preserve the user's arguments after --.
     tokens = existing.split()
-    rest = tokens.index("--") if "--" in tokens else len(tokens)
+    rest = user_args_start(tokens)
     engine = iter(tokens[:rest])
     keep = []
     for arg in engine:
@@ -51,7 +60,7 @@ def android_command_line(existing):
             next(engine, None)
         else:
             keep.append(arg)
-    return " ".join(debug_args("127.0.0.1") + keep + tokens[rest:])
+    return " ".join(debug_args("127.0.0.1", keep + tokens[rest:]))
 
 
 @contextmanager

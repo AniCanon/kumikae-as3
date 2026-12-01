@@ -27,8 +27,10 @@ func scalar(value: Variant) -> Variant:
 
 func decode_path(path: Array) -> void:
 	for i in path.size():
-		if path[i] is float:
+		if path[i] is float and path[i] == floor(path[i]):
 			path[i] = int(path[i])
+		elif path[i] is Dictionary and path[i].has("integer"):
+			path[i] = String(path[i].integer).to_int()
 		elif path[i] is Dictionary:
 			var call_args: Array = path[i].args
 			for j in call_args.size():
@@ -91,7 +93,17 @@ func handle(message: Array) -> void:
 	var command: String = message[0]
 	var data: Array = message[2]
 	match command:
-		"debug_enter", "debug_exit", "stack_dump", "stack_frame_vars", "output", "kas3_inspect:ready", "kas3_inspect:result":
+		"debug_enter", "debug_exit", "stack_dump", "stack_frame_vars", "output", "kas3_inspect:ready":
+			send([command, message[1], data])
+		"kas3_inspect:result":
+			# Legacy games can return arbitrary Variant keys. Preserve their types before JSON converts them.
+			for row: Dictionary in data[0].get("variables", []):
+				if row.has("key"):
+					if row.key is int:
+						row.integerKey = str(row.key)
+					elif not row.key is String:
+						row.unsupportedKey = type_string(typeof(row.key))
+						row.erase("key")
 			send([command, message[1], data])
 		"stack_frame_var":
 			# Serialize the presentation before JSON loses Godot's Variant types and integer precision.

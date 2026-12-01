@@ -162,15 +162,16 @@ if(KAS3_GODOT_CPP)
         set(KAS3_GODOT_EXTRA_SOURCES "${play_runtime_path}")
     endif()
     set(runtime_names "${CMAKE_CURRENT_BINARY_DIR}/runtime_names.gen.h")
-    add_custom_command(OUTPUT ${runtime_names}
+    set(debug_property_names "${CMAKE_CURRENT_BINARY_DIR}/debug_property_names.gen.h")
+    add_custom_command(OUTPUT ${runtime_names} ${debug_property_names}
         COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/godot/runtime_names.py
-            ${CMAKE_CURRENT_SOURCE_DIR}/godot/godot_names.txt ${runtime_names}
+            ${CMAKE_CURRENT_SOURCE_DIR}/godot/godot_names.txt ${runtime_names} ${debug_property_names}
         DEPENDS godot/runtime_names.py godot/godot_names.txt)
     set(export_sources godot_ext/godot_named.cpp godot_ext/program.cpp godot_ext/native_program.cpp godot_ext/godot_utility.cpp)
     foreach(source IN LISTS export_sources)
         list(REMOVE_ITEM KAS3_GODOT_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/${source}")
     endforeach()
-    add_library(kas3_godot_common OBJECT ${KAS3_GODOT_SOURCES} ${KAS3_GODOT_EXTRA_SOURCES} ${runtime_names})
+    add_library(kas3_godot_common OBJECT ${KAS3_GODOT_SOURCES} ${KAS3_GODOT_EXTRA_SOURCES} ${runtime_names} ${debug_property_names})
     get_target_property(KAS3_GODOT_CPP_INCLUDES godot-cpp INTERFACE_INCLUDE_DIRECTORIES)
     if(EMSCRIPTEN AND KAS3_WEB_SOURCE_DEBUGGER AND NOT KAS3_WEB_THREADS)
         target_compile_definitions(kas3_godot_common PUBLIC KAS3_WEB_SOURCE_DEBUGGER=1)
