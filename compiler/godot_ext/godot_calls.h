@@ -64,6 +64,10 @@ inline bool is_freed(const godot::Variant &p_value) {
 std::string describe(const GDExtensionCallError &p_error, std::string_view p_what);
 // Text as Godot holds it.
 godot::String to_godot(std::string_view p_text);
+#if !defined(KAS3_RUNTIME_ONLY)
+// The spelling of an engine class in the AS3 API declarations.
+const std::string &as3_engine_name(const std::string &p_engine_name);
+#endif
 // The words of a name-table value, split at its spaces: "position property Vector2 get_position 3341600327 ...".
 inline std::vector<std::string_view> godot_words(std::string_view p_value) {
 	std::vector<std::string_view> words;

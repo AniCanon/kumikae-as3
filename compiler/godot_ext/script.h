@@ -27,13 +27,14 @@ protected:
 public:
 	AS3Script();
 	~AS3Script() override;
+	bool has_file() const { return !file_.empty(); }
 	void set_file(const godot::String &p_resource_path);
 	// After the scripts were loaded afresh: the file's class is looked up again in the new program.
 	static void refresh_all();
 	uint32_t get_class_index() const { return class_; }
 
 	bool _editor_can_reload_from_file() override { return false; }
-	// In the editor no script runs (none is a tool script yet): objects get stand-ins.
+	// In the editor only explicitly tagged tool classes get live instances.
 	bool _can_instantiate() const override;
 	godot::Ref<godot::Script> _get_base_script() const override { return {}; }
 	godot::StringName _get_global_name() const override;
@@ -53,7 +54,7 @@ public:
 	bool _has_static_method(const godot::StringName &) const override { return false; }
 	godot::Variant _get_script_method_argument_count(const godot::StringName &) const override { return {}; }
 	godot::Dictionary _get_method_info(const godot::StringName &) const override { return {}; }
-	bool _is_tool() const override { return false; }
+	bool _is_tool() const override;
 	bool _is_valid() const override { return class_ != 0xFFFFFFFFu; }
 	bool _is_abstract() const override { return false; }
 	godot::ScriptLanguage *_get_language() const override;

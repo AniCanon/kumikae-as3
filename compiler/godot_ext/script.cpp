@@ -97,8 +97,13 @@ void AS3Script::set_file(const String &p_resource_path) {
 	}
 }
 
+bool AS3Script::_is_tool() const {
+	const auto module = Project::module_snapshot();
+	return module && class_ < module->classes.size() && module->classes[class_].editor_tool;
+}
+
 bool AS3Script::_can_instantiate() const {
-	return class_ != kas3::ir::NONE && !Engine::get_singleton()->is_editor_hint();
+	return class_ != kas3::ir::NONE && (!Engine::get_singleton()->is_editor_hint() || _is_tool());
 }
 
 void *AS3Script::_placeholder_instance_create(Object *p_for_object) const {

@@ -186,6 +186,7 @@ struct Class {
 	// base is Godot's Object, which a RefCounted can carry too): when the program lets go of an object of it,
 	// the engine is asked whether it still holds the Godot object.
 	bool counted = false;
+	bool editor_tool = false; // Source-only opt-in. Exported binary modules never run as editor tools.
 	// The engine's virtual methods the class answers: Godot's name ("_physics_process") and the function.
 	std::vector<std::pair<std::string, uint32_t>> virtuals;
 	// An interface: it has no objects, fields, methods or constructor; a class lists it in `interfaces`.

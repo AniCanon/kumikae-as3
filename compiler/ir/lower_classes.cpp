@@ -44,6 +44,9 @@ Class Classes::inherited_class(ClassDecl *p_decl) {
 			klass.virtuals = from.virtuals;
 		}
 	}
+	for (const Metadata &tag : p_decl->metadata) {
+		if (tag.name == "Tool") klass.editor_tool = true;
+	}
 	klass.counted = !klass.native_base.empty() && l_.may_be_counted(symbol);
 	return klass;
 }

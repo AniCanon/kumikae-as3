@@ -49,6 +49,12 @@ nothing differently for the editor, so one library serves both.
 
 ## How it works
 
+The Attach Script dialog generates a class for the selected engine base. The editor validates open
+buffers and resolves project definitions through the same incremental compilation as completion.
+`script_callback.cpp` handles the editor's signal connection request and inserts the method before
+the attached class's closing brace. Source compilation records class-level `[Tool]` metadata for
+editor instantiation. Ordinary scripts use placeholders for Inspector properties.
+
 The desktop Script editor registers an ActionScript syntax highlighter based on the front-end lexer.
 For `async`, `await` and `yield`, the parser identifies the uses that introduce language constructs. An
 ordinary AS3 field or local with the same spelling keeps its identifier color.
