@@ -51,6 +51,8 @@ class AS3ScriptEditor : public godot::EditorPlugin {
 	godot::Ref<AS3SyntaxHighlighter> highlighter_;
 	godot::Ref<AS3ScriptSaver> saver_;
 	godot::Ref<AS3WebDebugger> web_debugger_;
+	godot::Node *connection_host_ = nullptr;
+	void add_callback(godot::Object *p_object, const godot::String &p_name, const godot::PackedStringArray &p_args);
 	void files_changed();
 	void files_reloaded(const godot::PackedStringArray &p_paths);
 	void script_changed(const godot::Ref<godot::Script> &p_script);

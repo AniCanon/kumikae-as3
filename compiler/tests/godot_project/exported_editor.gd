@@ -1,5 +1,4 @@
-# [Export] in the editor (run with --editor): no AS3 runs there, and the object Godot edits holds the
-# exported fields, starting at their first values, as GDScript's stand-in does.
+# The editor runs opted-in tool scripts and uses stand-ins for ordinary scripts with exported fields.
 extends SceneTree
 
 func show(name: String, got, want) -> void:
@@ -7,6 +6,12 @@ func show(name: String, got, want) -> void:
 
 func _initialize() -> void:
 	show("in the editor", Engine.is_editor_hint(), true)
+	var preview := Node2D.new()
+	preview.set_script(load("res://Preview.as"))
+	show("tool constructor in editor", str(preview.name), "AS3Preview")
+	preview.notification(Node.NOTIFICATION_READY)
+	show("tool ready in editor", preview.rotation, 1.0)
+	preview.free()
 	var node := Node2D.new()
 	node.set_script(load("res://Exported.as"))
 	show("no AS3 ran", node.name, "")

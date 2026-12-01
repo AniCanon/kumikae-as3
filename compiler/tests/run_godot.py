@@ -612,7 +612,7 @@ run = subprocess.run([godot, "--headless", "--editor", "--path", project, "-s", 
                      timeout=300)
 output = run.stdout + run.stderr
 seen = dict(line[len("VALUE "):].split("=", 1) for line in output.split("\n") if line.startswith("VALUE ") and "=" in line)
-for name in ["in the editor", "no AS3 ran", "first values", "a value the inspector set", "what the editor saves",
+for name in ["in the editor", "tool constructor in editor", "tool ready in editor", "no AS3 ran", "first values", "a value the inspector set", "what the editor saves",
              "a scene opened in the editor"]:
     pair = seen.get(name, "").split("|", 1)
     check("exported_editor.gd: " + name, len(pair) == 2 and pair[0] == pair[1], "got %r" % seen.get(name))

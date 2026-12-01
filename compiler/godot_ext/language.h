@@ -33,7 +33,7 @@ protected:
 			kas3::Project::restart_scene();
 		}
 	}
-	// A game, never the editor: in the editor no AS3 runs, and an edit is seen when a script is opened.
+	// The debugger asks the running game to reload after a source edit.
 	void reload_scripts() {
 		if (!godot::Engine::get_singleton()->is_editor_hint()) {
 			kas3::Project::reload_now();
@@ -55,23 +55,19 @@ public:
 	godot::PackedStringArray _get_doc_comment_delimiters() const override { return godot::PackedStringArray({ "/** */" }); }
 	godot::PackedStringArray _get_string_delimiters() const override { return godot::PackedStringArray({ "\" \"", "' '" }); }
 	godot::Ref<godot::Script> _make_template(const godot::String &, const godot::String &,
-			const godot::String &) const override {
-		return {};
-	}
+			const godot::String &) const override;
 	godot::TypedArray<godot::Dictionary> _get_built_in_templates(const godot::StringName &) const override {
 		return {};
 	}
 	bool _is_using_templates() override { return false; }
-	godot::Dictionary _validate(const godot::String &, const godot::String &, bool, bool, bool, bool) const override {
-		return {};
-	}
-	godot::String _validate_path(const godot::String &) const override { return ""; }
+	godot::Dictionary _validate(const godot::String &, const godot::String &, bool, bool, bool, bool) const override;
+	godot::String _validate_path(const godot::String &p_path) const override;
 	godot::Object *_create_script() const override { return nullptr; }
 	bool _has_named_classes() const override { return false; }
 	bool _supports_builtin_mode() const override { return false; }
 	bool _supports_documentation() const override { return false; }
 	bool _can_inherit_from_file() const override { return false; }
-	int32_t _find_function(const godot::String &, const godot::String &) const override { return -1; }
+	int32_t _find_function(const godot::String &p_name, const godot::String &p_code) const override;
 	godot::String _make_function(const godot::String &, const godot::String &,
 			const godot::PackedStringArray &) const override {
 		return "";
@@ -83,9 +79,7 @@ public:
 	bool _overrides_external_editor() override { return false; }
 	godot::Dictionary _complete_code(const godot::String &p_code, const godot::String &p_path, godot::Object *) const override;
 	godot::Dictionary _lookup_code(const godot::String &, const godot::String &, const godot::String &,
-			godot::Object *) const override {
-		return {};
-	}
+			godot::Object *) const override;
 	godot::String _auto_indent_code(const godot::String &p_code, int32_t, int32_t) const override { return p_code; }
 	void _add_global_constant(const godot::StringName &, const godot::Variant &) override {}
 	void _add_named_global_constant(const godot::StringName &, const godot::Variant &) override {}
