@@ -296,8 +296,10 @@ still holds its snapshot. A worker’s step applies to the request that received
 when a later job reuses the same pooled interpreter. The editor uses its usual game-thread debug
 session and shows the execution thread ID in Globals.
 
-For live inspection, Rider requests the selected frame over the same debugger connection. The
-extension resolves an AS3 field, an indexed element or a Godot property when the user expands it.
+Rider's managed debugger adds `--kas3-inspect` to the game's user arguments at launch. At a
+breakpoint the extension then signals that it can accept live inspection requests.
+Godot's own editor continues to receive its standard breakpoint and stack messages.
+The extension resolves an AS3 field, an indexed element or a Godot property when the user expands it.
 A stop identifier ties each request to the paused invocation. Resuming invalidates its handles.
 A watch can call read-only native queries such as `getChildCount()` and `getParent()`. The IDE
 runs scalar expressions through the host compiler. Only **Set Value** writes to the paused game.

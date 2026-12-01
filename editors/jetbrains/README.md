@@ -119,6 +119,10 @@ In **Game**, **iOS** or **Android** Debug, open **Threads & Variables** and sele
 Expand `this` to see the fields of the AS3 instance. Expand a Godot node such as a `Label` to
 read its properties, or expand a vector to inspect its elements.
 
+When you expand a Godot dictionary, you can watch or edit entries with string or integer keys.
+For example, `inventory["slot1"]` and `inventory[1]` address different entries.
+Other key types, including floating-point numbers and Godot objects, show a read-only preview.
+
 In **Evaluate expression**, enter a name or an expression such as `this.score + 1`, `titleLabel.text`
 or `cards[0].visible`. Press Enter to evaluate it once. Use **Add to Watches** to evaluate it again
 when the game stops. A watch reads the selected frame, so its locals can change when you select another frame.
