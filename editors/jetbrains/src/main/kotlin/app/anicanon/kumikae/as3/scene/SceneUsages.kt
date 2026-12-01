@@ -1,9 +1,9 @@
 package app.anicanon.kumikae.as3.scene
 
+import app.anicanon.kumikae.as3.PluginFiles
 import com.intellij.codeInsight.daemon.LineMarkerInfo
 import com.intellij.codeInsight.daemon.LineMarkerProvider
 import com.intellij.codeInsight.navigation.NavigationGutterIconBuilder
-import com.intellij.icons.AllIcons
 import com.intellij.openapi.actionSystem.ActionUpdateThread
 import com.intellij.openapi.actionSystem.AnAction
 import com.intellij.openapi.actionSystem.AnActionEvent
@@ -84,7 +84,7 @@ class AttachedScenesLineMarker : LineMarkerProvider {
             PsiManager.getInstance(element.project).findFile(it.file)
         }.distinct()
         if (targets.isEmpty()) return null
-        return NavigationGutterIconBuilder.create(AllIcons.Nodes.Folder).setTargets(targets)
-            .setTooltipText("Open a scene that attaches this AS3 script").createLineMarkerInfo(element)
+        return NavigationGutterIconBuilder.create(PluginFiles.scene).setTargets(targets)
+            .setTooltipText("Open a Godot scene (.tscn) that uses this script").createLineMarkerInfo(element)
     }
 }

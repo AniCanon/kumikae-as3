@@ -1,10 +1,13 @@
 package app.anicanon.kumikae.as3.panel
 
+import app.anicanon.kumikae.as3.PluginFiles
 import app.anicanon.kumikae.as3.project.GamePane
+import app.anicanon.kumikae.as3.scene.AttachedScenesLineMarker
 import com.intellij.ide.impl.OpenProjectTask
 import com.intellij.ide.impl.ProjectUtil
 import com.intellij.ide.impl.TrustedPathsSettings
 import com.intellij.ide.projectView.ProjectView
+import com.intellij.openapi.application.ReadAction
 import com.intellij.openapi.fileEditor.FileEditorManager
 import com.intellij.openapi.project.ex.ProjectManagerEx
 import com.intellij.openapi.vfs.LocalFileSystem
@@ -26,10 +29,21 @@ internal object UiProbeGameTree {
             Files.writeString(root.resolve("project.godot"), "config_version=5\n")
             val source = root.resolve("Score.as")
             Files.writeString(source, "package { public class Score { public var n:int; } }")
+            Files.writeString(
+                root.resolve("score.tscn"),
+                "[gd_scene format=3]\n[ext_resource type=\"Script\" path=\"res://Score.as\" id=\"1\"]\n" +
+                    "[node name=\"Score\" type=\"Node\"]\nscript = ExtResource(\"1\")\n",
+            )
             trust.addTrustedPath(root.toString())
             val project = checkNotNull(ProjectUtil.openOrImport(root, OpenProjectTask { forceOpenInNewFrame = true }))
             try {
                 val file = checkNotNull(LocalFileSystem.getInstance().refreshAndFindFileByNioFile(source))
+                ReadAction.nonBlocking<Unit> {
+                    val script = checkNotNull(PsiManager.getInstance(project).findFile(file))
+                    val keyword = checkNotNull(script.findElementAt(script.text.indexOf("class")))
+                    val marker = checkNotNull(AttachedScenesLineMarker().getLineMarkerInfo(keyword))
+                    check(marker.icon == PluginFiles.scene) { "Expected the scene icon beside the attached class" }
+                }.inSmartMode(project).executeSynchronously()
                 val view = ProjectView.getInstance(project)
                 val files = FileEditorManager.getInstance(project)
                 UiProbeCompletion.edt {

@@ -4,6 +4,13 @@ import xml.etree.ElementTree as ET
 
 
 class GodotEditorsTest(unittest.TestCase):
+    def test_scene_gutter_icon_fits_the_gutter_in_both_themes(self):
+        icons = Path(__file__).resolve().parents[1] / 'src/main/resources/icons'
+        for name in ('scene.svg', 'scene_dark.svg'):
+            with self.subTest(icon=name):
+                svg = ET.parse(icons / name).getroot()
+                self.assertEqual((svg.get('width'), svg.get('height')), ('16', '16'))
+
     def test_gdscript_and_scene_have_native_editor_providers(self):
         xml = Path(__file__).resolve().parents[1] / 'src/main/resources/META-INF/plugin.xml'
         providers = [node.get('implementation').split('.')[-1] for node in ET.parse(xml).iter('fileEditorProvider')]

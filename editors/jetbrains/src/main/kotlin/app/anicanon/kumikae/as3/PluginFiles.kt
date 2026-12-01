@@ -14,6 +14,8 @@ internal object PluginFiles {
     /** An AS3 script's icon. */
     val script: Icon = IconLoader.getIcon("/icons/as3File.svg", PluginFiles::class.java)
 
+    val scene: Icon = IconLoader.getIcon("/icons/scene.svg", PluginFiles::class.java)
+
     /**
      * The folder with `kas3c` and the extension's library, when the plugin was built with them. The
      * plugin's folder holds lib/<this jar>; `native` is beside lib.
