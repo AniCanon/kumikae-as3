@@ -303,8 +303,8 @@ directly extends the node's type. Edit inherited and instanced scenes in Godot.
 
 ![Scene editor showing node hierarchy and attached AS3 script](docs/images/scene.png)
 
-**From a script to its scenes.** A gutter icon on an AS3 class, and **Find Attached Scene Nodes** in the
-editor's menu, show the scene nodes that use the script.
+**From a script to its scenes.** Click the clapperboard beside an AS3 class to open a `.tscn` scene that
+uses the script. Choose **Find Attached Scene Nodes** in the editor's menu to jump to a specific node.
 
 **The Game view.** The project view has a **Game** pane that shows empty folder chains under `src` and
 `tests` as package names, such as `com.studio.game`. Its menu has **Compact AS3 Packages**, **Show AS3
