@@ -222,6 +222,11 @@ vm::NamedMember described(const std::vector<std::string_view> &words) {
 
 } // namespace
 
+const std::string &as3_engine_name(const std::string &p_engine_name) {
+	const auto it = renamed().find(p_engine_name);
+	return it == renamed().end() ? p_engine_name : it->second;
+}
+
 const vm::NamedMember &GodotHost::named(void *p_receiver, std::string_view p_name, vm::NameSource p_source) {
 	const Variant &receiver = *static_cast<const Variant *>(p_receiver);
 	const Variant::Type type = receiver.get_type();
@@ -258,8 +263,7 @@ const vm::NamedMember *GodotHost::resolve_member(Members &p_members, StringName 
 	}
 	while (p_class != StringName()) {
 		const std::string godot = String(p_class).utf8().get_data();
-		const auto as3 = renamed().find(godot);
-		const auto id = godot_entry((as3 == renamed().end() ? godot : as3->second) + "." + std::string(p_name));
+		const auto id = godot_entry(as3_engine_name(godot) + "." + std::string(p_name));
 		if (id) {
 			const GodotEntry entry = godot_entry_at(*id);
 			const auto words = godot_words(entry.value);

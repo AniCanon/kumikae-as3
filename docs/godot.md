@@ -27,6 +27,18 @@ has a compile error, Godot prints the errors and no script loads.
 
 ## Edit scripts in Godot
 
+Select a node, choose **Attach Script**, and pick **ActionScript** to create a class extending that node's type.
+The filename supplies the AS3 class name. The Script editor marks errors in unsaved code and supports
+**Go to Definition** for declarations in the project's AS3 files.
+
+Connect a signal to an AS3 node in the **Signals** dock to insert a public callback into the attached
+class. The editor uses untyped parameters so each argument can receive the value Godot sends. Godot 4.7
+may show its generic callback warning in the dialog. Kumikae handles insertion when you confirm.
+
+Add `[Tool]` immediately before the class declaration to run its constructor and engine callbacks while
+editing a scene. Opt in on each class whose instances should run in the editor. Ordinary scripts expose
+their exported fields through the Inspector and start executing when you play the game.
+
 Open an existing `.as` file from Godot's **FileSystem** panel to edit it in the **Script** workspace.
 Godot colors ActionScript syntax and suggests keywords, locals, types and members as you type.
 Completion uses unsaved text in open ActionScript tabs and the project's saved scripts.

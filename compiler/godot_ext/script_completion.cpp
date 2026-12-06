@@ -8,6 +8,7 @@
 
 #include <godot_cpp/classes/code_edit.hpp>
 #include <godot_cpp/classes/file_access.hpp>
+#include <godot_cpp/classes/resource_loader.hpp>
 #include <godot_cpp/variant/char_utils.hpp>
 
 #include <algorithm>
@@ -144,11 +145,21 @@ public:
 		compilation_.reset();
 	}
 
-	CompletionResult complete(const std::string &p_path, const Buffers &p_files, uint32_t p_offset) {
+	Unit &checked(const std::string &p_path, const Buffers &p_files) {
 		sync(p_files);
 		Unit &unit = *files_.at(p_path).unit;
 		compilation_->check_bodies(unit);
 		compilation_->settle_doubt();
+		return unit;
+	}
+
+	Place definition(const std::string &p_path, const Buffers &p_files, uint32_t p_offset) {
+		Unit &unit = checked(p_path, p_files);
+		return Queries(*compilation_).definition(unit, p_offset);
+	}
+
+	CompletionResult complete(const std::string &p_path, const Buffers &p_files, uint32_t p_offset) {
+		Unit &unit = checked(p_path, p_files);
 		Queries queries(*compilation_);
 		return queries.complete(unit, p_offset);
 	}
@@ -285,8 +296,75 @@ Dictionary AS3Language::_complete_code(const String &p_code, const String &p_pat
 	result["result"] = OK;
 	return result;
 }
+Dictionary AS3Language::_validate(const String &p_code, const String &p_path, bool, bool p_errors,
+		bool p_warnings, bool) const {
+	Dictionary result;
+	if (!Engine::get_singleton()->is_editor_hint() || !p_path.begins_with("res://") || !kas3::on_main_thread()) return result;
+	auto text = utf8(p_code);
+	strip_byte_order_mark(text);
+	const auto buffers = open_buffers(p_path, std::move(text));
+	const Unit &unit = editor_completion().checked(utf8(p_path), buffers.files);
+	Diagnostics combined;
+	const auto &reported = unit.reported(combined);
+	result["valid"] = !reported.has_errors();
+	Array errors, warnings;
+	for (const auto &issue : reported.items()) {
+		if (issue.warning ? !p_warnings : !p_errors) continue;
+		const auto pos = unit.source.position(issue.offset);
+		Dictionary entry;
+		entry["message"] = String::utf8(issue.message.c_str());
+		if (issue.warning) {
+			entry["start_line"] = pos.line;
+			entry["end_line"] = pos.line;
+			entry["code"] = 0;
+			entry["string_code"] = "AS3";
+			warnings.push_back(entry);
+		} else {
+			const auto line = unit.source.line_text(pos.line);
+			entry["line"] = pos.line;
+			entry["column"] = pos.column == 1 ? 1 : String::utf8(line.data(), pos.column - 1).length() + 1;
+			entry["path"] = p_path;
+			errors.push_back(entry);
+		}
+	}
+	result["errors"] = errors;
+	result["warnings"] = warnings;
+	return result;
+}
+
+Dictionary AS3Language::_lookup_code(const String &p_code, const String &, const String &p_path, Object *) const {
+	Dictionary result;
+	result["result"] = ERR_CANT_RESOLVE;
+	result["type"] = LOOKUP_RESULT_SCRIPT_LOCATION;
+	const auto caret = p_code.find(String::chr(0xffff));
+	if (caret < 0 || !Engine::get_singleton()->is_editor_hint() || !p_path.begins_with("res://") || !kas3::on_main_thread()) return result;
+	auto text = utf8(p_code.left(caret));
+	strip_byte_order_mark(text);
+	const auto offset = static_cast<uint32_t>(text.size());
+	text += utf8(p_code.substr(caret + 1));
+	const auto buffers = open_buffers(p_path, std::move(text));
+	const Place place = editor_completion().definition(utf8(p_path), buffers.files, offset);
+	if (!place.unit) return result;
+	const String target = String::utf8(place.unit->source.path().c_str());
+	if (!target.begins_with("res://")) return result;
+	if (target != p_path) {
+		const Ref<Resource> script = ResourceLoader::get_singleton()->load(target);
+		if (script.is_null()) return result;
+		result["script"] = script;
+	}
+	result["script_path"] = target;
+	result["location"] = place.unit->source.position(place.offset).line;
+	result["result"] = OK;
+	return result;
+}
 #else
 godot::Dictionary AS3Language::_complete_code(const godot::String &, const godot::String &, godot::Object *) const {
+	return {};
+}
+godot::Dictionary AS3Language::_validate(const godot::String &, const godot::String &, bool, bool, bool, bool) const {
+	return {};
+}
+godot::Dictionary AS3Language::_lookup_code(const godot::String &, const godot::String &, const godot::String &, godot::Object *) const {
 	return {};
 }
 #endif

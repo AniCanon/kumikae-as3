@@ -2,6 +2,7 @@
 
 #if !defined(IOS_ENABLED) && !defined(__ANDROID__) && !defined(__EMSCRIPTEN__) && !defined(KAS3_RUNTIME_ONLY)
 #include "script.h"
+#include "program.h"
 
 #include <godot_cpp/classes/code_edit.hpp>
 #include <godot_cpp/classes/editor_file_system.hpp>
@@ -35,6 +36,10 @@ Error AS3ScriptSaver::_save(const Ref<Resource> &p_resource, const String &p_pat
 		return ERR_FILE_CANT_WRITE;
 	}
 	file->close();
+	if (kas3::on_main_thread() && !script->has_file() && script->get_path() == p_path) {
+		kas3::Project::reload_now();
+		script->set_file(p_path);
+	}
 	kas3::forget_editor_sources();
 	return OK;
 }
@@ -43,6 +48,13 @@ void AS3ScriptEditor::_enter_tree() {
 	web_debugger_.instantiate();
 	add_debugger_plugin(web_debugger_);
 	EditorInterface *editor = EditorInterface::get_singleton();
+	connection_host_ = editor->get_base_control();
+	while (connection_host_ && !connection_host_->has_signal("script_add_function_request")) {
+		connection_host_ = connection_host_->get_parent();
+	}
+	if (connection_host_) {
+		connection_host_->connect("script_add_function_request", callable_mp(this, &AS3ScriptEditor::add_callback));
+	}
 	ScriptEditor *scripts = editor->get_script_editor();
 	highlighter_.instantiate();
 	scripts->register_syntax_highlighter(highlighter_);
@@ -57,6 +69,10 @@ void AS3ScriptEditor::_enter_tree() {
 }
 
 void AS3ScriptEditor::_exit_tree() {
+	if (connection_host_) {
+		connection_host_->disconnect("script_add_function_request", callable_mp(this, &AS3ScriptEditor::add_callback));
+		connection_host_ = nullptr;
+	}
 	web_debugger_->detach();
 	remove_debugger_plugin(web_debugger_);
 	web_debugger_.unref();

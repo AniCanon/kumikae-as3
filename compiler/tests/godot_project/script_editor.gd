@@ -116,12 +116,58 @@ func check_handler_stub(code: CodeEdit) -> void:
 	check(not has_completion(code, "onMessage", CodeEdit.KIND_FUNCTION), "handler stubs need one caret")
 	code.remove_secondary_carets()
 
+func check_new_script() -> void:
+	var viewport := SubViewport.new()
+	viewport.gui_embed_subwindows = true
+	root.add_child(viewport)
+	var dialog := ScriptCreateDialog.new()
+	viewport.add_child(dialog)
+	dialog.config("Node2D", "res://class.as", false, false)
+	dialog.popup_centered()
+	for menu in dialog.find_children("*", "OptionButton", true, false):
+		for index in menu.item_count:
+			if menu.get_item_text(index) == "ActionScript":
+				menu.select(index)
+				menu.item_selected.emit(index)
+	await process_frame
+	check(dialog.get_ok_button().disabled, "a reserved word cannot name an AS3 script")
+	if not dialog.get_ok_button().disabled:
+		viewport.queue_free()
+		return
+	dialog.config("Node2D", "res://SceneWidget.as", false, false)
+	await process_frame
+	var created: Array[Script] = []
+	dialog.script_created.connect(func(script: Script): created.append(script))
+	dialog.get_ok_button().pressed.emit()
+	check(created.size() == 1 and FileAccess.file_exists(created[0].resource_path), "create AS3 script from the editor")
+	if not created.is_empty():
+		check(created[0].get_instance_base_type() == &"Node2D", "new script immediately has its chosen base")
+		var node := Node2D.new()
+		node.set_script(created[0])
+		var host: Node = EditorInterface.get_base_control()
+		while host and not host.has_signal("script_add_function_request"):
+			host = host.get_parent()
+		check(host != null, "editor exposes the signal connection request")
+		if host:
+			for attempt in 2:
+				host.emit_signal("script_add_function_request", node, "_on_changed", PackedStringArray(["value:int"]))
+			var stored := FileAccess.get_file_as_string(created[0].resource_path)
+			check(stored.count("public function _on_changed(") == 1, "connecting a signal creates one class method")
+			check(stored.find("public function _on_changed(") < stored.find("}"), "handler is inside the target class")
+		node.free()
+	dialog.config("JSON", "res://SceneData.as", false, false)
+	dialog.get_ok_button().pressed.emit()
+	check(created.size() == 2 and "extends godot.GodotJSON" in created[1].source_code,
+		"template uses the AS3 spelling of the engine base")
+	viewport.queue_free()
+
 func run() -> void:
 	var scripts := EditorInterface.get_script_editor()
 	await process_frame
 	while EditorInterface.get_resource_filesystem().is_scanning():
 		await process_frame
 	scripts.goto_help("class_name:Node")
+	await check_new_script()
 	var helper := load("res://Plain.as") as Script
 	EditorInterface.edit_script(helper)
 	check(scripts.get_current_script() == helper, "a plain ActionScript helper opens in the Script editor")
@@ -133,6 +179,21 @@ func run() -> void:
 		quit(1)
 		return
 	var code := editor.get_base_editor() as CodeEdit
+	var saved := code.text
+	code.text = "package {\npublic class Player extends godot.Node {\npublic var score:MissingType;\n}\n}"
+	var validation := code.get_parent()
+	while not validation.has_signal("validate_script"):
+		validation = validation.get_parent()
+	validation.emit_signal("validate_script")
+	check(code.get_line_background_color(2).a > 0, "unknown types mark the unsaved line")
+	code.set_line(2, "public var score:int;")
+	validation.emit_signal("validate_script")
+	check(code.get_line_background_color(2).a == 0, "repair clears the error")
+	code.set_line(2, "public var helper:Plain;")
+	code.emit_signal("symbol_lookup", "Plain", 2, 20)
+	check(scripts.get_current_script() == helper, "go to definition opens the AS3 class")
+	EditorInterface.edit_script(script)
+	code.text = saved
 	var location := code.text.split("\n").find("\t\t\tmoveAndSlide();")
 	check(location >= 0, "motion statement is in the AS3 buffer")
 	if location >= 0:
