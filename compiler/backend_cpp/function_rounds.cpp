@@ -268,6 +268,48 @@ std::optional<std::string> FunctionWriter::still_whole(const Counted &p_loop, ui
 	return local ? std::optional<std::string>("static_cast<int64_t>(static_cast<" + type + ">(n" + std::to_string(read.b) + "))") : std::nullopt;
 }
 
+// Recognize int(base + counter) and int(base + counter - literal) in a single basic block.
+std::string FunctionWriter::index_offset(const Counted &p_loop, uint32_t p_pc) const {
+	const auto &code = function_.code;
+	const Instruction &access = code[p_pc];
+	if (!fast_ || p_pc <= p_loop.test + 1 || p_pc >= p_loop.moved || (access.op != Op::VecGet && access.op != Op::VecSet)) {
+		return {};
+	}
+	const uint32_t vector = access.op == Op::VecGet ? access.b : access.a;
+	const uint32_t index = access.op == Op::VecGet ? access.c : access.b;
+	if (std::find(fast_->vectors.begin(), fast_->vectors.end(), vector) == fast_->vectors.end() || code[p_pc - 1].op != Op::F64ToI32 || code[p_pc - 1].a != index) {
+		return {};
+	}
+	uint32_t sum = p_pc - 2;
+	uint32_t value = code[p_pc - 1].b;
+	std::string delta;
+	if (sum >= 3 && code[sum].op == Op::SubF64 && code[sum].a == value && code[sum - 1].op == Op::I32ToF64 &&
+			code[sum - 1].a == code[sum].c && code[sum - 2].op == Op::ConstI32 && code[sum - 2].a == code[sum - 1].b) {
+		delta = " - INT64_C(" + std::to_string(static_cast<int32_t>(code[sum - 2].b)) + ")";
+		value = code[sum].b;
+		sum -= 3;
+	}
+	if (sum < p_loop.test + 4 || code[sum].op != Op::AddF64 || code[sum].a != value) {
+		return {};
+	}
+	const auto &left = code[sum - 2];
+	const auto &right = code[sum - 1];
+	if (left.op != Op::I32ToF64 || right.op != Op::I32ToF64 || left.a != code[sum].b || right.a != code[sum].c || left.a == right.a) {
+		return {};
+	}
+	const uint32_t base = left.b == p_loop.counter ? right.b : left.b;
+	if ((left.b != p_loop.counter && right.b != p_loop.counter) || !writes_in(base, p_loop.from, p_loop.to).empty()) {
+		return {};
+	}
+	for (const auto &in : code) {
+		const uint32_t target = jump_target(in);
+		if (target > sum - 2 && target <= p_pc) {
+			return {};
+		}
+	}
+	return "static_cast<int64_t>(" + register_name(base) + ")" + delta;
+}
+
 // The loop that begins at the instruction, with what it is counted against in the copy being written: its
 // bound and its step. Nothing where the loop is not one, or either is not known to stay as it is there.
 auto FunctionWriter::counts(uint32_t p_from) const -> std::optional<Counts> {
@@ -319,6 +361,18 @@ auto FunctionWriter::counts(uint32_t p_from) const -> std::optional<Counts> {
 			out.begin += " " + out.end + " = " + out.end + " < " + length + " ? " + out.end + " : " + length + ";";
 			out.leaves += " || static_cast<uint32_t>(" + register_name(loop.counter) + ") >= " + length;
 		}
+		if (out.index) {
+			for (uint32_t pc = loop.test + 2; pc < loop.moved; pc++) {
+				const std::string offset = index_offset(loop, pc);
+				if (offset.empty()) {
+					continue;
+				}
+				const Instruction &in = function_.code[pc];
+				const std::string length = "n" + std::to_string(in.op == Op::VecGet ? in.b : in.a);
+				out.begin += " { const int64_t offset = " + offset + "; if (" + counter + " + offset < 0 || " + out.end +
+						" + offset > " + length + " || " + out.end + " + offset > INT64_C(2147483648)) goto L" + number + "; }";
+			}
+		}
 		return out;
 	}
 	return std::nullopt;
@@ -354,12 +408,14 @@ std::vector<uint32_t> FunctionWriter::indexed(const Counted &p_loop) const {
 // its index is the counter of a loop held to stretches that end no further on than the vector does.
 bool FunctionWriter::index_held(uint32_t p_vector, uint32_t p_index) const {
 	for (const Counted &loop : counted_) {
-		if (loop.counter != p_index || pc_ <= loop.test + 1 || pc_ >= loop.moved) {
+		if (pc_ <= loop.test + 1 || pc_ >= loop.moved) {
 			continue;
 		}
 		const std::optional<Counts> how = counts(loop.from);
 		const std::vector<uint32_t> held = how && how->index ? indexed(loop) : std::vector<uint32_t>();
-		return std::find(held.begin(), held.end(), p_vector) != held.end();
+		if (!held.empty() && ((loop.counter == p_index && std::find(held.begin(), held.end(), p_vector) != held.end()) || !index_offset(loop, pc_).empty())) {
+			return true;
+		}
 	}
 	return false;
 }

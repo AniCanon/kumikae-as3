@@ -32,6 +32,28 @@ namespace {
 // A sum of this many terms is still far below 2^53.
 constexpr uint32_t MOST_TERMS = 64;
 
+// Test y - x >= distance without overflowing either input type. For larger gaps,
+// map signed ints into unsigned order and subtract distance - 1 from the upper
+// bound, saturating at zero. That gives a strict bound even at the domain edge.
+std::string gap_at_least(const std::string &x, const std::string &y, int64_t distance, bool signed_values) {
+	if (distance > UINT32_MAX) {
+		return "false";
+	}
+	const std::string ordered = x + " < " + y;
+	if (distance == 1) {
+		return ordered;
+	}
+	const std::string a = "static_cast<uint32_t>(" + x + ")";
+	const std::string b = "static_cast<uint32_t>(" + y + ")";
+	if (distance == 2) {
+		return ordered + " && " + a + " + 1u != " + b;
+	}
+	const std::string bias = signed_values ? " ^ 0x80000000u" : "";
+	const std::string lower = "(" + a + bias + ")", upper = "(" + b + bias + ")";
+	const std::string step = std::to_string(distance - 1) + "u";
+	return lower + " < (" + upper + " > " + step + " ? " + upper + " - " + step + " : 0u)";
+}
+
 } // namespace
 
 void FunctionWriter::forget_whole(uint32_t p_register) {
@@ -90,6 +112,29 @@ bool FunctionWriter::whole_comparison(const Instruction &p_in) {
 	if (left.exact.empty() || right.exact.empty()) {
 		return false;
 	}
+	if (left.offset && right.offset && left.base != NONE && right.base != NONE && kind(left.base) == kind(right.base) &&
+			(kind(left.base) == Kind::I32 || kind(left.base) == Kind::U32)) {
+		const int64_t delta = *left.offset - *right.offset;
+		if (left.base == right.base) {
+			const bool result = p_in.op == Op::EqF64 ? delta == 0 : p_in.op == Op::LtF64 ? delta < 0 : delta <= 0;
+			line(reg(p_in.a) + (result ? " = true;" : " = false;"));
+			return true;
+		}
+		const std::string x = reg(left.base), y = reg(right.base);
+		if (p_in.op != Op::EqF64) {
+			// x + a < y + b needs y - x >= a - b + 1. Reverse and negate the
+			// comparison for a nonpositive threshold so all distances below are positive.
+			const int64_t distance = delta + (p_in.op == Op::LtF64);
+			const bool signed_values = kind(left.base) == Kind::I32;
+			const std::string test = distance > 0 ? gap_at_least(x, y, distance, signed_values) : "!(" + gap_at_least(y, x, 1 - distance, signed_values) + ")";
+			line(reg(p_in.a) + " = " + test + ";");
+			return true;
+		}
+		// Equality with unequal offsets needs the full signed difference even for uint bases.
+		const std::string test = delta == 0 ? x + " == " + y : "static_cast<int64_t>(" + y + ") - static_cast<int64_t>(" + x + ") == " + std::to_string(delta);
+		line(reg(p_in.a) + " = " + test + ";");
+		return true;
+	}
 	const char *const test = p_in.op == Op::LtF64 ? " < " : p_in.op == Op::LeF64 ? " <= " : " == ";
 	line(reg(p_in.a) + " = " + left.exact + test + right.exact + ";");
 	return true;
@@ -98,15 +143,20 @@ bool FunctionWriter::whole_comparison(const Instruction &p_in) {
 // What the instruction just written makes known of the register it wrote.
 void FunctionWriter::remember_whole(const Instruction &p_in) {
 	switch (p_in.op) {
+		case Op::ConstI32:
+		case Op::ConstU32:
+			whole_[p_in.a].offset = p_in.op == Op::ConstI32 ? static_cast<int64_t>(static_cast<int32_t>(p_in.b)) : static_cast<int64_t>(p_in.b);
+			break;
 		case Op::I32ToF64:
 		case Op::U32ToF64:
-			whole_[p_in.a] = Whole{ "static_cast<uint32_t>(" + reg(p_in.b) + ")", "static_cast<int64_t>(" + reg(p_in.b) + ")", { p_in.b }, 1 };
+			whole_[p_in.a] = Whole{ "static_cast<uint32_t>(" + reg(p_in.b) + ")", "static_cast<int64_t>(" + reg(p_in.b) + ")", { p_in.b }, 1,
+				whole_[p_in.b].offset.value_or(0), whole_[p_in.b].offset ? NONE : p_in.b };
 			break;
 		case Op::ConstF64: {
 			const double value = module_.numbers[p_in.b];
 			if (value == std::trunc(value) && std::fabs(value) <= 4294967295.0) {
 				const std::string whole = "INT64_C(" + std::to_string(static_cast<int64_t>(value)) + ")";
-				whole_[p_in.a] = Whole{ "static_cast<uint32_t>(" + whole + ")", whole, {}, 1 };
+				whole_[p_in.a] = Whole{ "static_cast<uint32_t>(" + whole + ")", whole, {}, 1, static_cast<int64_t>(value) };
 			}
 			break;
 		}
@@ -120,6 +170,10 @@ void FunctionWriter::remember_whole(const Instruction &p_in) {
 			const char *const sign = p_in.op == Op::AddF64 ? " + " : " - ";
 			Whole sum{ "(" + left.expression + sign + right.expression + ")", "(" + left.exact + sign + right.exact + ")", left.sources,
 				left.terms + right.terms };
+			if (left.offset && right.offset && (right.base == NONE || (left.base == NONE && p_in.op == Op::AddF64))) {
+				sum.base = left.base == NONE ? right.base : left.base;
+				sum.offset = *left.offset + (p_in.op == Op::AddF64 ? *right.offset : -*right.offset);
+			}
 			sum.sources.insert(sum.sources.end(), right.sources.begin(), right.sources.end());
 			sum.sources.push_back(p_in.b);
 			sum.sources.push_back(p_in.c);

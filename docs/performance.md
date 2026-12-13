@@ -30,6 +30,24 @@ Read the table with these limits in mind:
   times its median. Native AS3's takes 131 µs.
 - **These ten frame benchmarks have been measured on macOS on Apple silicon.**
 
+### Comparisons with integer offsets
+
+Standalone native benchmarks on an Apple M5 Pro, comparing the earlier signed-successor optimization
+with the general offset comparison. Each time is a median of 15 whole-process runs after warm-up,
+alternating the two binaries and checking their output.
+
+| Workload | Earlier compiler | General offset comparison |
+|---|---:|---:|
+| Weighted minimum scan | 47.6 ms | 37.8 ms |
+| Overlapping translated intervals | 9.4 ms | 8.2 ms |
+| Unsigned deadline scan | 8.7 ms | 8.6 ms |
+| Existing arithmetic loop | 4.3 ms | 4.5 ms |
+| Existing vector workload | 4.5 ms | 4.3 ms |
+
+The weighted scan improved by more than its run-to-run spread. The other four median differences were within their spreads. The first three workloads are in
+`compiler/tests/bench` as `WeightedScan.as`, `IntervalOverlap.as`, and `DeadlineScan.as`.
+Compare builds with `run_native_bench.py <build> --against <earlier-build> --only <workload.as>`.
+
 ### Async and worker performance
 
 The paired concurrency suite measures frame time with 50,000 waiting tasks, ready awaits, signal

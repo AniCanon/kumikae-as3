@@ -77,6 +77,7 @@ state of the project changes.
   `arm64-v8a`; a universal `libkas3_program.dylib` in a macOS app's `Contents/Frameworks`). Debug exports
   default to the interpreter. Exported macOS apps are tested headless on Apple silicon, and the iOS Simulator
   runs the native integration suite.
+- **Native comparisons of integer offsets** combine constant additions and subtractions on both sides while preserving AS3 comparisons at the limits of `int` and `uint`. [Benchmarks](performance.md#comparisons-with-integer-offsets)
 - **Every test program gives the same output** on the interpreter and as native code.
 - **Level with or ahead of Godot C#** on all ten macOS frame benchmarks. See [Performance](performance.md).
 - **Native code when you press Play,** on by default on macOS. The extension builds the program library
