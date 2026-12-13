@@ -204,6 +204,23 @@ with tempfile.TemporaryDirectory() as where:
         submit = made.get("job_input_ownership_submit", "")
         check("last-use job submission checks the owning vector's reference count", "->references == 1 ?" in submit, submit)
 
+with tempfile.TemporaryDirectory() as where:
+    subprocess.run([kas3c, "cpp", "offset_loop.as", "-o", where], check=True, cwd=os.path.join(tests, "run"))
+    copy = functions(where, "offset_loop.cpp")["offset_loop_copy"]
+    fast = loops(copy, "V")
+    check("offset index is checked before the counted stretch", len(fast) == 1 and "const int64_t offset" in fast[0] and "goto S" not in fast[0])
+
+with tempfile.TemporaryDirectory() as where:
+    subprocess.run([kas3c, "cpp", "successor_compare.as", "-o", where], check=True, cwd=os.path.join(tests, "run"))
+    body = functions(where, "successor_compare.cpp")["successor_compare_before"]
+    check("signed successor comparison uses a 32-bit adjacency test", " + 1u !=" in body)
+
+with tempfile.TemporaryDirectory() as where:
+    subprocess.run([kas3c, "cpp", "offset_compare.as", "-o", where], check=True, cwd=os.path.join(tests, "run"))
+    made = functions(where, "offset_compare.cpp")
+    check("equal offsets cancel for signed and unsigned equality",
+          all(" = r1 == r2;" in made["offset_compare_" + name] for name in ("compare", "unsignedCompare")))
+
 for failure in failures:
     print("FAIL " + failure[:2500])
 print("generated: %s" % ("OK" if not failures else "%d failed" % len(failures)))

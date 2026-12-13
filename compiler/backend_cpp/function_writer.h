@@ -62,6 +62,9 @@ class FunctionWriter {
 		std::string exact; // The same sum as a 64-bit integer, which holds it whole: what a comparison reads.
 		std::vector<uint32_t> sources;
 		uint32_t terms = 0;
+		// If known, the value is a single int/uint register plus a constant, or the constant alone.
+		std::optional<int64_t> offset = std::nullopt;
+		uint32_t base = ir::NONE;
 	};
 	std::vector<Whole> whole_;
 	// A String register that holds a constant of the program, by the string's number (NONE otherwise): what
@@ -232,6 +235,7 @@ class FunctionWriter {
 	uint32_t parts_begin(const Counted &p_loop, uint32_t p_register, uint32_t p_low, uint32_t p_before, uint32_t p_parts) const;
 	std::optional<Counts> counts(uint32_t p_from) const;
 	std::vector<uint32_t> indexed(const Counted &p_loop) const;
+	std::string index_offset(const Counted &p_loop, uint32_t p_pc) const;
 	bool int_bound(const Counted &p_loop) const;
 	// Whether the element the instruction being written reads or stores is known to be one of the vector's,
 	// by the stretch its index is held to: nothing more is asked of the index there.
